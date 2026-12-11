@@ -717,6 +717,7 @@
           <button type="button" class="btn btn-gold" id="install-btn">Install the app</button>
           <p class="install-instructions" id="install-instructions" hidden></p>
         </div>
+        <p class="foot-line"><a href="/privacy.html">Privacy Policy</a></p>
       </div>
     </footer>
 
@@ -947,7 +948,7 @@
           if (deferredPrompt) {
             var promptEvent = deferredPrompt;
             deferredPrompt = null;
-            /* Show the browser's install prompt (BeforeInstallPromptEvent API). */
+            /* Show the browser's install dialog via the BeforeInstallPromptEvent API. */
             var showInstallPrompt = promptEvent.prompt.bind(promptEvent);
             showInstallPrompt();
             if (promptEvent.userChoice) {
