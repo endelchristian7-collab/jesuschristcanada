@@ -13,6 +13,14 @@
     <link rel="canonical" href="https://jesuschristcanada.com/" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101211'/%3E%3Cpath d='M29 10h6v16h15v6H35v22h-6V32H14v-6h15z' fill='%23e9ba4f'/%3E%3C/svg%3E" />
 
+    <!-- Installable app (PWA) -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="JESUS" />
+    <link rel="apple-touch-icon" href="/assets/icon-180.png" />
+
     <!-- Link previews (Facebook, Instagram, Threads, WhatsApp, iMessage, X…) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="JESUS" />
@@ -418,6 +426,14 @@
       footer.site .foot-line { margin: 1.6rem 0 0; font-size: 0.93rem; line-height: 1.7; color: var(--deep-dim); }
       footer.site .foot-line a { font-weight: 700; color: var(--gold-bright); text-decoration-color: rgba(233,186,79,.45); text-underline-offset: 3px; }
       footer.site .foot-line a:hover { color: #f4cf72; }
+      footer.site .install-app { margin-top: 2.25rem; }
+      footer.site .install-instructions {
+        max-width: 26rem; margin: 1.1rem auto 0; padding: 1rem 1.25rem;
+        background: var(--deep-surface); border: 1px solid var(--deep-border);
+        border-radius: 16px; font-size: 0.95rem; line-height: 1.65; color: var(--deep-dim);
+      }
+      footer.site .install-instructions[hidden] { display: none; }
+      footer.site .install-instructions strong { color: var(--deep-text); }
 
     </style>
   </head>
@@ -697,6 +713,10 @@
         <p class="foot-ref">John 14:6 (KJV)</p>
         <div class="foot-rule" aria-hidden="true"></div>
         <p class="foot-line">JESUS — founded by Endel E Christian Achelus · <a href="https://jesuschristcanada.com" target="_blank" rel="noreferrer">jesuschristcanada.com</a><br />Bible text: King James Version, public domain, via bible-api.com.</p>
+        <div class="install-app" id="install-app" hidden>
+          <button type="button" class="btn btn-gold" id="install-btn">Install the app</button>
+          <p class="install-instructions" id="install-instructions" hidden></p>
+        </div>
       </div>
     </footer>
 
@@ -891,6 +911,76 @@
           summary.appendChild(document.createTextNode(t.note + ". One-time gifts of any amount will also be welcome when giving opens."));
         }
         renderTiers();
+      })();
+    </script>
+    <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
+    <script>
+      (function () {
+        "use strict";
+        var host = window.location.hostname;
+        if (host !== "jesuschristcanada.com" && host !== "www.jesuschristcanada.com") return;
+        var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+                         window.navigator.standalone === true;
+        if (standalone) return;
+
+        var wrap = document.getElementById("install-app");
+        var btn = document.getElementById("install-btn");
+        var instructions = document.getElementById("install-instructions");
+        if (!wrap || !btn || !instructions) return;
+        wrap.hidden = false;
+
+        var deferredPrompt = null;
+        window.addEventListener("beforeinstallprompt", function (event) {
+          event.preventDefault();
+          deferredPrompt = event;
+        });
+        window.addEventListener("appinstalled", function () {
+          deferredPrompt = null;
+          wrap.hidden = true;
+        });
+
+        var ua = window.navigator.userAgent || "";
+        var isIOS = /iphone|ipad|ipod/i.test(ua) ||
+                    (/macintosh/i.test(ua) && window.navigator.maxTouchPoints > 1);
+
+        btn.addEventListener("click", function () {
+          if (deferredPrompt) {
+            var promptEvent = deferredPrompt;
+            deferredPrompt = null;
+            /* Show the browser's install prompt (BeforeInstallPromptEvent API). */
+            var showInstallPrompt = promptEvent.prompt.bind(promptEvent);
+            showInstallPrompt();
+            if (promptEvent.userChoice) {
+              promptEvent.userChoice.then(function (choice) {
+                if (choice && choice.outcome === "accepted") wrap.hidden = true;
+              }).catch(function () {});
+            }
+            return;
+          }
+          instructions.innerHTML = "";
+          if (isIOS) {
+            instructions.appendChild(document.createTextNode("To install JESUS on your iPhone or iPad, tap the "));
+            var share = document.createElement("strong");
+            share.textContent = "Share";
+            instructions.appendChild(share);
+            instructions.appendChild(document.createTextNode(" button in Safari, then choose "));
+            var add = document.createElement("strong");
+            add.textContent = "“Add to Home Screen”";
+            instructions.appendChild(add);
+            instructions.appendChild(document.createTextNode("."));
+          } else {
+            instructions.appendChild(document.createTextNode("To install JESUS, open your browser menu and choose "));
+            var install = document.createElement("strong");
+            install.textContent = "“Install app”";
+            instructions.appendChild(install);
+            instructions.appendChild(document.createTextNode(" or "));
+            var home = document.createElement("strong");
+            home.textContent = "“Add to Home Screen”";
+            instructions.appendChild(home);
+            instructions.appendChild(document.createTextNode("."));
+          }
+          instructions.hidden = false;
+        });
       })();
     </script>
   </body>
