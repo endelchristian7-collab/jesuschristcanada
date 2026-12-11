@@ -412,6 +412,55 @@
       }
       .give-note { margin: 1.1rem 0 0; font-size: 0.93rem; line-height: 1.68; color: var(--dim); max-width: 44rem; }
 
+      /* Blog post */
+      .blog-post { margin-top: 2rem; max-width: 52rem; }
+      .blog-post h3 {
+        margin: 0; font-family: var(--font-display); font-weight: 700;
+        font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.12;
+        letter-spacing: -0.025em; color: var(--text);
+      }
+      .blog-post p { margin: 1.15rem 0 0; font-size: 1.06rem; line-height: 1.75; color: var(--text); max-width: 42rem; }
+      .blog-post p.blog-signoff { font-weight: 700; }
+
+      /* Prayers */
+      .subhead {
+        font-family: var(--font-display); font-size: clamp(1.6rem, 3vw, 2rem);
+        font-weight: 700; letter-spacing: -0.02em; color: var(--text);
+        margin: 3rem 0 0; line-height: 1.15;
+      }
+      .prayer-today {
+        margin-top: 2rem; background: #9e0a1f; color: #fff;
+        border-radius: 24px; padding: 1.75rem;
+        box-shadow: var(--shadow-md);
+      }
+      @media (min-width: 640px) { .prayer-today { padding: 2.5rem; } }
+      .prayer-today .prayer-today-label {
+        margin: 0; font-size: 0.78rem; font-weight: 700;
+        letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-bright);
+      }
+      .prayer-today .prayer-today-date { margin: 0.4rem 0 0; font-size: 0.92rem; font-weight: 600; color: rgba(255,255,255,.78); }
+      .prayer-today .prayer-today-text {
+        margin: 1.2rem 0 0; font-family: var(--font-display); font-weight: 500;
+        letter-spacing: -0.015em; font-size: clamp(1.45rem, 3vw, 1.85rem);
+        line-height: 1.45; color: #fff; max-width: 46rem;
+      }
+      .prayer-grid { display: grid; gap: 1.25rem; margin-top: 1.75rem; }
+      @media (min-width: 720px) {
+        .prayer-grid { grid-template-columns: repeat(2, 1fr); }
+        .prayer-card.wide { grid-column: 1 / -1; }
+      }
+      .prayer-card { display: flex; flex-direction: column; }
+      .prayer-card h3 {
+        margin: 0; font-family: var(--font-display); font-size: 1.4rem;
+        font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--text);
+      }
+      .prayer-card p.prayer-text { margin: 0.8rem 0 0; font-size: 1.02rem; line-height: 1.72; color: var(--text); }
+      .prayer-card .prayer-scripture {
+        margin: 1.2rem 0 0; padding: 0.9rem 1.1rem; border-radius: 14px;
+        background: var(--accent-soft); font-size: 0.96rem; line-height: 1.6; color: var(--text);
+      }
+      .prayer-card .prayer-scripture strong { color: var(--accent-strong); }
+
       /* Footer */
       footer.site {
         background: var(--deep);
@@ -446,6 +495,7 @@
         <a class="navlink" href="#media">Media</a>
         <a class="navlink" href="#community">Community</a>
         <a class="navlink" href="#prophetic">Prophetic</a>
+        <a class="navlink" href="#prayers">Prayers</a>
         <a class="navlink" href="#churches">Churches</a>
         <a class="navlink" href="#evangelist">Evangelist</a>
         <a class="give-pill" href="#give">Give</a>
@@ -543,18 +593,14 @@
           <p class="kicker">Reflections &amp; Teaching</p>
           <h2 class="section-title">Blog</h2>
           <p class="section-lede">Articles, devotionals and updates from the ministry.</p>
-          <div class="paused">
-            <div class="paused-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
-            </div>
-            <div>
-              <h3>The blog is being prepared</h3>
-              <p>Writing is paused while the site is being built out. The first articles and devotionals will be published here soon — until then, new teaching goes up on the founder&rsquo;s YouTube channel.</p>
-              <div class="paused-actions">
-                <a class="btn btn-ghost" href="https://youtube.com/@endel_christian?si=Yt-MoofnXzOoKLN5" target="_blank" rel="noreferrer">Watch on YouTube</a>
-              </div>
-            </div>
-          </div>
+          <article class="card roomy blog-post">
+            <h3>Welcome to JESUS</h3>
+            <p>Welcome to JESUS — a home for Bible reading, Christian media, fellowship, encouragement, and the Gospel going out to the nations.</p>
+            <p>I started this site with one purpose: to point people to Jesus Christ. Here you can read the whole Bible, find Christian music, books, podcasts and films, be encouraged by a prophetic word, find a church family, and hear the Good News simply and clearly.</p>
+            <p>The Bible comes first here, because everything else flows from the Word of God. My favourite Scripture is John 3:16: &ldquo;For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.&rdquo;</p>
+            <p>Thank you for visiting. Read, listen, be encouraged — and share the Gospel with someone today.</p>
+            <p class="blog-signoff">— Endel, Founder</p>
+          </article>
         </div>
       </section>
 
@@ -632,6 +678,13 @@
             <p class="deep-byline">By Endel</p>
           </div>
           <div class="deep-card">
+            <p class="stand-label">A Word of Encouragement</p>
+            <blockquote>&ldquo;For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end.&rdquo;</blockquote>
+            <p class="stand-ref">Jeremiah 29:11 (KJV)</p>
+            <p class="deep-encouragement">A word to stand on: God has not forgotten you. The plans He has for you are peace, not harm — a future and a hope. Hold on, keep praying, and trust Him one day at a time. What He promised, He will bring to pass.</p>
+            <p class="deep-encouragement">Weigh every word against Scripture, and be blessed.</p>
+          </div>
+          <div class="deep-card">
             <p class="stand-label">A word to stand on</p>
             <blockquote>&ldquo;Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.&rdquo;</blockquote>
             <p class="stand-ref">Isaiah 41:10 (KJV)</p>
@@ -643,6 +696,68 @@
             <div>
               <h3>Sharing words is paused for now</h3>
               <p>New words of encouragement are paused while the site is being built out. Meditate on the Scripture above today — and more words will stand here soon.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Prayers -->
+      <section class="block alt" id="prayers">
+        <div class="wrap reveal">
+          <p class="kicker">Always Thank, Praise &amp; Worship God</p>
+          <h2 class="section-title">Prayers</h2>
+          <p class="section-lede">Begin with the prayer for today, pray the written prayers aloud from your heart, and bring your requests before the Lord — He hears you.</p>
+          <div class="prayer-today">
+            <p class="prayer-today-label">Prayer for Today</p>
+            <p class="prayer-today-date" id="prayer-today-date"></p>
+            <p class="prayer-today-text" id="prayer-today-text">&ldquo;Lord Jesus, thank You for this new day. Guide my steps, guard my heart, and let Your will be done in my life today. Amen.&rdquo;</p>
+          </div>
+          <h3 class="subhead">Written Prayers</h3>
+          <div class="prayer-grid">
+            <div class="card prayer-card">
+              <h3>Prayer of Salvation</h3>
+              <p class="prayer-text">Lord Jesus, I believe You are the Son of God. I believe You died on the cross for my sins and rose again. Forgive me, cleanse me, and come into my heart. I receive You as my Lord and Saviour. From today, I belong to You. Amen.</p>
+              <p class="prayer-scripture"><strong>Romans 10:9</strong> — &ldquo;If thou shalt confess with thy mouth the Lord Jesus, and shalt believe in thine heart that God hath raised him from the dead, thou shalt be saved.&rdquo;</p>
+            </div>
+            <div class="card prayer-card">
+              <h3>Prayer for Healing</h3>
+              <p class="prayer-text">Lord Jesus, You are the Great Physician. I bring my body, my mind, and my heart to You. Touch every place that hurts and restore what is broken. By Your stripes I am healed. I trust You, in Your name. Amen.</p>
+              <p class="prayer-scripture"><strong>Isaiah 53:5</strong> — &ldquo;With his stripes we are healed.&rdquo;</p>
+            </div>
+            <div class="card prayer-card">
+              <h3>Prayer for Strength</h3>
+              <p class="prayer-text">Father, when I am weak, You are strong. Renew my strength like the eagle&rsquo;s. Help me not to give up, not to fear, and not to turn back. I can do all things through Christ who strengthens me. Amen.</p>
+              <p class="prayer-scripture"><strong>Isaiah 40:31</strong> — &ldquo;They that wait upon the LORD shall renew their strength.&rdquo;</p>
+            </div>
+            <div class="card prayer-card">
+              <h3>Prayer for Family</h3>
+              <p class="prayer-text">Lord, bless my family. Protect our home, provide for our needs, and keep us united in love. Draw every heart in my family to You, and let Your peace rule in our house. Amen.</p>
+              <p class="prayer-scripture"><strong>Joshua 24:15</strong> — &ldquo;As for me and my house, we will serve the LORD.&rdquo;</p>
+            </div>
+            <div class="card prayer-card">
+              <h3>Morning Prayer</h3>
+              <p class="prayer-text">Good morning, Lord. Thank You for waking me today. Order my steps, bless the work of my hands, and let everything I do today honour You. Amen.</p>
+              <p class="prayer-scripture"><strong>Psalm 118:24</strong> — &ldquo;This is the day which the LORD hath made; we will rejoice and be glad in it.&rdquo;</p>
+            </div>
+            <div class="card prayer-card">
+              <h3>Evening Prayer</h3>
+              <p class="prayer-text">Lord, thank You for carrying me through this day. Forgive my mistakes, quiet my mind, and give me peaceful sleep. I rest under Your protection tonight. Amen.</p>
+              <p class="prayer-scripture"><strong>Psalm 4:8</strong> — &ldquo;I will both lay me down in peace, and sleep: for thou, LORD, only makest me dwell in safety.&rdquo;</p>
+            </div>
+            <div class="card prayer-card wide">
+              <h3>Prayer of Thanksgiving</h3>
+              <p class="prayer-text">Father, thank You for life, for breath, for every blessing I see and every danger You kept me from that I never saw. Thank You for Jesus, for salvation, and for Your love that never fails. My heart is grateful today. Amen.</p>
+              <p class="prayer-scripture"><strong>1 Thessalonians 5:18</strong> — &ldquo;In every thing give thanks: for this is the will of God in Christ Jesus concerning you.&rdquo;</p>
+            </div>
+          </div>
+          <h3 class="subhead">Prayer Requests</h3>
+          <div class="paused">
+            <div class="paused-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+            </div>
+            <div>
+              <h3>Prayer requests are paused for now</h3>
+              <p>Leaving a prayer request is paused while the site is being built out, and will open on the ministry&rsquo;s own home at jesuschristcanada.com. Until then, bring your requests to the Lord in prayer — and stand in prayer for one another.</p>
             </div>
           </div>
         </div>
@@ -911,6 +1026,34 @@
           summary.appendChild(document.createTextNode(t.note + ". One-time gifts of any amount will also be welcome when giving opens."));
         }
         renderTiers();
+      })();
+    </script>
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- Prayer for today: rotates daily by date ---------- */
+        var DAILY_PRAYERS = [
+          "Lord Jesus, thank You for this new day. Guide my steps, guard my heart, and let Your will be done in my life today. Amen.",
+          "Father, fill me with Your Holy Spirit today. Give me strength for every task and peace in every storm. Amen.",
+          "Lord, open my eyes to see people as You see them. Use me today to encourage someone and share Your love. Amen.",
+          "Heavenly Father, I trust You with everything I cannot control. Your plans for me are good. I rest in You today. Amen.",
+          "Jesus, heal what is broken in me and in those I love. By Your stripes we are healed. Amen.",
+          "Lord, bless my family today. Protect them, provide for them, and draw each one closer to You. Amen.",
+          "Father, thank You for Your faithfulness. Yesterday, today, and forever, You never change. I praise You. Amen."
+        ];
+        var textEl = document.getElementById("prayer-today-text");
+        var dateEl = document.getElementById("prayer-today-date");
+        if (!textEl) return;
+        var now = new Date();
+        var dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+        var index = ((dayNumber % DAILY_PRAYERS.length) + DAILY_PRAYERS.length) % DAILY_PRAYERS.length;
+        textEl.textContent = "\u201C" + DAILY_PRAYERS[index] + "\u201D";
+        if (dateEl) {
+          dateEl.textContent = now.toLocaleDateString(undefined, {
+            weekday: "long", month: "long", day: "numeric", year: "numeric"
+          });
+        }
       })();
     </script>
     <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
