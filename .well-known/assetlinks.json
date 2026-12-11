@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.jesuschristcanada.app",
+    "sha256_cert_fingerprints": [
+      "28:26:F4:3F:4A:3E:9F:D6:81:B6:11:32:7B:9E:49:98:DD:43:D3:EC:EF:D3:51:D6:43:E2:5D:45:B0:88:95:0C"
+    ]
+  }
+}]
