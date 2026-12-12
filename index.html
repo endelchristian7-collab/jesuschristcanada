@@ -182,14 +182,14 @@
         transition: background .15s ease, color .15s ease;
       }
       nav.site a.navlink:hover { background: rgba(255,255,255,.16); color: #fff; }
-      nav.site a.give-pill {
+      nav.site a.support-pill {
         margin-left: auto; border-radius: 999px; padding: 0.55rem 1.25rem;
         font-size: 0.93rem; font-weight: 700; text-decoration: none;
         background: #fff; color: #9e0a1f;
         display: inline-flex; align-items: center; min-height: 2.4rem;
         transition: opacity .15s ease, transform .15s ease;
       }
-      nav.site a.give-pill:hover { opacity: .86; transform: translateY(-1px); }
+      nav.site a.support-pill:hover { opacity: .86; transform: translateY(-1px); }
 
       /* Hero */
       .hero { position: relative; overflow: hidden; display: flex; align-items: flex-end; min-height: 84svh; background: #101211; }
@@ -385,7 +385,7 @@
       .gospel-ref { margin: 0.8rem 0 0; font-size: 0.85rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
       .gospel-body { margin: 1.2rem 0 0; font-size: 1.02rem; line-height: 1.72; color: var(--dim); max-width: 44rem; }
 
-      /* Give */
+      /* Support */
       .tier-grid { display: grid; gap: 0.9rem; margin-top: 2rem; }
       @media (min-width: 640px) { .tier-grid { grid-template-columns: repeat(2, 1fr); } }
       @media (min-width: 1024px) { .tier-grid { grid-template-columns: repeat(5, 1fr); } }
@@ -405,12 +405,55 @@
       .tier .tier-per { margin: 0.35rem 0 0; font-size: 0.88rem; color: var(--dim); }
       .tier .tier-note { margin: 0.65rem 0 0; font-size: 0.88rem; line-height: 1.55; color: var(--dim); }
       .tier[aria-pressed="true"] .tier-per, .tier[aria-pressed="true"] .tier-note { color: inherit; opacity: .72; }
-      .give-summary {
+      .support-summary {
         margin-top: 1.5rem; background: var(--accent-soft);
         border-radius: 16px;
         padding: 1.2rem 1.4rem; font-size: 1.02rem; line-height: 1.65; color: var(--text);
       }
-      .give-note { margin: 1.1rem 0 0; font-size: 0.93rem; line-height: 1.68; color: var(--dim); max-width: 44rem; }
+      .support-note { margin: 1.1rem 0 0; font-size: 0.93rem; line-height: 1.68; color: var(--dim); max-width: 44rem; }
+
+      /* Help the Poor */
+      .btn-red { background: #9e0a1f; color: #fff; }
+      .btn-red:hover { background: #7d0818; transform: translateY(-1px); }
+      .poor-scripture-grid { display: grid; gap: 1.25rem; margin-top: 2rem; }
+      @media (min-width: 720px) { .poor-scripture-grid { grid-template-columns: repeat(2, 1fr); } }
+      .poor-scripture { display: flex; flex-direction: column; }
+      .poor-scripture blockquote {
+        margin: 0; font-family: var(--font-display); font-weight: 500;
+        letter-spacing: -0.015em; font-size: clamp(1.3rem, 2.6vw, 1.55rem);
+        line-height: 1.5; color: var(--text);
+      }
+      .poor-scripture .poor-ref {
+        margin: auto 0 0; padding-top: 1.1rem; font-size: 0.85rem; font-weight: 700;
+        letter-spacing: .12em; text-transform: uppercase; color: #9e0a1f;
+      }
+      @media (prefers-color-scheme: dark) { .poor-scripture .poor-ref { color: #f0a3ad; } }
+      .poor-ways { display: grid; gap: 1.25rem; margin-top: 1.75rem; }
+      @media (min-width: 720px) {
+        .poor-ways { grid-template-columns: repeat(2, 1fr); }
+        .poor-way.wide { grid-column: 1 / -1; }
+      }
+      .poor-way { display: flex; gap: 1.1rem; align-items: flex-start; }
+      .poor-way .poor-num {
+        flex-shrink: 0; width: 2.5rem; height: 2.5rem; border-radius: 999px;
+        background: #9e0a1f; color: #fff; font-family: var(--font-display);
+        font-weight: 700; font-size: 1.05rem;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .poor-way h3 {
+        margin: 0.35rem 0 0; font-family: var(--font-display); font-size: 1.3rem;
+        font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--text);
+      }
+      .poor-way p { margin: 0.5rem 0 0; font-size: 1rem; line-height: 1.65; color: var(--dim); }
+      .poor-cta { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
+      .poor-cta p { margin: 0; font-size: 0.98rem; color: var(--dim); }
+
+      /* Crowded nav: keep it usable on small screens */
+      @media (max-width: 640px) {
+        .brand { margin-right: 0.4rem; }
+        nav.site a.navlink { padding: 0.45rem 0.55rem; font-size: 0.88rem; }
+        nav.site a.support-pill { padding: 0.5rem 1rem; }
+      }
 
       /* Blog post */
       .blog-post { margin-top: 2rem; max-width: 52rem; }
@@ -502,7 +545,8 @@
         <a class="navlink" href="#prayers">Prayers</a>
         <a class="navlink" href="#churches">Churches</a>
         <a class="navlink" href="#evangelist">Evangelist</a>
-        <a class="give-pill" href="#give">Give</a>
+        <a class="navlink" href="#help-the-poor">Help the Poor</a>
+        <a class="support-pill" href="#support">Support</a>
       </nav>
     </header>
 
@@ -524,7 +568,7 @@
             <div class="ctas">
               <a class="btn btn-gold" href="#bible">Read the Bible</a>
               <a class="btn btn-outline-light" href="#about">Meet the founder</a>
-              <a class="btn btn-outline-light" href="#give">Partner &amp; give</a>
+              <a class="btn btn-outline-light" href="#support">Partner &amp; support</a>
             </div>
           </div>
         </div>
@@ -828,15 +872,76 @@
         </div>
       </section>
 
-      <!-- Give -->
-      <section class="block" id="give">
+      <!-- Help the Poor -->
+      <section class="block" id="help-the-poor">
+        <div class="wrap reveal">
+          <p class="kicker">Love Your Neighbour</p>
+          <h2 class="section-title">Help the Poor</h2>
+          <p class="section-lede">Jesus&rsquo; heart is always turned toward the poor. He preached good news to them, fed the hungry, and calls us to love our neighbours in practical ways — with open hands, open hearts, and prayer.</p>
+          <div class="poor-scripture-grid">
+            <div class="card poor-scripture">
+              <blockquote>&ldquo;He that hath pity upon the poor lendeth unto the LORD; and that which he hath given will he pay him again.&rdquo;</blockquote>
+              <p class="poor-ref">Proverbs 19:17 (KJV)</p>
+            </div>
+            <div class="card poor-scripture">
+              <blockquote>&ldquo;Inasmuch as ye have done it unto one of the least of these my brethren, ye have done it unto me.&rdquo;</blockquote>
+              <p class="poor-ref">Matthew 25:40 (KJV)</p>
+            </div>
+          </div>
+          <h3 class="subhead">Ways to Help</h3>
+          <div class="poor-ways">
+            <div class="card poor-way">
+              <span class="poor-num" aria-hidden="true">1</span>
+              <div>
+                <h3>Give through Support</h3>
+                <p>Partner monthly or with a one-time gift, so the Gospel and practical help keep going out to those in need.</p>
+              </div>
+            </div>
+            <div class="card poor-way">
+              <span class="poor-num" aria-hidden="true">2</span>
+              <div>
+                <h3>Share food and clothing</h3>
+                <p>Look around you — a meal, warm clothing, or groceries shared with a neighbour in need is love in action.</p>
+              </div>
+            </div>
+            <div class="card poor-way">
+              <span class="poor-num" aria-hidden="true">3</span>
+              <div>
+                <h3>Pray</h3>
+                <p>Pray for the poor — for provision, comfort, and salvation — and pray for this ministry as it serves them.</p>
+              </div>
+            </div>
+            <div class="card poor-way">
+              <span class="poor-num" aria-hidden="true">4</span>
+              <div>
+                <h3>Volunteer your time</h3>
+                <p>Give your time in your community — at a food bank, a shelter, or wherever hands are needed.</p>
+              </div>
+            </div>
+            <div class="card poor-way wide">
+              <span class="poor-num" aria-hidden="true">5</span>
+              <div>
+                <h3>Share this website</h3>
+                <p>Tell others about jesuschristcanada.com, so more people can hear the Gospel and join in helping the poor.</p>
+              </div>
+            </div>
+          </div>
+          <div class="poor-cta">
+            <a class="btn btn-red" href="#support">Support the mission &rarr;</a>
+            <p>See the monthly partnership levels and one-time giving in the Support section.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Support -->
+      <section class="block alt" id="support">
         <div class="wrap reveal">
           <p class="kicker">Partner With the Mission</p>
-          <h2 class="section-title">Give</h2>
+          <h2 class="section-title">Support</h2>
           <p class="section-lede">Sow into the work: a one-time gift, or a monthly partnership that keeps the Gospel going out every month. Choose a partnership level to see what it means:</p>
           <div class="tier-grid" id="tier-grid" role="group" aria-label="Monthly partnership levels"></div>
-          <div class="give-summary" id="give-summary" aria-live="polite"></div>
-          <p class="give-note">Giving itself is paused while the site is being built out — donations will open on the ministry&rsquo;s own home at jesuschristcanada.com, where monthly partners will be able to pause or cancel at any time. Until then, thank you for standing with the work in prayer.</p>
+          <div class="support-summary" id="support-summary" aria-live="polite"></div>
+          <p class="support-note">Giving itself is paused while the site is being built out — donations will open on the ministry&rsquo;s own home at jesuschristcanada.com, where monthly partners will be able to pause or cancel at any time. Until then, thank you for standing with the work in prayer.</p>
         </div>
       </section>
     </main>
@@ -1017,7 +1122,7 @@
         });
         load(false);
 
-        /* ---------- Give: partnership levels ---------- */
+        /* ---------- Support: partnership levels ---------- */
         var TIERS = [
           { name: "Premium", price: "$99.95", note: "The fullest monthly partnership" },
           { name: "Diamond", price: "$49.95", note: "A brilliant monthly commitment" },
@@ -1026,7 +1131,7 @@
           { name: "Bronze", price: "$1.95", note: "Every gift matters — start here" }
         ];
         var tierGrid = document.getElementById("tier-grid");
-        var summary = document.getElementById("give-summary");
+        var summary = document.getElementById("support-summary");
         var selected = "Gold";
         function renderTiers() {
           tierGrid.innerHTML = "";
