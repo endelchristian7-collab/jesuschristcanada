@@ -270,6 +270,7 @@ async function main() {
     check('content rule: warm is not war (word boundary)', discovery.isChristianContent({ title: 'Warm Welcome: Hope and Love of God', trust: 'curated' }));
     check('content rule: positive signal required for trusted non-worship', !discovery.isChristianContent({ title: 'People Pleasers - Pt 1', trust: 'trusted', category: 'encouragement' }));
     check('content rule: hope/faith/love passes', discovery.isChristianContent({ title: 'Hope, Faith and the Love of God', trust: 'curated' }));
+    check('content rule: sexual/explicit blocked', !discovery.isChristianContent({ title: 'Sexy Worship Night explicit', trust: 'trusted', category: 'worship' }) && !discovery.isChristianContent({ title: 'Contenu adulte érotique', trust: 'curated' }) && !discovery.isChristianContent({ title: 'Pornografia e fé', trust: 'curated' }));
     check('content rule: owner passes, blocklist still wins', discovery.isChristianContent({ title: 'My new video', trust: 'owner' }) && !discovery.isChristianContent({ title: 'War and violence', trust: 'owner' }));
     check('filter: blocklist wins over trusted', !discovery.isChristianContent({ title: 'Daily Horoscope', trust: 'trusted' }));
 

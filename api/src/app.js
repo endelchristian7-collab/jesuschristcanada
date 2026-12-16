@@ -642,6 +642,14 @@ function createApp(db) {
           error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
         });
       }
+      // Standing content rule (Endel, 2026-12-16): shared media must
+      // not carry violence/political or sexual/explicit content.
+      // Text-only testimony wording is not filtered here.
+      if ((mediaUrl || imageUrl) && discovery.isBlockedContent({ title: `${text || ''} ${mediaUrl || ''} ${imageUrl || ''}` })) {
+        return res.status(422).json({
+          error: 'This media does not fit the platform: no violence, political, sexual or explicit content; Jesus exalted, hope, faith and love of God.',
+        });
+      }
       const mediaPlatform = detectMediaPlatform(mediaUrl);
       const post = await db.createPost({
         author_name: optionalText(body.author_name || body.name, 60),

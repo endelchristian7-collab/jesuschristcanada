@@ -135,6 +135,26 @@ const BLOCKLIST = [
   // Occult / gambling / explicit
   'horoscope', 'astrology', 'tarot', 'psychic', 'casino', 'betting',
   'lottery', 'explicit', 'nsfw',
+  // Sexual / explicit content (Endel, 2026-12-16: no sexual or
+  // explicit content enters or is shared on the platform)
+  'sexual', 'sex', 'porn', 'pornography', 'pornographic', 'erotic',
+  'erotica', 'nudity', 'nude', 'naked', 'sensual', 'seductive',
+  'seduction', 'adult film', 'adult movie', 'adult content',
+  'onlyfans', 'hookup', 'dating app', 'striptease', 'stripper',
+  'lingerie', 'bikini model', 'sexy', 'lustful', 'fornication',
+  'adultery movie',
+  // FR
+  'sexuel', 'sexuelle', 'pornographie', 'pornographique', 'erotique',
+  'nudite', 'nu', 'nue', 'sensuel', 'sensuelle', 'seducteur',
+  'seductrice', 'seduction', 'contenu adulte', 'film adulte',
+  // ES
+  'sexual', 'pornografia', 'pornografico', 'erotico', 'erotica',
+  'desnudez', 'desnudo', 'desnuda', 'sensual', 'seductor',
+  'seductora', 'seduccion', 'contenido adulto', 'pelicula adulta',
+  // PT
+  'sexual', 'pornografia', 'pornografico', 'erotico', 'erotica',
+  'nudez', 'nu', 'nua', 'sensual', 'sedutor', 'sedutora', 'seducao',
+  'conteudo adulto', 'filme adulto',
   // Violence / war / hate (EN)
   'holocaust', 'antisemitism', 'antisemitic', 'genocide', 'war',
   'warfare', 'violence', 'violent', 'murder', 'killing', 'terrorism',
