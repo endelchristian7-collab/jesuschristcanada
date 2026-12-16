@@ -2755,7 +2755,7 @@
           </div>
           <h3 class="subhead" data-i18n="sharedMedia">Shared Media</h3>
           <p class="reels-lede" data-i18n="sharedGalleryLede">Pictures, reels and videos shared on the platform stay live here — videos play automatically when in view, without leaving JESUS.</p>
-          <p class="media-refresh-note" data-i18n="mediaRefreshNote">Discovered Christian content is refreshed every 4 hours — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.</p>
+          <p class="media-refresh-note" data-i18n="mediaRefreshNote">Discovered Christian content is fed every 10 minutes — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.</p>
           <div class="chip-row media-filter-row" id="media-filter-row" role="group" aria-label="Filter shared media by category">
             <button type="button" class="chip" data-media-category="all" data-i18n="catAll" aria-pressed="true">All</button>
             <button type="button" class="chip" data-media-category="faith" data-i18n="catFaith" aria-pressed="false">Faith</button>
@@ -2766,7 +2766,7 @@
             <button type="button" class="chip" data-media-category="movie" data-i18n="catMovies" aria-pressed="false">Christian Movies</button>
             <button type="button" class="chip" data-media-category="documentary" data-i18n="catDocumentaries" aria-pressed="false">Documentaries</button>
           </div>
-          <p class="media-filter-empty" id="media-filter-empty" data-i18n="mediaFilterEmpty" hidden>No shared media in this category yet — new Christian content is discovered every 4 hours.</p>
+          <p class="media-filter-empty" id="media-filter-empty" data-i18n="mediaFilterEmpty" hidden>No shared media in this category yet — new Christian content is fed into the library every 10 minutes.</p>
           <p class="api-status" id="media-api-status" role="status" hidden></p>
           <div class="shared-gallery" id="media-shared-gallery">
             <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
@@ -3905,14 +3905,14 @@
           catPodcast: ["Podcast","Balado","Pódcast","Podcast"],
           catMovies: ["Christian Movies","Films chrétiens","Películas cristianas","Filmes cristãos"],
           catDocumentaries: ["Documentaries","Documentaires","Documentales","Documentários"],
-          mediaRefreshNote: ["Discovered Christian content is refreshed every 4 hours — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.",
-            "Le contenu chrétien découvert est renouvelé toutes les 4 heures — foi, paroles d’encouragement, paroles chrétiennes prophétiques, chants de louange, balados chrétiens, films chrétiens et documentaires de YouTube, Instagram, TikTok, Facebook, Spotify et Amazon Music.",
-            "El contenido cristiano descubierto se renueva cada 4 horas: fe, palabras de ánimo, palabras cristianas proféticas, canciones de adoración, pódcasts cristianos, películas cristianas y documentales de YouTube, Instagram, TikTok, Facebook, Spotify y Amazon Music.",
-            "O conteúdo cristão descoberto é renovado a cada 4 horas — fé, palavras de encorajamento, palavras cristãs proféticas, cânticos de adoração, podcasts cristãos, filmes cristãos e documentários do YouTube, Instagram, TikTok, Facebook, Spotify e Amazon Music."],
-          mediaFilterEmpty: ["No shared media in this category yet — new Christian content is discovered every 4 hours.",
-            "Aucun média partagé dans cette catégorie pour le moment — du nouveau contenu chrétien est découvert toutes les 4 heures.",
-            "Aún no hay medios compartidos en esta categoría: se descubre nuevo contenido cristiano cada 4 horas.",
-            "Ainda não há mídia partilhada nesta categoria — novo conteúdo cristão é descoberto a cada 4 horas."],
+          mediaRefreshNote: ["Discovered Christian content is fed every 10 minutes — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.",
+            "Le contenu chrétien découvert est alimenté toutes les 10 minutes — foi, paroles d’encouragement, paroles chrétiennes prophétiques, chants de louange, balados chrétiens, films chrétiens et documentaires de YouTube, Instagram, TikTok, Facebook, Spotify et Amazon Music.",
+            "El contenido cristiano descubierto se alimenta cada 10 minutos: fe, palabras de ánimo, palabras cristianas proféticas, canciones de adoración, pódcasts cristianos, películas cristianas y documentales de YouTube, Instagram, TikTok, Facebook, Spotify y Amazon Music.",
+            "O conteúdo cristão descoberto é alimentado a cada 10 minutos — fé, palavras de encorajamento, palavras cristãs proféticas, cânticos de adoração, podcasts cristãos, filmes cristãos e documentários do YouTube, Instagram, TikTok, Facebook, Spotify e Amazon Music."],
+          mediaFilterEmpty: ["No shared media in this category yet — new Christian content is fed into the library every 10 minutes.",
+            "Aucun média partagé dans cette catégorie pour le moment — du nouveau contenu chrétien est alimenté dans la bibliothèque toutes les 10 minutes.",
+            "Aún no hay medios compartidos en esta categoría: nuevo contenido cristiano alimenta la biblioteca cada 10 minutos.",
+            "Ainda não há mídia partilhada nesta categoria — novo conteúdo cristão alimenta a biblioteca a cada 10 minutos."],
           christianBooks: ["Christian Books","Livres chrétiens","Libros cristianos","Livros cristãos"],
           booksLede: ["Books that feed the faith — Endel’s book first, then beloved Christian classics to read free.",
             "Des livres qui nourrissent la foi — le livre d’Endel d’abord, puis des classiques chrétiens bien-aimés à lire gratuitement.",
@@ -4209,6 +4209,7 @@
         var nav = document.getElementById("site-nav");
         function pageFromHash() {
           var hash = (window.location.hash || "").replace(/^#/, "").split("?")[0];
+          if (hash.indexOf("media/") === 0) hash = "media"; /* Media library deep link */
           if (hash === "support") hash = "give-and-receive"; /* old Support link */
           if (hash === "faith-chat") hash = "messages"; /* Faith Chat tab in Messages */
           return PAGES.indexOf(hash) >= 0 ? hash : "feed";
@@ -8826,6 +8827,9 @@
         });
 
         /* ---------- First load ---------- */
+        /* The Media library refreshes its shelf from here every
+           10 minutes while the visitor stands at the library home. */
+        window.JesusFeed = { refresh: loadPosts, refreshBooks: loadBooks };
         loadPosts();
         loadBooks();
         loadPortfolios();
@@ -8863,7 +8867,8 @@
            "worship" never trips "war". The server enforces the same rule. */
         var BLOCKED_TERMS = [
           "violence","violent","war","warfare","murder","killing","weapon","weapons","gun","guns",
-          "bomb","terrorist","terrorism","politics","political","election","elections","politician",
+          "bomb","terrorist","terrorism","holocaust","antisemitism","genocide","massacre",
+          "politics","political","election","elections","politician",
           "porn","pornography","erotic","nude","nudity","sexual","explicit","xxx",
           "guerre","meurtre","assassinat","arme","armes","terroriste","politique","pornographie",
           "erotique","nudite","sexuel","sexuelle","explicite",
@@ -9586,6 +9591,721 @@
         loadFaithEntries();
         paint();
         onHash();
+      })();
+    </script>
+    <!-- jesus-media-library: Christian Media as a library (2026-12-16).
+         Section cards with counts, in-Media search, back/all, hash deep
+         links (#media/books, #media/music, ...), EN/FR/ES/PT, light/dark.
+         Contents stay the live API posts/books already rendered on the
+         page; this layer only organizes, counts, searches and filters
+         them (music = worship + Spotify/Amazon, videos = all video
+         posts, books = /api/books with the curated fallback shelf).
+         Discovery posts matching the content rule are hidden in the UI.
+         Preserve/re-append this layer in every mirror/export. -->
+    <style>
+      .media-library { margin-top: 1.75rem; }
+      .media-library-note {
+        margin: 0; max-width: 46rem; padding: .9rem 1.1rem;
+        border: 1px solid var(--border); border-radius: 16px;
+        background: var(--surface-alt); color: var(--dim);
+        font-size: .98rem; line-height: 1.65;
+      }
+      .media-library-search {
+        display: flex; align-items: center; gap: .6rem; margin-top: 1rem;
+        border: 1px solid var(--border); border-radius: 999px;
+        background: var(--surface); padding: .35rem .45rem .35rem 1.1rem;
+        max-width: 42rem;
+      }
+      .media-library-search:focus-within { border-color: var(--accent); }
+      .media-library-search svg { flex-shrink: 0; color: var(--dim); }
+      .media-library-search input {
+        flex: 1; min-width: 0; border: 0; background: transparent;
+        color: var(--text); font: inherit; font-size: 1rem; outline: none;
+        min-height: 2.5rem;
+      }
+      .media-library-search input::placeholder { color: var(--dim); }
+      .media-library-clear {
+        flex-shrink: 0; border: 1px solid var(--border); cursor: pointer;
+        background: var(--surface-alt); color: var(--text);
+        border-radius: 999px; padding: .45rem 1rem; font: inherit;
+        font-size: .9rem; font-weight: 700; min-height: 2.5rem;
+      }
+      .media-library-grid {
+        display: grid; gap: .9rem; margin-top: 1.25rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      @media (min-width: 720px) {
+        .media-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      }
+      @media (min-width: 1024px) {
+        .media-library-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      }
+      .media-library-card {
+        display: flex; flex-direction: column; align-items: flex-start;
+        gap: .45rem; text-align: left; cursor: pointer; font: inherit;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); color: var(--text);
+        padding: 1.05rem 1.1rem 1.15rem; min-height: 8.5rem;
+        box-shadow: var(--shadow-sm);
+        transition: border-color .15s ease, transform .15s ease;
+      }
+      .media-library-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+      .media-library-card[aria-pressed="true"] {
+        border-color: var(--accent); background: var(--accent-soft);
+      }
+      .media-library-icon {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 2.6rem; height: 2.6rem; border-radius: 999px;
+        background: var(--accent-soft); color: var(--accent-strong);
+      }
+      .media-library-card[aria-pressed="true"] .media-library-icon {
+        background: var(--surface); color: var(--accent-strong);
+      }
+      .media-library-name {
+        font-family: var(--font-display); font-size: 1.12rem;
+        font-weight: 700; line-height: 1.25;
+      }
+      .media-library-desc { color: var(--dim); font-size: .9rem; line-height: 1.5; }
+      .media-library-count {
+        margin-top: auto; display: inline-flex; align-items: center;
+        padding: .28rem .75rem; border-radius: 999px;
+        background: var(--surface-alt); color: var(--dim);
+        font-size: .82rem; font-weight: 800; letter-spacing: .02em;
+      }
+      .media-library-bar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: .7rem;
+        margin-top: 2rem;
+      }
+      .media-library-bar h3 {
+        margin: 0; font-family: var(--font-display);
+        font-size: 1.45rem; line-height: 1.25; color: var(--text);
+      }
+      .media-library-bar .media-library-count { margin-top: 0; }
+      .media-library-nav { display: flex; flex-wrap: wrap; gap: .55rem; margin-left: auto; }
+      .media-library-nav button {
+        border: 1px solid var(--border); cursor: pointer; font: inherit;
+        background: var(--surface); color: var(--text); border-radius: 999px;
+        padding: .55rem 1.1rem; font-size: .95rem; font-weight: 700;
+        min-height: 2.75rem;
+      }
+      .media-library-nav button:hover { border-color: var(--accent); }
+      .media-library-nav button[aria-pressed="true"] {
+        background: var(--text); border-color: var(--text); color: var(--bg);
+      }
+      .media-library-empty { margin: 1.5rem 0 0; color: var(--dim); font-size: 1rem; }
+      #media [data-library-block][hidden],
+      #media .media-library [hidden] { display: none !important; }
+    </style>
+    <script>
+      (function () {
+        "use strict";
+        /* ---------- Christian Media library ---------- */
+        var API = "https://api.jesuschristcanada.com";
+        var page = document.getElementById("media");
+        if (!page) return;
+        var wrap = page.querySelector(".wrap");
+        if (!wrap || document.getElementById("media-library")) return;
+
+        var SECTIONS = [
+          "books", "music", "documentaries", "movies", "videos",
+          "podcasts", "worship", "faith", "encouragement", "prophetic"
+        ];
+        var ICONS = {
+          books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+          music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+          documentaries: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M7 4l3 5M14 4l3 5"/>',
+          movies: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
+          videos: '<polygon points="6 3 20 12 6 21 6 3"/>',
+          podcasts: '<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
+          worship: '<path d="M12 21s-7.5-4.6-9.8-9A5.4 5.4 0 0 1 12 6.2 5.4 5.4 0 0 1 21.8 12C19.5 16.4 12 21 12 21z"/>',
+          faith: '<path d="M12 2v20M7 7h10"/>',
+          encouragement: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+          prophetic: '<path d="M12 22c4.4 0 7-2.8 7-6.5 0-3-2-5.4-3.6-7.6C14 6 13 4 13 2c-3 2-5 5-5 8-1-.7-1.7-1.6-2-3-1.3 1.6-2 3.6-2 5.5C4 18.2 7.6 22 12 22z"/>'
+        };
+        var STRINGS = {
+          en: {
+            note: "The Media library is fed every 10 minutes with Christian content in English, French, Spanish and Portuguese — books, music, documentaries, movies, videos, podcasts, worship, faith, encouragement and prophetic words, all to exalt Jesus.",
+            searchPh: "Search the Media library…",
+            searchLabel: "Search within Christian Media",
+            clear: "Clear",
+            all: "All",
+            back: "← Library",
+            items: "{n} items",
+            item: "{n} item",
+            choose: "Choose a section",
+            results: "Search results",
+            empty: "Nothing here yet — new Christian content is fed into the library every 10 minutes.",
+            emptySearch: "No media matches your search yet. Try another word, or browse a section above.",
+            names: { books: "Books", music: "Music", documentaries: "Documentaries", movies: "Movies", videos: "Videos", podcasts: "Podcasts", worship: "Worship", faith: "Faith", encouragement: "Encouragement", prophetic: "Prophetic" },
+            descs: { books: "Endel’s book first, then Christian classics", music: "Worship songs, Spotify & Amazon Music", documentaries: "Christian documentaries to watch", movies: "Christian movies to watch", videos: "Reels and videos, played right here", podcasts: "Christian podcasts to listen to", worship: "Songs of worship and praise", faith: "Words that build up your faith", encouragement: "Words of hope and encouragement", prophetic: "Prophetic Christian words" }
+          },
+          fr: {
+            note: "La bibliothèque Média est alimentée toutes les 10 minutes en contenu chrétien en anglais, français, espagnol et portugais — livres, musique, documentaires, films, vidéos, balados, louange, foi, encouragement et paroles prophétiques, pour exalter Jésus.",
+            searchPh: "Rechercher dans la bibliothèque Média…",
+            searchLabel: "Rechercher dans Média chrétien",
+            clear: "Effacer",
+            all: "Tout",
+            back: "← Bibliothèque",
+            items: "{n} éléments",
+            item: "{n} élément",
+            choose: "Choisissez une section",
+            results: "Résultats de recherche",
+            empty: "Rien ici pour le moment — du nouveau contenu chrétien alimente la bibliothèque toutes les 10 minutes.",
+            emptySearch: "Aucun média ne correspond à votre recherche. Essayez un autre mot, ou parcourez une section ci-dessus.",
+            names: { books: "Livres", music: "Musique", documentaries: "Documentaires", movies: "Films", videos: "Vidéos", podcasts: "Balados", worship: "Louange", faith: "Foi", encouragement: "Encouragement", prophetic: "Prophétique" },
+            descs: { books: "Le livre d’Endel d’abord, puis les classiques chrétiens", music: "Chants de louange, Spotify et Amazon Music", documentaries: "Documentaires chrétiens à regarder", movies: "Films chrétiens à regarder", videos: "Reels et vidéos, lus ici même", podcasts: "Balados chrétiens à écouter", worship: "Chants de louange et d’adoration", faith: "Des paroles qui fortifient la foi", encouragement: "Des paroles d’espérance et d’encouragement", prophetic: "Paroles chrétiennes prophétiques" }
+          },
+          es: {
+            note: "La biblioteca de Medios se alimenta cada 10 minutos con contenido cristiano en inglés, francés, español y portugués: libros, música, documentales, películas, videos, pódcasts, adoración, fe, ánimo y palabras proféticas, para exaltar a Jesús.",
+            searchPh: "Buscar en la biblioteca de Medios…",
+            searchLabel: "Buscar en Medios cristianos",
+            clear: "Borrar",
+            all: "Todo",
+            back: "← Biblioteca",
+            items: "{n} elementos",
+            item: "{n} elemento",
+            choose: "Elige una sección",
+            results: "Resultados de búsqueda",
+            empty: "Aún no hay nada aquí: nuevo contenido cristiano alimenta la biblioteca cada 10 minutos.",
+            emptySearch: "Ningún medio coincide con tu búsqueda. Prueba otra palabra o explora una sección arriba.",
+            names: { books: "Libros", music: "Música", documentaries: "Documentales", movies: "Películas", videos: "Videos", podcasts: "Pódcasts", worship: "Adoración", faith: "Fe", encouragement: "Ánimo", prophetic: "Profético" },
+            descs: { books: "El libro de Endel primero, luego clásicos cristianos", music: "Canciones de adoración, Spotify y Amazon Music", documentaries: "Documentales cristianos para ver", movies: "Películas cristianas para ver", videos: "Reels y videos, reproducidos aquí mismo", podcasts: "Pódcasts cristianos para escuchar", worship: "Canciones de adoración y alabanza", faith: "Palabras que fortalecen tu fe", encouragement: "Palabras de esperanza y ánimo", prophetic: "Palabras cristianas proféticas" }
+          },
+          pt: {
+            note: "A biblioteca de Mídia é alimentada a cada 10 minutos com conteúdo cristão em inglês, francês, espanhol e português — livros, música, documentários, filmes, vídeos, podcasts, adoração, fé, encorajamento e palavras proféticas, para exaltar Jesus.",
+            searchPh: "Pesquisar na biblioteca de Mídia…",
+            searchLabel: "Pesquisar em Mídia cristã",
+            clear: "Limpar",
+            all: "Tudo",
+            back: "← Biblioteca",
+            items: "{n} itens",
+            item: "{n} item",
+            choose: "Escolha uma seção",
+            results: "Resultados da pesquisa",
+            empty: "Ainda nada aqui — novo conteúdo cristão alimenta a biblioteca a cada 10 minutos.",
+            emptySearch: "Nenhuma mídia corresponde à sua pesquisa. Tente outra palavra ou navegue por uma seção acima.",
+            names: { books: "Livros", music: "Música", documentaries: "Documentários", movies: "Filmes", videos: "Vídeos", podcasts: "Podcasts", worship: "Adoração", faith: "Fé", encouragement: "Encorajamento", prophetic: "Profético" },
+            descs: { books: "O livro de Endel primeiro, depois clássicos cristãos", music: "Cânticos de adoração, Spotify e Amazon Music", documentaries: "Documentários cristãos para assistir", movies: "Filmes cristãos para assistir", videos: "Reels e vídeos, reproduzidos aqui mesmo", podcasts: "Podcasts cristãos para ouvir", worship: "Cânticos de adoração e louvor", faith: "Palavras que fortalecem a sua fé", encouragement: "Palavras de esperança e encorajamento", prophetic: "Palavras cristãs proféticas" }
+          }
+        };
+        function lang() {
+          var l = window.JesusI18n ? window.JesusI18n.lang() : "en";
+          return STRINGS[l] ? l : "en";
+        }
+        function S() { return STRINGS[lang()]; }
+        function normalize(s) {
+          return String(s == null ? "" : s).toLowerCase()
+            .normalize("NFD").replace(/[̀-ͯ]/g, "");
+        }
+
+        /* Content rule (UI): discovery posts whose title/text matches
+           violent / political / sexually explicit terms EN/FR/ES/PT
+           are never shown. Word-boundary, accent-insensitive, so
+           "worship" never trips "war". */
+        var BLOCKED = [
+          "violence","violent","war","warfare","murder","killing","weapon","weapons","gun","guns",
+          "bomb","terrorist","terrorism","holocaust","antisemitism","genocide","massacre",
+          "politics","political","election","elections","politician",
+          "porn","pornography","erotic","nude","nudity","sexual","explicit","xxx",
+          "guerre","meurtre","assassinat","arme","armes","terroriste","politique","pornographie",
+          "erotique","nudite","sexuel","sexuelle","explicite",
+          "violencia","guerra","asesinato","arma","armas","terrorista","politica","eleccion",
+          "elecciones","sexo","pornografia","erotico","desnudo","explicito",
+          "assassinato","eleicao","eleicoes","nudez"
+        ];
+        var BLOCK_RE = new RegExp("\\b(" + BLOCKED.join("|") + ")\\b", "i");
+        function blockedText(s) { return BLOCK_RE.test(normalize(s)); }
+
+        /* ---------- Tag the existing Media blocks ---------- */
+        function tagBlock(nodes, name) {
+          nodes.forEach(function (n) { if (n) n.setAttribute("data-library-block", name); });
+        }
+        var booksGrid = document.getElementById("books-grid");
+        var gallery = document.getElementById("media-shared-gallery");
+        var children = Array.prototype.slice.call(wrap.children);
+        function prevSiblings(el, count) {
+          var out = [], node = el;
+          while (node && out.length < count) {
+            node = node.previousElementSibling;
+            if (node) out.push(node);
+          }
+          return out;
+        }
+        if (booksGrid) tagBlock(prevSiblings(booksGrid, 2).concat([booksGrid]), "books");
+        var platformGrid = wrap.querySelector(".platform-grid");
+        if (platformGrid) tagBlock(prevSiblings(platformGrid, 2).concat([platformGrid]), "channels");
+        var sharedNodes = [];
+        if (gallery) {
+          var node = gallery;
+          /* Shared heading/lede/note/chips/status stand before the gallery;
+             the share note stands after it. */
+          var before = prevSiblings(gallery, 6);
+          sharedNodes = before.concat([gallery]);
+          var after = gallery.nextElementSibling;
+          if (after) sharedNodes.push(after);
+          tagBlock(sharedNodes, "shared");
+        }
+        /* The old static chip row and category chips are superseded by
+           the library cards; keep them in the DOM, just not displayed. */
+        wrap.querySelectorAll(".chip-row").forEach(function (row) {
+          row.setAttribute("data-library-block", "legacy-chips");
+          row.hidden = true;
+        });
+
+        /* ---------- Build the library hub ---------- */
+        var hub = document.createElement("div");
+        hub.className = "media-library";
+        hub.id = "media-library";
+        hub.innerHTML =
+          '<p class="media-library-note" id="media-library-note"></p>' +
+          '<div class="media-library-search">' +
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>' +
+            '<input type="search" id="media-library-search" autocomplete="off" />' +
+            '<button type="button" class="media-library-clear" id="media-library-clear" hidden></button>' +
+          "</div>" +
+          '<div class="media-library-grid" id="media-library-grid" role="group"></div>' +
+          '<div class="media-library-bar" id="media-library-bar">' +
+            '<h3 id="media-library-title"></h3>' +
+            '<span class="media-library-count" id="media-library-total" hidden></span>' +
+            '<div class="media-library-nav">' +
+              '<button type="button" id="media-library-back" hidden></button>' +
+              '<button type="button" id="media-library-all" aria-pressed="false"></button>' +
+            "</div>" +
+          "</div>" +
+          '<p class="media-library-empty" id="media-library-empty" hidden></p>';
+        var lede = wrap.querySelector(".section-lede");
+        if (lede && lede.nextSibling) wrap.insertBefore(hub, lede.nextSibling);
+        else wrap.insertBefore(hub, wrap.firstChild);
+
+        var grid = document.getElementById("media-library-grid");
+        var cards = {};
+        SECTIONS.forEach(function (section) {
+          var card = document.createElement("button");
+          card.type = "button";
+          card.className = "media-library-card";
+          card.setAttribute("data-library-section", section);
+          card.setAttribute("aria-pressed", "false");
+          card.innerHTML =
+            '<span class="media-library-icon" aria-hidden="true">' +
+              '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+              ICONS[section] + "</svg></span>" +
+            '<span class="media-library-name"></span>' +
+            '<span class="media-library-desc"></span>' +
+            '<span class="media-library-count" data-library-count>…</span>';
+          card.addEventListener("click", function () { openSection(section, true); });
+          grid.appendChild(card);
+          cards[section] = card;
+        });
+
+        var searchInput = document.getElementById("media-library-search");
+        var clearBtn = document.getElementById("media-library-clear");
+        var backBtn = document.getElementById("media-library-back");
+        var allBtn = document.getElementById("media-library-all");
+        var titleEl = document.getElementById("media-library-title");
+        var totalEl = document.getElementById("media-library-total");
+        var emptyEl = document.getElementById("media-library-empty");
+        var noteEl = document.getElementById("media-library-note");
+
+        var current = null; /* null = library home, "all", or a section */
+        var query = "";
+        var counts = null;
+        var apiPosts = {}; /* id -> post, for category/source/title */
+        var apiLoaded = false;
+
+        /* ---------- Classification (category aliases) ---------- */
+        function slug(raw) {
+          return normalize(raw).trim().replace(/[\s_]+/g, "-")
+            .replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-")
+            .replace(/^-|-$/g, "");
+        }
+        var ALIASES = {
+          music: "music", song: "music", songs: "music",
+          "worship-music": "worship", worship: "worship", louange: "worship",
+          adoracion: "worship", adoracao: "worship", praise: "worship",
+          movie: "movies", movies: "movies", film: "movies", films: "movies",
+          "christian-movie": "movies", "christian-movies": "movies",
+          documentary: "documentaries", documentaries: "documentaries",
+          doc: "documentaries", docs: "documentaries",
+          podcast: "podcasts", podcasts: "podcasts", balado: "podcasts",
+          video: "videos", videos: "videos", reel: "videos", reels: "videos",
+          faith: "faith", foi: "faith", fe: "faith",
+          encouragement: "encouragement", encourage: "encouragement",
+          encouragements: "encouragement", hope: "encouragement",
+          prophetic: "prophetic", prophecy: "prophetic",
+          prophetie: "prophetic", profecia: "prophetic",
+          book: "books", books: "books", livre: "books", libro: "books", livro: "books",
+          spotify: "music", "amazon-music": "music", amazon: "music"
+        };
+        function canonCategory(raw) {
+          var s = slug(raw || "");
+          return ALIASES[s] || s;
+        }
+        function postInfo(post) {
+          var mediaUrl = String(post.media_url || post.video_url || post.url || "");
+          var category = canonCategory(post.category || post.media_category || "");
+          return {
+            id: String(post.id == null ? "" : post.id),
+            category: category,
+            mediaUrl: mediaUrl,
+            text: String(post.text || post.title || post.message || post.body || ""),
+            author: String(post.author_name || post.author || post.name || ""),
+            source: String(post.source || ""),
+            image: String(post.image_url || post.image_path || "")
+          };
+        }
+        function isSpotifyAudio(url) {
+          return /open\.spotify\.com\/(track|album|artist|playlist)\//i.test(url);
+        }
+        function isSpotifyPodcast(url) {
+          return /open\.spotify\.com\/(episode|show)\//i.test(url);
+        }
+        function isAmazonMusic(url) {
+          return /music\.amazon\./i.test(url);
+        }
+        function isVideoUrl(url) {
+          if (!url) return false;
+          if (isSpotifyAudio(url) || isSpotifyPodcast(url) || isAmazonMusic(url)) return false;
+          return /youtube\.com|youtu\.be|instagram\.com\/(reel|p)\/|tiktok\.com|facebook\.com|vimeo\.com|\.(mp4|webm|mov)(\?|$)/i.test(url);
+        }
+        /* Which library sections a post belongs to. */
+        function sectionsFor(info) {
+          var out = {};
+          var cat = info.category;
+          if (cat && SECTIONS.indexOf(cat) >= 0) out[cat] = true;
+          if (cat === "worship") out.music = true;
+          if (isSpotifyAudio(info.mediaUrl) || isAmazonMusic(info.mediaUrl)) out.music = true;
+          if (isSpotifyPodcast(info.mediaUrl)) out.podcasts = true;
+          if (isVideoUrl(info.mediaUrl)) out.videos = true;
+          return out;
+        }
+        function infoBlocked(info) {
+          return info.source === "discovery" && blockedText(info.text + " " + info.author);
+        }
+
+        /* Info for a rendered gallery node (API post or static shared). */
+        function nodeInfo(node) {
+          var id = node.getAttribute("data-api-post-id") || "";
+          if (id && apiPosts[id]) return apiPosts[id];
+          var embed = node.querySelector("[data-social-embed]");
+          var mediaUrl = node.getAttribute("data-media-url") ||
+            (embed ? embed.getAttribute("data-social-embed") : "") || "";
+          var titleNode = node.querySelector(".published-text, h3");
+          return {
+            id: id,
+            category: canonCategory(node.dataset ? node.dataset.category || "" : ""),
+            mediaUrl: mediaUrl,
+            text: titleNode ? titleNode.textContent : "",
+            author: node.getAttribute("data-author") || "",
+            source: node.hasAttribute("data-discovery-post") ? "discovery" : "",
+            image: ""
+          };
+        }
+        function nodeSearchText(node, info) {
+          /* Title, author/channel and category only — never the card
+             boilerplate (dates, hashtags, "Open on YouTube", counts). */
+          var catLabel = node.querySelector(".category-chip");
+          return normalize(info.text + " " + info.author + " " +
+            info.category + " " + (catLabel ? catLabel.textContent : ""));
+        }
+
+        /* ---------- Counts ---------- */
+        function computeCounts() {
+          var next = {};
+          SECTIONS.forEach(function (s) { next[s] = 0; });
+          next.books = booksGrid ? booksGrid.querySelectorAll(".book-card").length : 0;
+          var seen = {};
+          Object.keys(apiPosts).forEach(function (id) {
+            var info = apiPosts[id];
+            if (infoBlocked(info)) return;
+            if (!info.mediaUrl && !info.image && !info.category) return;
+            var key = info.id || info.mediaUrl;
+            if (seen[key]) return;
+            seen[key] = true;
+            var secs = sectionsFor(info);
+            Object.keys(secs).forEach(function (s) { next[s] += 1; });
+          });
+          if (!apiLoaded && gallery) {
+            /* Before the API answers, count what already stands here. */
+            Array.prototype.forEach.call(gallery.children, function (node) {
+              var info = nodeInfo(node);
+              if (infoBlocked(info)) return;
+              var secs = sectionsFor(info);
+              Object.keys(secs).forEach(function (s) { next[s] += 1; });
+            });
+          }
+          counts = next;
+          paintCounts();
+        }
+        function countLabel(n) {
+          return (n === 1 ? S().item : S().items).replace("{n}", String(n));
+        }
+        function paintCounts() {
+          if (!counts) return;
+          SECTIONS.forEach(function (s) {
+            var badge = cards[s].querySelector("[data-library-count]");
+            if (badge) badge.textContent = countLabel(counts[s] || 0);
+          });
+        }
+
+        /* ---------- Filtering / view ---------- */
+        function setBlock(name, show) {
+          wrap.querySelectorAll('[data-library-block="' + name + '"]').forEach(function (n) {
+            if (name === "legacy-chips") { n.hidden = true; return; }
+            n.hidden = !show;
+          });
+        }
+        function applyView() {
+          var searching = !!query;
+          var section = current;
+          var showBooks = section === "all" || section === "books" ||
+            (searching && !section);
+          var showShared = section === "all" ||
+            (section && section !== "books") || (searching && !section);
+          var showChannels = section === "all" || section === "videos" ||
+            section === "music" || (searching && !section);
+          setBlock("books", showBooks);
+          setBlock("shared", showShared);
+          setBlock("channels", showChannels);
+          setBlock("legacy-chips", false);
+
+          var visible = 0;
+          /* Book cards: search filter (Endel's book stays first). */
+          if (booksGrid) {
+            Array.prototype.forEach.call(booksGrid.children, function (card) {
+              var show = showBooks &&
+                (!searching || normalize(card.textContent).indexOf(query) >= 0);
+              card.hidden = !show;
+              if (show) visible += 1;
+            });
+          }
+          /* Gallery posts: section + search + content rule. */
+          if (gallery) {
+            Array.prototype.forEach.call(gallery.children, function (node) {
+              var info = nodeInfo(node);
+              if (infoBlocked(info)) {
+                node.hidden = true;
+                node.setAttribute("data-library-blocked", "");
+                return;
+              }
+              node.removeAttribute("data-library-blocked");
+              var show = showShared;
+              if (show && section && section !== "all" && section !== "books") {
+                show = !!sectionsFor(info)[section];
+              }
+              if (show && searching) {
+                show = nodeSearchText(node, info).indexOf(query) >= 0;
+              }
+              node.hidden = !show;
+              if (show) visible += 1;
+            });
+          }
+          /* The old empty note is replaced by the library empty note. */
+          var oldEmpty = document.getElementById("media-filter-empty");
+          if (oldEmpty) oldEmpty.hidden = true;
+
+          SECTIONS.forEach(function (s) {
+            cards[s].setAttribute("aria-pressed", section === s ? "true" : "false");
+          });
+          allBtn.setAttribute("aria-pressed", section === "all" ? "true" : "false");
+          backBtn.hidden = !section;
+          titleEl.textContent = searching && !section ? S().results
+            : section === "all" ? S().all
+            : section ? S().names[section]
+            : S().choose;
+          var total = searching || section ? visible : null;
+          totalEl.hidden = total === null;
+          if (total !== null) totalEl.textContent = countLabel(total);
+          emptyEl.hidden = !(searching || section) || visible > 0;
+          emptyEl.textContent = searching ? S().emptySearch : S().empty;
+          clearBtn.hidden = !searching;
+        }
+
+        function setHash(section) {
+          var hash = section ? "#media/" + section : "#media";
+          if (window.location.hash !== hash) {
+            try { window.history.replaceState(null, "", hash); }
+            catch (e) { window.location.hash = hash; }
+          }
+        }
+        function openSection(section, scroll) {
+          current = section;
+          setHash(section);
+          applyView();
+          if (scroll) {
+            var bar = document.getElementById("media-library-bar");
+            if (bar && bar.scrollIntoView) {
+              try { bar.scrollIntoView({ block: "start", behavior: "smooth" }); }
+              catch (e) { bar.scrollIntoView(); }
+            }
+          }
+        }
+        backBtn.addEventListener("click", function () { openSection(null, true); });
+        allBtn.addEventListener("click", function () { openSection("all", true); });
+        searchInput.addEventListener("input", function () {
+          query = normalize(searchInput.value.trim());
+          applyView();
+        });
+        clearBtn.addEventListener("click", function () {
+          searchInput.value = "";
+          query = "";
+          applyView();
+          searchInput.focus();
+        });
+
+        /* Hash deep links: #media, #media/<section>, #media?section=<s> */
+        function sectionFromHash() {
+          var hash = window.location.hash || "";
+          var m = /^#media\/([a-z-]+)/.exec(hash);
+          if (m) {
+            var s = canonCategory(m[1]);
+            if (m[1] === "all") return "all";
+            return SECTIONS.indexOf(s) >= 0 ? s : null;
+          }
+          m = /^#media\?[^#]*section=([a-z-]+)/.exec(hash);
+          if (m) {
+            if (m[1] === "all") return "all";
+            var s2 = canonCategory(m[1]);
+            return SECTIONS.indexOf(s2) >= 0 ? s2 : null;
+          }
+          return null;
+        }
+        window.addEventListener("hashchange", function () {
+          var hash = window.location.hash || "";
+          if (hash === "#media" || hash.indexOf("#media/") === 0 ||
+              hash.indexOf("#media?") === 0) {
+            current = sectionFromHash();
+            applyView();
+          }
+        });
+
+        /* ---------- Paint labels (EN/FR/ES/PT) ---------- */
+        function paint() {
+          noteEl.textContent = S().note;
+          searchInput.placeholder = S().searchPh;
+          searchInput.setAttribute("aria-label", S().searchLabel);
+          clearBtn.textContent = S().clear;
+          backBtn.textContent = S().back;
+          allBtn.textContent = S().all;
+          grid.setAttribute("aria-label", S().choose);
+          SECTIONS.forEach(function (s) {
+            cards[s].querySelector(".media-library-name").textContent = S().names[s];
+            cards[s].querySelector(".media-library-desc").textContent = S().descs[s];
+          });
+          paintCounts();
+          applyView();
+        }
+        document.addEventListener("jesus-lang", paint);
+
+        /* Content-rule filter for discovery posts wherever they stand
+           (Feed, Community, Media): hide blocked discovery cards. */
+        function filterDiscovery(root) {
+          (root || document).querySelectorAll("[data-discovery-post]").forEach(function (node) {
+            var titleNode = node.querySelector(".published-text, h3");
+            var text = titleNode ? titleNode.textContent : "";
+            if (blockedText(text)) {
+              node.hidden = true;
+              node.setAttribute("data-library-blocked", "");
+            }
+          });
+        }
+
+        /* Re-apply when the live gallery/books re-render from the API. */
+        var applying = false;
+        function scheduleApply() {
+          if (applying) return;
+          applying = true;
+          window.setTimeout(function () {
+            applying = false;
+            filterDiscovery(document);
+            computeCounts();
+            applyView();
+          }, 60);
+        }
+        if (window.MutationObserver) {
+          var observer = new MutationObserver(function (mutations) {
+            var relevant = mutations.some(function (m) {
+              return m.type === "childList" && m.addedNodes.length > 0;
+            });
+            if (relevant) scheduleApply();
+          });
+          if (gallery) observer.observe(gallery, { childList: true });
+          if (booksGrid) observer.observe(booksGrid, { childList: true });
+          ["feed-list", "community-shared-posts"].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) observer.observe(el, { childList: true });
+          });
+        }
+
+        /* ---------- Load counts/classification from the API ---------- */
+        function fetchJson(path) {
+          return fetch(API + path).then(function (res) {
+            return res.ok ? res.json() : {};
+          }).catch(function () { return {}; });
+        }
+        function loadApi() {
+          return Promise.all([
+            fetchJson("/api/posts?media=1"),
+            fetchJson("/api/posts"),
+            fetchJson("/api/books")
+          ]).then(function (results) {
+            var media = (results[0] && results[0].posts) || [];
+            var all = (results[1] && results[1].posts) || [];
+            var books = (results[2] && (results[2].books || results[2].items)) ||
+              (Array.isArray(results[2]) ? results[2] : []);
+            media.concat(all).forEach(function (post) {
+              var info = postInfo(post);
+              if (info.id) apiPosts[info.id] = info;
+            });
+            apiLoaded = media.length > 0 || all.length > 0;
+            if (books.length && booksGrid) {
+              /* Books shelf itself is rendered by the page (Endel first,
+                 curated fallback); count the larger of shelf/API here
+                 only until the shelf re-renders, then DOM count wins. */
+              window.setTimeout(computeCounts, 400);
+            }
+            filterDiscovery(document);
+            computeCounts();
+            applyView();
+          });
+        }
+
+        /* ---------- Boot ---------- */
+        current = sectionFromHash();
+        paint();
+        computeCounts();
+        applyView();
+        filterDiscovery(document);
+        var lastLoad = 0;
+        function refreshLibrary() {
+          lastLoad = Date.now();
+          loadApi();
+          if (window.JesusFeed) {
+            window.JesusFeed.refresh();
+            if (window.JesusFeed.refreshBooks) window.JesusFeed.refreshBooks();
+          }
+        }
+        loadApi().then(function () { lastLoad = Date.now(); });
+        /* The library is fed every 10 minutes: while the visitor
+           stands at the library home (never mid-video in a section),
+           quietly bring in the newest contents and counts. */
+        window.setInterval(function () {
+          if (document.hidden || page.hidden || current || query) return;
+          refreshLibrary();
+        }, 10 * 60 * 1000);
+        /* Coming back to Media after a while also refreshes counts. */
+        window.addEventListener("hashchange", function () {
+          var hash = window.location.hash || "";
+          if ((hash === "#media" || hash.indexOf("#media/") === 0) &&
+              Date.now() - lastLoad > 60 * 1000) {
+            lastLoad = Date.now();
+            loadApi();
+          }
+        });
+        window.JesusMediaLibrary = {
+          open: function (section) { openSection(section, true); },
+          counts: function () { return counts; },
+          refresh: refreshLibrary
+        };
       })();
     </script>
   </body>
