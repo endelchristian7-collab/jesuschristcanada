@@ -663,6 +663,57 @@
       .social-embed .instagram-media, .social-embed .tiktok-embed { margin: 0 auto !important; max-width: 33.75rem; width: 100%; }
       .embed-open { margin: 0.8rem 0 0; font-size: 0.93rem; font-weight: 600; }
       .shared-posts:empty { display: none; }
+      /* Shared media: pictures and videos displayed in the post */
+      .shared-posts, .shared-gallery {
+        display: grid; gap: 1.75rem; margin-top: 1.75rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 34rem));
+        justify-content: center;
+      }
+      .shared-posts .post, .shared-gallery .post { margin-top: 0; width: 100%; }
+      .post-media.shared-media-wrap { aspect-ratio: auto; background: var(--deep); }
+      .post-media.shared-media-wrap::after { display: none; }
+      .shared-picture, .shared-video-file {
+        display: block; width: 100%; height: auto; max-height: 38rem;
+        object-fit: cover; background: #000;
+      }
+      .shared-post .social-embed { margin: 0; }
+      .shared-post .embed-frame { border-radius: 0; }
+      .shared-post .embed-frame.vertical { max-width: none; }
+      .shared-post .embed-open { margin: 0; padding: .8rem 1.05rem 0; }
+      .inline-shared-media { margin-top: 1rem; }
+      .embed-facade { position: relative; overflow: hidden; isolation: isolate; }
+      .embed-facade .embed-thumb {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        object-fit: cover; z-index: -2;
+      }
+      .embed-facade.has-thumb::after {
+        content: ""; position: absolute; inset: 0; z-index: -1;
+        background: linear-gradient(to top, rgba(0,0,0,.78), rgba(0,0,0,.18) 55%, rgba(0,0,0,.35));
+      }
+      .embed-facade.vertical, .shared-post .embed-facade {
+        flex-direction: column; justify-content: center; text-align: center;
+        aspect-ratio: 4 / 5; min-height: 21rem; padding: 2rem 1.5rem;
+        border: 0; border-radius: 0; color: #fff;
+      }
+      .embed-facade.instagram { background: linear-gradient(160deg, #833ab4, #fd1d1d 55%, #fcb045); }
+      .embed-facade.youtube { background: #141414; }
+      .embed-facade.facebook { background: linear-gradient(160deg, #1877f2, #0d4fa3); }
+      .embed-facade.tiktok { background: #010101; }
+      .embed-facade.vertical .embed-play, .shared-post .embed-facade .embed-play {
+        width: 4.6rem; height: 4.6rem; background: rgba(255,255,255,.94); color: var(--red);
+        box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      }
+      .embed-facade.vertical .embed-facade-title, .shared-post .embed-facade .embed-facade-title {
+        font-size: 1.3rem; line-height: 1.3;
+      }
+      .embed-facade.vertical .embed-facade-sub, .shared-post .embed-facade .embed-facade-sub {
+        color: rgba(255,255,255,.88); font-size: .96rem;
+      }
+      .embed-platform-label {
+        display: inline-block; margin-bottom: .9rem; padding: .34rem .8rem;
+        border: 1px solid rgba(255,255,255,.55); border-radius: 999px;
+        font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+      }
 
       /* Christian portfolios (Portfolio/About page) */
       .founder-channels { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
@@ -1337,8 +1388,8 @@
         <a class="navlink" href="#about" data-nav="about">Portfolio/About</a>
         <a class="navlink" href="#blog" data-nav="blog">Blog</a>
         <a class="navlink" href="#media" data-nav="media">Christian Media</a>
-        <a class="navlink" href="#community" data-nav="community">Community</a>
         <a class="navlink" href="#messages" data-nav="messages">Messages</a>
+        <a class="navlink" href="#community" data-nav="community">Community</a>
         <a class="navlink" href="#prophetic" data-nav="prophetic">Prophetic</a>
         <a class="navlink" href="#prayers" data-nav="prayers">Prayers</a>
         <a class="navlink" href="#churches" data-nav="churches">Churches</a>
@@ -1367,8 +1418,8 @@
           <a href="#about" data-nav="about">Portfolio/About</a>
           <a href="#blog" data-nav="blog">Blog</a>
           <a href="#media" data-nav="media">Christian Media</a>
-          <a href="#community" data-nav="community">Community</a>
           <a href="#messages" data-nav="messages">Messages</a>
+          <a href="#community" data-nav="community">Community</a>
           <a href="#prophetic" data-nav="prophetic">Prophetic</a>
           <a href="#prayers" data-nav="prayers">Prayers</a>
           <a href="#churches" data-nav="churches">Churches</a>
@@ -1453,11 +1504,18 @@
             </form>
 
             <div class="feed-heading">
-              <p class="kicker">Daily Verse &amp; Blog</p>
+              <p class="kicker">Shared Media, Daily Verse &amp; Blog</p>
               <h2 class="section-title">Feed</h2>
-              <p class="section-lede">Daily verses and blog posts together, newest first — all history kept.</p>
+              <p class="section-lede">Shared media, daily verses and blog posts together, newest first — all history kept.</p>
             </div>
             <div class="feed-list">
+          <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
+            <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
+            <h3 data-i18n="sharedReelTitle">Instagram reel shared by Endel</h3>
+            <p class="blog-date"><time datetime="2026-12-16">December 16, 2026</time></p>
+            <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.</p>
+            <div class="social-embed" data-social-embed="https://www.instagram.com/reel/DgcZa8wsVdp/"></div>
+          </article>
           <div class="deep-card">
             <img class="pub-img" src="https://jesuschristcanada.com/assets/verse-2026-12-16-romans-15-13.svg" alt="Bright morning light, for the daily verse Romans 15:13 — abound in hope" loading="lazy" decoding="async" />
             <p class="stand-label">Verse of the Day</p>
@@ -1948,7 +2006,7 @@
             </div>
           </article>
           <h3 class="subhead">Reels &amp; Videos</h3>
-          <p class="reels-lede">Christian reels, shorts and videos from Endel&rsquo;s channels — and, when publishing opens, shared links from the community, played right here on the platform.</p>
+          <p class="reels-lede">Christian reels, shorts and videos from Endel&rsquo;s channels — and media shared on the platform, displayed and played right here.</p>
           <div class="platform-grid">
             <div class="card platform-card">
               <div class="platform-icon youtube" aria-hidden="true">
@@ -1995,8 +2053,19 @@
               </div>
             </div>
           </div>
+          <h3 class="subhead" data-i18n="sharedMedia">Shared Media</h3>
+          <p class="reels-lede" data-i18n="sharedGalleryLede">Pictures, reels and videos shared on the platform are displayed here — tap play to watch without leaving JESUS.</p>
+          <div class="shared-gallery" id="media-shared-gallery">
+            <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
+              <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
+              <h3 data-i18n="sharedReelTitle">Instagram reel shared by Endel</h3>
+              <p class="blog-date"><time datetime="2026-12-16">December 16, 2026</time></p>
+              <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.</p>
+              <div class="social-embed" data-social-embed="https://www.instagram.com/reel/DgcZa8wsVdp/"></div>
+            </article>
+          </div>
           <div class="card reels-note">
-            <p><strong>Share a reel or short.</strong> Paste a link from Instagram, Facebook, TikTok or YouTube into the composer on the Feed, and it will play embedded in your post in the Feed and in Community. Players load only when tapped, so the page stays fast.</p>
+            <p><strong>Share a picture, reel or video.</strong> Shared media is displayed in the post in the Feed, in Community and here in Christian Media — pictures shown, videos played embedded when tapped, so the page stays fast.</p>
             <p>Facebook and Instagram embeds play only for public posts. Publishing on this public copy is paused and will open here soon.</p>
             <div class="reels-actions">
               <a class="btn btn-red" href="#feed">Go to the Feed composer &rarr;</a>
@@ -2024,9 +2093,17 @@
               </div>
             </div>
           </div>
-          <h3 class="subhead">Shared Reels &amp; Videos</h3>
-          <p class="section-lede">Reels and shorts shared from Instagram, Facebook, TikTok and YouTube will play here in the community wall when publishing opens. Facebook and Instagram embeds play only for public posts.</p>
-          <div class="shared-posts" id="community-shared-posts"></div>
+          <h3 class="subhead">Shared Pictures, Reels &amp; Videos</h3>
+          <p class="section-lede">Pictures, reels and videos shared on the platform are displayed here in the community wall. Tap play to watch without leaving JESUS. Facebook and Instagram embeds play only for public posts.</p>
+          <div class="shared-posts" id="community-shared-posts">
+            <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
+              <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
+              <h3 data-i18n="sharedReelTitle">Instagram reel shared by Endel</h3>
+              <p class="blog-date"><time datetime="2026-12-16">December 16, 2026</time></p>
+              <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.</p>
+              <div class="social-embed" data-social-embed="https://www.instagram.com/reel/DgcZa8wsVdp/"></div>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -2383,13 +2460,15 @@
       </section>
     </main>
 
-    <!-- A mirrored community post: a shared reel/short link renders as an embedded player -->
+    <!-- A mirrored shared post: its picture displays in the post, and a
+         reel/video link renders as a click-to-play embedded player. -->
     <template id="shared-post-template">
-      <article class="card roomy blog-post shared-post">
-        <p class="blog-category">Community</p>
+      <article class="card roomy blog-post shared-post" data-shared-post>
+        <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
         <h3 data-shared-title></h3>
         <p class="blog-date" data-shared-meta></p>
         <p data-shared-text></p>
+        <img class="shared-picture" data-shared-picture alt="" loading="lazy" decoding="async" hidden />
         <div class="social-embed" data-social-embed=""></div>
       </article>
     </template>
@@ -2495,8 +2574,8 @@
           pubSoonNote: ["Publishing will open here soon.","La publication ouvrira ici bientôt.","La publicación abrirá aquí pronto.","A publicação abrirá aqui em breve."],
           phNameOpt: ["Your name (optional)","Votre nom (facultatif)","Tu nombre (opcional)","O seu nome (opcional)"],
           phVideo: ["Instagram, Facebook, TikTok or YouTube link…","Lien Instagram, Facebook, TikTok ou YouTube…","Enlace de Instagram, Facebook, TikTok o YouTube…","Link do Instagram, Facebook, TikTok ou YouTube…"],
-          dailyVerseBlog: ["Daily Verse & Blog","Verset du jour et blogue","Versículo diario y blog","Versículo diário e blog"],
-          feedLede: ["Daily verses and blog posts together, newest first — all history kept.","Les versets du jour et les articles de blogue ensemble, du plus récent au plus ancien — tout l’historique est conservé.","Versículos diarios y artículos del blog juntos, del más reciente al más antiguo: todo el historial se conserva.","Versículos diários e artigos do blog juntos, do mais recente ao mais antigo — todo o histórico é guardado."],
+          dailyVerseBlog: ["Shared Media, Daily Verse & Blog","Médias partagés, verset du jour et blogue","Medios compartidos, versículo diario y blog","Mídia partilhada, versículo diário e blog"],
+          feedLede: ["Shared media, daily verses and blog posts together, newest first — all history kept.","Les médias partagés, les versets du jour et les articles de blogue ensemble, du plus récent au plus ancien — tout l’historique est conservé.","Medios compartidos, versículos diarios y artículos del blog juntos, del más reciente al más antiguo: todo el historial se conserva.","Mídia partilhada, versículos diários e artigos do blog juntos, do mais recente ao mais antigo — todo o histórico é guardado."],
           verseOfDay: ["Verse of the Day","Verset du jour","Versículo del día","Versículo do dia"],
           byEndel: ["By Endel","Par Endel","Por Endel","Por Endel"],
           christmas: ["Christmas","Noël","Navidad","Natal"],
@@ -2562,6 +2641,11 @@
           showLess: ["Show less","Afficher moins","Mostrar menos","Mostrar menos"],
           kindVerse: ["Verse","Verset","Versículo","Versículo"],
           kindBlog: ["Blog","Blogue","Blog","Blog"],
+          kindShared: ["Shared","Partagé","Compartido","Partilhado"],
+          sharedMedia: ["Shared Media","Médias partagés","Medios compartidos","Mídia partilhada"],
+          sharedReelTitle: ["Instagram reel shared by Endel","Reel Instagram partagé par Endel","Reel de Instagram compartido por Endel","Reel do Instagram partilhado por Endel"],
+          sharedReelText: ["Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.","Endel a partagé ce reel Instagram avec la plateforme JESUS. Touchez Lire pour le regarder ici même.","Endel compartió este reel de Instagram con la plataforma JESUS. Toca reproducir para verlo aquí mismo.","Endel partilhou este reel do Instagram com a plataforma JESUS. Toque em reproduzir para o ver aqui mesmo."],
+          sharedGalleryLede: ["Pictures, reels and videos shared on the platform are displayed here — tap play to watch without leaving JESUS.","Les images, reels et vidéos partagés sur la plateforme sont affichés ici — touchez Lire pour regarder sans quitter JESUS.","Las imágenes, reels y videos compartidos en la plataforma se muestran aquí: toca reproducir para verlos sin salir de JESUS.","As imagens, reels e vídeos partilhados na plataforma são mostrados aqui — toque em reproduzir para ver sem sair do JESUS."],
           kindBible: ["Bible","Bible","Biblia","Bíblia"],
           kindChapter: ["Chapter","Chapitre","Capítulo","Capítulo"],
           christianPortfolios: ["Christian Portfolios","Portfolios chrétiens","Portafolios cristianos","Portfólios cristãos"],
@@ -2631,10 +2715,10 @@
           byAuthor: ["by Endel E Christian Achelus","par Endel E Christian Achelus","por Endel E Christian Achelus","por Endel E Christian Achelus"],
           openLink: ["Open ↗","Ouvrir ↗","Abrir ↗","Abrir ↗"],
           reelsVideos: ["Reels & Videos","Reels et vidéos","Reels y videos","Reels e vídeos"],
-          reelsLede: ["Christian reels, shorts and videos from Endel’s channels — and, when publishing opens, shared links from the community, played right here on the platform.",
-            "Reels, shorts et vidéos chrétiens des chaînes d’Endel — et, quand la publication ouvrira, les liens partagés par la communauté, joués ici même sur la plateforme.",
-            "Reels, shorts y videos cristianos de los canales de Endel y, cuando abra la publicación, enlaces compartidos por la comunidad, reproducidos aquí en la plataforma.",
-            "Reels, shorts e vídeos cristãos dos canais do Endel — e, quando a publicação abrir, links partilhados pela comunidade, a tocar aqui na plataforma."],
+          reelsLede: ["Christian reels, shorts and videos from Endel’s channels — and media shared on the platform, displayed and played right here.",
+            "Reels, shorts et vidéos chrétiens des chaînes d’Endel — et les médias partagés sur la plateforme, affichés et joués ici même.",
+            "Reels, shorts y videos cristianos de los canales de Endel y medios compartidos en la plataforma, mostrados y reproducidos aquí mismo.",
+            "Reels, shorts e vídeos cristãos dos canais do Endel — e mídia partilhada na plataforma, mostrada e reproduzida aqui mesmo."],
           ytText: ["Videos and shorts from Endel’s YouTube channel.","Vidéos et shorts de la chaîne YouTube d’Endel.","Videos y shorts del canal de YouTube de Endel.","Vídeos e shorts do canal de YouTube do Endel."],
           igText: ["Reels and posts from Endel on Instagram.","Reels et publications d’Endel sur Instagram.","Reels y publicaciones de Endel en Instagram.","Reels e publicações do Endel no Instagram."],
           fbText: ["Reels and videos from Endel on Facebook. The profile link will be added here soon.","Reels et vidéos d’Endel sur Facebook. Le lien du profil sera ajouté ici bientôt.","Reels y videos de Endel en Facebook. El enlace del perfil se añadirá aquí pronto.","Reels e vídeos do Endel no Facebook. O link do perfil será adicionado aqui em breve."],
@@ -2735,11 +2819,11 @@
             "La mensajería abrirá aquí pronto. Nada se guarda ni se envía en esta copia pública.",
             "As mensagens abrirão aqui em breve. Nada é guardado nem enviado nesta cópia pública."],
           joinYT: ["Join in on YouTube","Participer sur YouTube","Participar en YouTube","Participar no YouTube"],
-          sharedReels: ["Shared Reels & Videos","Reels et vidéos partagés","Reels y videos compartidos","Reels e vídeos partilhados"],
-          sharedReelsLede: ["Reels and shorts shared from Instagram, Facebook, TikTok and YouTube will play here in the community wall when publishing opens. Facebook and Instagram embeds play only for public posts.",
-            "Les reels et shorts partagés depuis Instagram, Facebook, TikTok et YouTube joueront ici sur le mur de la communauté quand la publication ouvrira. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
-            "Los reels y shorts compartidos desde Instagram, Facebook, TikTok y YouTube se reproducirán aquí en el muro de la comunidad cuando abra la publicación. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
-            "Os reels e shorts partilhados do Instagram, Facebook, TikTok e YouTube tocarão aqui no muro da comunidade quando a publicação abrir. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          sharedReels: ["Shared Pictures, Reels & Videos","Images, reels et vidéos partagés","Imágenes, reels y videos compartidos","Imagens, reels e vídeos partilhados"],
+          sharedReelsLede: ["Pictures, reels and videos shared on the platform are displayed here in the community wall. Tap play to watch without leaving JESUS. Facebook and Instagram embeds play only for public posts.",
+            "Les images, reels et vidéos partagés sur la plateforme sont affichés ici sur le mur de la communauté. Touchez Lire pour regarder sans quitter JESUS. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Las imágenes, reels y videos compartidos en la plataforma se muestran aquí en el muro de la comunidad. Toca reproducir para verlos sin salir de JESUS. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "As imagens, reels e vídeos partilhados na plataforma são mostrados aqui no muro da comunidade. Toque em reproduzir para ver sem sair do JESUS. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
           encouragement: ["Encouragement","Encouragement","Ánimo","Encorajamento"],
           propheticLede: ["Words of encouragement to strengthen, comfort and build you up — weigh every word against Scripture, and be blessed.",
             "Des paroles d’encouragement pour vous fortifier, vous consoler et vous édifier — pesez chaque parole à la lumière des Écritures, et soyez béni.",
@@ -2829,6 +2913,10 @@
           embedOpen: ["Open","Ouvrir","Abrir","Abrir"],
           embedReel: ["reel / short","reel / short","reel / short","reel / short"],
           embedVideo: ["video","vidéo","video","vídeo"],
+          embedView: ["View","Voir","Ver","Ver"],
+          embedPicture: ["picture","image","imagen","imagem"],
+          embedPost: ["post","publication","publicación","publicação"],
+          sharedPictureAlt: ["Shared picture","Image partagée","Imagen compartida","Imagem partilhada"],
           embedLoads: ["The player loads from {p} when you tap play.","Le lecteur se charge depuis {p} quand vous touchez Lire.","El reproductor se carga desde {p} cuando tocas reproducir.","O leitor carrega de {p} quando toca em reproduzir."],
           embedPublic: [" Public posts only."," Publications publiques seulement."," Solo publicaciones públicas."," Apenas publicações públicas."],
           embedShortLink: ["This short link opens in TikTok.","Ce lien court s’ouvre dans TikTok.","Este enlace corto se abre en TikTok.","Este link curto abre no TikTok."],
@@ -2990,7 +3078,7 @@
       (function () {
         "use strict";
         /* ---------- Multi-page routing: one page visible at a time ---------- */
-        var PAGES = ["feed","bible","about","blog","media","community","messages","prophetic","prayers","churches","evangelist","help-the-poor","support"];
+        var PAGES = ["feed","bible","about","blog","media","messages","community","prophetic","prayers","churches","evangelist","help-the-poor","support"];
         var nav = document.getElementById("site-nav");
         function pageFromHash() {
           var hash = (window.location.hash || "").replace(/^#/, "");
@@ -3036,12 +3124,17 @@
     <script>
       (function () {
         "use strict";
-        /* ---------- Shared reels/shorts: embedded players, loaded only on tap ----------
-           A mirrored community post carries its shared link in
-           <div class="social-embed" data-social-embed="URL"></div> and this
-           renderer turns it into a click-to-play embedded player for YouTube,
-           Instagram, Facebook or TikTok. No platform script or iframe loads
-           until the reader taps play, so the page stays fast. */
+        /* ---------- Shared media: pictures & videos displayed in the post ----------
+           A shared post carries its media in
+           <div class="social-embed" data-social-embed="URL"></div> (or a
+           shared <img>), and this renderer displays it in the post:
+           pictures shown directly, direct video files with controls, and
+           YouTube / Instagram / Facebook / TikTok links as a click-to-play
+           facade (YouTube thumbnail where available, otherwise a clear
+           play card with the platform label) that plays embedded without
+           leaving the platform. Media links inside a post's words are
+           displayed the same way by enhanceLinks(). No platform script or
+           iframe loads until the reader taps play, so the page stays fast. */
         var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
         var scriptCache = {};
         function loadScript(src) {
@@ -3061,6 +3154,12 @@
           var host = url.hostname.replace(/^(www\.|m\.)/, "");
           var path = url.pathname;
           var match;
+          if (/\.(?:jpe?g|png|gif|webp|avif|svg)$/i.test(path)) {
+            return { platform: "Picture", kind: "picture", vertical: false, url: url.href };
+          }
+          if (/\.(?:mp4|webm|mov|m4v)$/i.test(path)) {
+            return { platform: "Video", kind: "video-file", vertical: false, url: url.href };
+          }
           if (host === "youtube.com" || host === "youtube-nocookie.com") {
             match = path.match(/^\/(?:shorts|live|embed|v)\/([A-Za-z0-9_-]{6,})/) ||
                     (path === "/watch" ? [null, url.searchParams.get("v")] : null);
@@ -3073,16 +3172,26 @@
           }
           if (host === "instagram.com") {
             match = path.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
-            if (match) return { platform: "Instagram", kind: "instagram", id: match[1], vertical: true, url: url.href };
+            if (match) return { platform: "Instagram", kind: "instagram", id: match[1],
+              mediaType: /^\/p\//.test(path) ? "picture" : "reel",
+              vertical: true, url: url.href };
           }
           if (host === "facebook.com" || host === "fb.watch") {
             if (host === "fb.watch" || /\/(?:videos?|reel|watch|share\/v)\b/.test(path) || url.searchParams.get("v")) {
-              return { platform: "Facebook", kind: "facebook", vertical: /\/reel\b/.test(path), url: url.href };
+              return { platform: "Facebook", kind: "facebook", mediaType: "video",
+                vertical: /\/reel\b/.test(path), url: url.href };
+            }
+            if (/\/(?:photo|photos|posts|permalink|story\.php|share\/p)\b/.test(path) ||
+                url.searchParams.get("story_fbid") || url.searchParams.get("fbid")) {
+              return { platform: "Facebook", kind: "facebook", mediaType: "post",
+                vertical: true, url: url.href };
             }
           }
           if (host === "tiktok.com" || host === "vm.tiktok.com" || host === "vt.tiktok.com") {
-            match = path.match(/\/video\/(\d+)/);
-            return { platform: "TikTok", kind: "tiktok", id: match ? match[1] : null, vertical: true, url: url.href };
+            match = path.match(/\/(?:video|photo)\/(\d+)/);
+            return { platform: "TikTok", kind: "tiktok", id: match ? match[1] : null,
+              mediaType: /\/photo\//.test(path) ? "picture" : "reel",
+              vertical: true, url: url.href };
           }
           return null;
         }
@@ -3107,6 +3216,12 @@
             if (info.kind === "youtube") {
               frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(info.id) + "?autoplay=1&rel=0";
               frame.title = "YouTube video player";
+            } else if (info.mediaType === "post") {
+              frame.src = "https://www.facebook.com/plugins/post.php?href=" + encodeURIComponent(info.url) +
+                          "&show_text=true";
+              frame.title = "Facebook post";
+              frame.style.minHeight = "34rem";
+              frame.setAttribute("scrolling", "no");
             } else {
               frame.src = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(info.url) +
                           "&show_text=false&autoplay=true";
@@ -3139,20 +3254,59 @@
           var info = detect(rawUrl || container.getAttribute("data-social-embed") || "");
           container.innerHTML = "";
           if (!info) return null;
+          container.setAttribute("data-social-embed", info.url);
+          if (info.kind === "picture") {
+            var img = document.createElement("img");
+            img.className = "shared-picture";
+            img.src = info.url;
+            img.alt = container.getAttribute("data-alt") || T("sharedPictureAlt");
+            img.loading = "lazy";
+            img.decoding = "async";
+            container.appendChild(img);
+            return info;
+          }
+          if (info.kind === "video-file") {
+            var video = document.createElement("video");
+            video.className = "shared-video-file";
+            video.src = info.url;
+            video.controls = true;
+            video.playsInline = true;
+            video.preload = "metadata";
+            container.appendChild(video);
+            return info;
+          }
           var facade = document.createElement("button");
           facade.type = "button";
-          facade.className = "embed-facade";
+          facade.className = "embed-facade " + info.kind + (info.vertical ? " vertical" : "");
           facade.setAttribute("aria-label", T("playAria", { p: info.platform }));
+          if (info.kind === "youtube" && info.id) {
+            var thumb = document.createElement("img");
+            thumb.className = "embed-thumb";
+            thumb.src = "https://i.ytimg.com/vi/" + encodeURIComponent(info.id) + "/hqdefault.jpg";
+            thumb.alt = "";
+            thumb.loading = "lazy";
+            thumb.decoding = "async";
+            facade.appendChild(thumb);
+            facade.classList.add("has-thumb");
+          }
+          var labels = document.createElement("span");
+          var platformLabel = document.createElement("span");
+          platformLabel.className = "embed-platform-label";
+          platformLabel.textContent = info.platform;
+          labels.appendChild(platformLabel);
           var playIcon = document.createElement("span");
           playIcon.className = "embed-play";
           playIcon.setAttribute("aria-hidden", "true");
-          playIcon.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-          var labels = document.createElement("span");
+          playIcon.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
           var title = document.createElement("span");
           title.className = "embed-facade-title";
           var opensOut = info.kind === "tiktok" && !info.id;
-          title.textContent = T(opensOut ? "embedOpen" : "embedPlay") + " " + info.platform + " " +
-            T(info.vertical ? "embedReel" : "embedVideo");
+          var isPicture = info.mediaType === "picture" || info.mediaType === "post";
+          var nounKey = info.mediaType === "picture" ? "embedPicture" :
+            info.mediaType === "post" ? "embedPost" :
+            info.vertical ? "embedReel" : "embedVideo";
+          title.textContent = T(opensOut ? "embedOpen" : isPicture ? "embedView" : "embedPlay") +
+            " " + info.platform + " " + T(nounKey);
           var sub = document.createElement("span");
           sub.className = "embed-facade-sub";
           sub.textContent = (opensOut ? T("embedShortLink") :
@@ -3166,6 +3320,47 @@
           container.appendChild(facade);
           return info;
         }
+        /* Media links inside a post's words display in the post too —
+           never a bare link or text only. */
+        function normalizeUrl(raw) {
+          try { return new URL(raw, "https://jesuschristcanada.com/").href.replace(/\/$/, ""); }
+          catch (e) { return String(raw || "").replace(/\/$/, ""); }
+        }
+        function enhanceLinks(scope) {
+          if (!scope) return;
+          scope.querySelectorAll(".post, .shared-post, .blog-post, .deep-card, .media-item").forEach(function (post) {
+            var displayed = {};
+            post.querySelectorAll("[data-social-embed]").forEach(function (el) {
+              var u = el.getAttribute("data-social-embed");
+              if (u) displayed[normalizeUrl(u)] = true;
+            });
+            post.querySelectorAll("img[src], video[src]").forEach(function (el) {
+              displayed[normalizeUrl(el.getAttribute("src"))] = true;
+            });
+            var candidates = [];
+            post.querySelectorAll("a[href]").forEach(function (a) {
+              if (a.closest(".social-embed, .embed-open, .action-bar")) return;
+              candidates.push(a.getAttribute("href"));
+            });
+            var text = post.textContent || "";
+            var found = text.match(/https?:\/\/[^\s<>"']+/g) || [];
+            found.forEach(function (u) {
+              candidates.push(u.replace(/[)\].,;!?]+$/, ""));
+            });
+            candidates.forEach(function (raw) {
+              if (!raw || !detect(raw)) return;
+              var key = normalizeUrl(raw);
+              if (displayed[key]) return;
+              displayed[key] = true;
+              var holder = document.createElement("div");
+              holder.className = "social-embed inline-shared-media";
+              holder.setAttribute("data-social-embed", raw);
+              var legend = post.querySelector(".legend");
+              (legend || post).appendChild(holder);
+              render(holder, raw);
+            });
+          });
+        }
         document.querySelectorAll("[data-social-embed]").forEach(function (el) {
           if (el.getAttribute("data-social-embed")) render(el);
         });
@@ -3174,7 +3369,7 @@
             if (el.getAttribute("data-social-embed") && el.querySelector(".embed-facade")) render(el);
           });
         });
-        window.JesusSocialEmbed = { render: render, detect: detect };
+        window.JesusSocialEmbed = { render: render, detect: detect, enhanceLinks: enhanceLinks };
       })();
     </script>
     <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
@@ -3353,6 +3548,7 @@
             btn.type = "button";
             btn.className = "action-btn " + kind;
             btn.setAttribute("data-action-kind", kind);
+            btn.setAttribute("data-post-id", postId);
             btn.innerHTML = ICONS[kind] +
               (showLabel ? '<span class="action-label"></span>' : "") +
               '<span class="count"></span>';
@@ -3373,6 +3569,11 @@
               if (!actions[postId][kind]) delete actions[postId][kind];
               saveActions();
               paint();
+              /* The same shared post can stand in the Feed, Community and
+                 Christian Media — keep every copy's count in step. */
+              document.querySelectorAll(
+                '.action-btn[data-post-id="' + postId + '"][data-action-kind="' + kind + '"]'
+              ).forEach(function (peer) { if (peer !== btn && peer._paint) peer._paint(); });
               if (onToggle) onToggle(!!(actions[postId] && actions[postId][kind]));
             });
             paint();
@@ -3448,7 +3649,7 @@
           var len = String(text || "").length;
           return "post-overlay" + (len > 190 ? " xlong" : len > 115 ? " long" : "");
         }
-        function buildHead(metaText, kindText) {
+        function buildHead(metaText, kindText, authorName) {
           var head = document.createElement("div");
           head.className = "post-head";
           var avatar = document.createElement("img");
@@ -3461,7 +3662,7 @@
           textWrap.className = "post-head-text";
           var name = document.createElement("p");
           name.className = "post-name";
-          name.textContent = "JESUS";
+          name.textContent = authorName || "JESUS";
           var meta = document.createElement("p");
           meta.className = "post-meta";
           meta.textContent = metaText;
@@ -3624,10 +3825,81 @@
           var page = card.closest("[data-page]");
           enhanceVerseCard(card, page ? page.getAttribute("data-page") : "feed", i);
         });
-        document.querySelectorAll(".feed-list > .blog-post, #blog .blog-post").forEach(function (card, i) {
+        document.querySelectorAll(".feed-list > .blog-post:not(.shared-post), #blog .blog-post:not(.shared-post)").forEach(function (card, i) {
           var page = card.closest("[data-page]");
           enhanceBlogCard(card, page ? page.getAttribute("data-page") : "blog", i);
         });
+
+        /* ===== Shared media posts: picture/video displayed in the post,
+           with Like / Amen / Comment / Share / Save. The same shared post
+           stands in the Feed, Community and Christian Media gallery. ===== */
+        function enhanceSharedCard(card, pageName) {
+          if (card.classList.contains("post")) return;
+          var category = card.querySelector(".blog-category");
+          var title = card.querySelector("h3");
+          var date = card.querySelector(".blog-date");
+          var embed = card.querySelector("[data-social-embed]");
+          var picture = card.querySelector("img.shared-picture, img.pub-img");
+          if (picture && picture.hidden) picture = null;
+          var author = card.getAttribute("data-author") || "Endel";
+          var timeEl = date ? date.querySelector("time[datetime]") : null;
+          var iso = card.getAttribute("data-iso") || (timeEl ? timeEl.getAttribute("datetime") : "");
+          var mediaUrl = card.getAttribute("data-media-url") ||
+            (embed ? embed.getAttribute("data-social-embed") : "") ||
+            (picture ? picture.getAttribute("src") : "");
+          var titleText = title ? title.textContent.trim() : T("sharedMedia");
+          var postId = card.getAttribute("data-post-id") ||
+            ("shared-" + slugify(author + "-" + titleText) + (iso ? "-" + iso : ""));
+          var bodyNodes = Array.prototype.slice.call(card.children).filter(function (node) {
+            return node !== category && node !== title && node !== date &&
+              node !== embed && node !== picture;
+          });
+          var firstText = bodyNodes.length ? bodyNodes[0].textContent.trim() : "";
+          var legend = document.createElement("div");
+          legend.className = "legend";
+          if (category) legend.appendChild(category);
+          if (title) legend.appendChild(title);
+          if (date) legend.appendChild(date);
+          bodyNodes.forEach(function (node) { legend.appendChild(node); });
+          var tags = document.createElement("p");
+          tags.className = "hashtags";
+          tags.textContent = card.getAttribute("data-hashtags") || "#SharedMedia #Faith #Jesus";
+          legend.appendChild(tags);
+          var mediaWrap = document.createElement("div");
+          mediaWrap.className = "post-media shared-media-wrap";
+          if (picture) mediaWrap.appendChild(picture);
+          if (!embed && mediaUrl) {
+            embed = document.createElement("div");
+            embed.className = "social-embed";
+            embed.setAttribute("data-social-embed", mediaUrl);
+            if (window.JesusSocialEmbed) window.JesusSocialEmbed.render(embed, mediaUrl);
+          }
+          if (embed) mediaWrap.appendChild(embed);
+          var dateLabel = iso && window.JesusI18n ? window.JesusI18n.fmtDate(iso) : "";
+          card.classList.add("post");
+          card.dataset.iso = iso;
+          card.dataset.labelKey = "sharedMedia";
+          card.dataset.kindKey = "kindShared";
+          card.innerHTML = "";
+          card.appendChild(buildHead(
+            T("sharedMedia") + (dateLabel ? " · " + dateLabel : ""), T("kindShared"), author));
+          if (picture || embed) card.appendChild(mediaWrap);
+          card.appendChild(buildActionBar(postId,
+            titleText + " — JESUS",
+            titleText + (firstText ? " — " + firstText : ""),
+            mediaUrl || ("https://jesuschristcanada.com/#" + pageName)));
+          card.appendChild(legend);
+        }
+        document.querySelectorAll(".shared-post").forEach(function (card) {
+          var page = card.closest("[data-page]");
+          enhanceSharedCard(card, page ? page.getAttribute("data-page") : "feed");
+        });
+        /* Any media link inside a post's words displays in that post. */
+        if (window.JesusSocialEmbed && window.JesusSocialEmbed.enhanceLinks) {
+          ["feed", "community", "media"].forEach(function (name) {
+            window.JesusSocialEmbed.enhanceLinks(document.getElementById(name));
+          });
+        }
 
         /* ================= Bible Scroll Feed ================= */
         var BOOKS = [
