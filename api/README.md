@@ -39,8 +39,8 @@ welcome message from "JESUS platform").
 | POST | `/api/conversations/:id/join` | Join a group/team `{ display_name, website }` |
 | GET | `/api/conversations/:id/messages` | Messages, oldest first; DMs require `?name=` of a participant |
 | POST | `/api/conversations/:id/messages` | Send `{ display_name, text, website }`; DM participant check; group/team send auto-joins |
-| GET | `/api/posts` | Published posts, newest first; `?media=1` for the Media gallery; `?category=faith\|encouragement\|prophetic\|worship\|podcast\|movies\|documentaries` to filter (posts carry `category`) |
-| GET | `/api/books` | Curated Christian books: Endel's book first, then public-domain classics (Gutenberg/CCEL read links, typographic covers); featured order rotates every 4 hours; `?category=` filters |
+| GET | `/api/posts` | Published posts, newest first; `?media=1` for the Media gallery; `?category=books\|music\|documentaries\|movies\|videos\|podcast\|worship\|faith\|encouragement\|prophetic` library sections to filter (aliases documented below) |
+| GET | `/api/books` | Curated Christian books: Endel's book first, then public-domain classics (Gutenberg/CCEL read links, typographic covers); featured order rotates every 10 minutes; `?category=` filters |
 | GET | `/api/search?q=&limit=` | Platform search over posts (incl. discovery), portfolios, churches, prayers, community and the books catalog; grouped `{ results: { posts, portfolios, churches, prayers, community, books }, total }`, each item `{ type, id, title, text, media_url, image_url, category, author, date }`. Standing content rule: a violent/political/sexual-explicit query returns `{ blocked: true, message, suggestions }` with no results, and blocked results are filtered out. Blog posts/daily verses are frontend static content — the frontend searches those locally and merges |
 | POST | `/api/assistant` | Guided assistant / Faith Chat bot `{ question, language?, history?: [{ role: user\|assistant, text }], name? }` (`en\|fr\|es\|pt`, auto-detected when omitted; history max 20, used lightly for follow-ups like “tell me more”) → `{ blocked, topic, intent, language, answer, verse: { reference, text, version: "KJV" }, verses, prayer, prayer_suggestion, cards, suggestions: [{ intent, topic, label, query }], assistant: { mode: "guided" } }`. Faith topics (Scripture-grounded KJV answers, warm invitation to faith/prayer): God, truth of the Bible, the Gospel, Jesus is God, Holy Spirit, heaven, suffering (gentle), plus intents comfort/healing/strength/prayer/worship/encouragement/prophetic/faith/family/salvation/thanksgiving/hope/peace/love/forgiveness/guidance, EN/FR/ES/PT. Lawful finding cards (`video\|book\|verse\|post`) from trusted YouTube channel RSS, discovery posts, Spotify seeds and the books catalog — never IG/FB/TikTok scraping. Violent/sexual/political questions get a gentle refusal + edifying suggestions. Stateless unless `name` is given, in which case the exchange is stored in `faith_chat_messages` — private, never listed by any route, never searched, never mirrored. Honest guided assistant, not ChatGPT; network failures still return the verse |
 | POST | `/api/posts` | Publish `{ author_name?, text?, image_url?, image_data?, media_url?, website }` — at least one of text/picture/media; reel platform auto-detected |
@@ -53,7 +53,7 @@ welcome message from "JESUS platform").
 | GET | `/api/comments?post_key=` | Comments for a post key, oldest first |
 | POST | `/api/comments` | Add comment `{ post_key, author_name?, text, website }` |
 | POST | `/api/support-requests` | Receive-help request `{ name, contact, need?, message?, website }` — private, never listed publicly |
-| GET | `/api/discovery/sources` | Discovery source registry (platform, handle, trust, last run) |
+| GET | `/api/discovery/sources` | Discovery source registry + schedule (`feed_hours`, `media_minutes`, `media_hours`, caps) |
 | POST | `/api/discovery/run` | Run discovery now (admin `x-admin-key`; 503 until `ADMIN_KEY` set) |
 | POST | `/api/discovery/queue` | Queue an approved link `{ url, author_name?, text?, category? }` (admin): Instagram/Facebook/TikTok/YouTube reels, Spotify playlist/track/album/episode/show (oEmbed-validated, `embed_url` returned), Amazon Music (pattern-validated link card — no public oEmbed exists); shared as a categorized post |
 | POST | `/api/discovery/sources` | Add/update a source `{ platform, handle, display_name?, channel_id?, url?, trust? }` (admin) |
@@ -88,12 +88,20 @@ live before the Stripe account exists.
 Lawful sources only — no scraping. **YouTube**: public channel RSS feeds
 (`youtube.com/feeds/videos.xml?channel_id=...`, no API key) for a curated
 registry of ministry/worship channels (seeded in `src/discovery.js`, each
-verified live; Endel's own channel first). Runs on startup (30 s delay) and
-every 4 hours (`DISCOVERY_INTERVAL_HOURS`, `DISCOVERY_ENABLED=0` to disable), so a redeploy shares fresh content the same day.
-New videos pass a Christian keyword filter (EN/FR/ES/PT; owner/trusted
-channels pass by source), a blocklist (horoscope/tarot/casino/etc.) always
-rejects, dedupe is by video id, caps are 3 per source / 12 per run newest
-first, and each video becomes a platform post (`source='discovery'`,
+verified live; Endel's own channel first). Two cadences: the Feed is fed
+every 1 hour (up to 4 new inspiring posts) and the Media library grows
+every 10 minutes (`DISCOVERY_MEDIA_INTERVAL_MINUTES`, default 10; legacy
+`DISCOVERY_MEDIA_INTERVAL_HOURS` / `DISCOVERY_INTERVAL_HOURS` still work
+when the minutes variable is unset; `DISCOVERY_ENABLED=0` disables), plus
+a media run on startup (30 s delay), so a redeploy shares fresh content
+the same day. Media runs add at most 2 new posts (1 per source), rotate
+through the sources (Endel's channel plus a rotating window of 5 others,
+so every source is checked about every 50 minutes), prefer category
+diversity, and never overlap. New videos pass the standing content rule
+(no violent/political/sexual-explicit content; Jesus exalted, hope, faith
+and the love of God — blocklist always wins, Vision Video disabled),
+dedupe is by video id and media URL, and each video becomes a platform
+post (`source='discovery'`,
 author = channel, text = title, thumbnail as image) shown in Feed/Media
 with the autoplay embed. Every discovered/queued post is classified
 into a category — `faith`, `encouragement`, `prophetic`, `worship`,
@@ -106,7 +114,15 @@ include encouragement/faith/prophetic ministries (Joyce Meyer, Joel
 Osteen, The Potter's House, BibleProject, Desiring God, GotQuestions,
 Sid Roth), Christian movie rights holders/distributors (Vision Video,
 EncourageTV/Bridgestone), documentary ministries and podcast channels,
-each RSS-verified live. Discovery posts are platform content — never
+each RSS-verified live, plus Phil Wickham, Passion Music, Gateway
+Worship, AFFIRM Films, Spoken Gospel and Ligonier Ministries (verified
+2026-12-16). Library sections for `GET /api/posts?category=` are `books`,
+`music`, `documentaries`, `movies`, `videos`, `podcast`, `worship`,
+`faith`, `encouragement`, `prophetic`: canonical categories filter on the
+stored category, `music` maps to worship + Spotify/Amazon Music posts,
+`videos` to video-platform posts, `books` to book posts (the shelf is
+`GET /api/books`); singular forms are accepted too. Discovery posts are
+platform content — never
 deleted by syncs; remove one only via admin moderation.
 
 **Spotify** intake uses the official oEmbed endpoint for validation
@@ -122,10 +138,12 @@ shared as link cards, reported honestly as `validation: "pattern"`.
 connaissance de Dieu* always first, then public-domain classics
 (Pilgrim's Progress, Imitation of Christ EN/FR, Morning and Evening,
 Practice of the Presence of God, Confessions, Foxe's Book of Martyrs,
-Calvin's Institutes, Murray on intercession) with lawful Gutenberg/CCEL
-read links verified live and typographic cover data (no copyrighted
-covers). The classics' featured order rotates deterministically on the
-same 4-hour cycle; nothing is ever removed.
+Calvin's Institutes, Murray on intercession, humility and absolute
+surrender) with lawful Gutenberg/CCEL read links verified live and
+typographic cover data (no copyrighted covers). The classics' featured
+order rotates deterministically on the same 10-minute cycle
+(`rotation_minutes` / `rotation_bucket` in the response); nothing is
+ever removed.
 
 **Instagram/Facebook/TikTok** have no open search API, so intake is
 curated: approved accounts live in the same registry (Endel's seeded), and
@@ -149,7 +167,9 @@ See `.env.example`. Summary:
 | `CORS_ORIGINS` | Comma-separated allowed browser origins |
 | `PORT` | Listen port (Railway sets this) |
 | `DISCOVERY_ENABLED` | `0` disables the discovery interval (default on) |
-| `DISCOVERY_INTERVAL_HOURS` | Discovery cadence in hours (default 4) |
+| `DISCOVERY_MEDIA_INTERVAL_MINUTES` | Media library cadence in minutes (default 10) |
+| `DISCOVERY_FEED_INTERVAL_HOURS` | Feed cadence in hours (default 1) |
+| `DISCOVERY_MEDIA_INTERVAL_HOURS` / `DISCOVERY_INTERVAL_HOURS` | Legacy media cadence in hours (used only when the minutes variable is unset) |
 | `META_OEMBED_TOKEN` | Optional Meta token enabling Instagram/Facebook oEmbed validation |
 | `ASSISTANT_AI_API_KEY` | Optional, future: reserved for wiring a real AI model into `POST /api/assistant` (guided assistant runs without it; nothing is claimed until then) |
 

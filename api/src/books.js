@@ -10,12 +10,21 @@
  * (title/author/colours) — no copyrighted cover art.
  *
  * Rotation: the featured order of the classics rotates deterministically
- * on the same 4-hour cycle as discovery (time bucket = floor(now / 4h)),
- * so every visitor sees the same order within a cycle and the shelf
- * feels fresh each cycle. Dedupe is by book id.
+ * on the same 10-minute cycle as media discovery (time bucket =
+ * floor(now / 10min), following DISCOVERY_MEDIA_INTERVAL_MINUTES /
+ * legacy hour overrides via discovery.discoverySchedule), so every
+ * visitor sees the same order within a cycle and the shelf feels
+ * fresh each cycle. Endel's book is always first. Dedupe is by id.
  */
 
-const ROTATION_HOURS = 4;
+const { discoverySchedule } = require('./discovery');
+
+const ROTATION_MINUTES = 10;
+const ROTATION_HOURS = ROTATION_MINUTES / 60;
+
+function rotationMinutes(env = process.env) {
+  return discoverySchedule(env).mediaMinutes;
+}
 
 const BOOKS = [
   {
@@ -139,18 +148,45 @@ const BOOKS = [
     source: 'Project Gutenberg',
     cover: { color: '#0F766E', accent: '#D9F2EE' },
   },
+  {
+    // Verified live 2026-12-16: Gutenberg page HTTP 200 with this
+    // exact title/author.
+    id: 'humility-murray',
+    title: 'Humility: The Beauty of Holiness',
+    author: 'Andrew Murray',
+    description:
+      'Andrew Murray on humility as the beauty of holiness — the lowly heart where Jesus is exalted.',
+    category: 'worship',
+    language: 'en',
+    read_url: 'https://www.gutenberg.org/ebooks/57121',
+    source: 'Project Gutenberg',
+    cover: { color: '#4A6741', accent: '#EAF3E4' },
+  },
+  {
+    id: 'absolute-surrender-murray',
+    title: 'Absolute Surrender and Other Addresses',
+    author: 'Andrew Murray',
+    description:
+      'Addresses on absolute surrender to God and the fullness of the Holy Spirit, full of faith and hope.',
+    category: 'encouragement',
+    language: 'en',
+    read_url: 'https://www.gutenberg.org/ebooks/19572',
+    source: 'Project Gutenberg',
+    cover: { color: '#7C4A03', accent: '#FFF1D6' },
+  },
 ];
 
-function rotationBucket(now = Date.now()) {
-  return Math.floor(now / (ROTATION_HOURS * 60 * 60 * 1000));
+function rotationBucket(now = Date.now(), env = process.env) {
+  return Math.floor(now / (rotationMinutes(env) * 60 * 1000));
 }
 
 /**
  * Books in display order for a moment in time: Endel's book first
- * (always), then the classics rotated by the 4-hour bucket.
- * Optional category filter keeps the same rotation within the subset.
+ * (always), then the classics rotated by the 10-minute bucket.
+ * Optional category (or categories list, for library aliases like
+ * music -> worship) filter keeps the same rotation in the subset.
  */
-function listBooks({ now = Date.now(), category = null } = {}) {
+function listBooks({ now = Date.now(), category = null, categories = null } = {}) {
   const seen = new Set();
   const deduped = BOOKS.filter((book) => {
     if (seen.has(book.id)) return false;
@@ -164,7 +200,8 @@ function listBooks({ now = Date.now(), category = null } = {}) {
     classics = classics.slice(shift).concat(classics.slice(0, shift));
   }
   let ordered = founder.concat(classics);
-  if (category) ordered = ordered.filter((b) => b.category === category);
+  const wanted = categories || (category ? [category] : null);
+  if (wanted) ordered = ordered.filter((b) => wanted.includes(b.category));
   return ordered.map((book, index) => ({
     ...book,
     cover: { title: book.title, author: book.author, ...book.cover },
@@ -173,4 +210,4 @@ function listBooks({ now = Date.now(), category = null } = {}) {
   }));
 }
 
-module.exports = { BOOKS, ROTATION_HOURS, rotationBucket, listBooks };
+module.exports = { BOOKS, ROTATION_HOURS, ROTATION_MINUTES, rotationMinutes, rotationBucket, listBooks };

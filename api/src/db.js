@@ -670,13 +670,28 @@ function buildAdapter(kind, query, runDdl) {
     },
 
     // ---- Publishing posts (words, picture, reel/video link) ----
+    // category: a stored category string, or a library filter
+    // { categories: [...], platforms: [...] } (aliases like music /
+    // videos from discovery.resolveCategoryFilter) matching on
+    // category OR media platform.
     async listPosts(limit = 100, mediaOnly = false, category = null) {
       const conditions = [];
       const params = [];
       if (mediaOnly) {
         conditions.push(`(image_url IS NOT NULL OR image_data IS NOT NULL OR media_url IS NOT NULL)`);
       }
-      if (category) {
+      if (category && typeof category === 'object') {
+        const parts = [];
+        if (category.categories && category.categories.length) {
+          parts.push(`category IN (${category.categories.map(() => '?').join(', ')})`);
+          params.push(...category.categories);
+        }
+        if (category.platforms && category.platforms.length) {
+          parts.push(`media_platform IN (${category.platforms.map(() => '?').join(', ')})`);
+          params.push(...category.platforms);
+        }
+        if (parts.length) conditions.push(`(${parts.join(' OR ')})`);
+      } else if (category) {
         conditions.push(`category = ?`);
         params.push(category);
       }

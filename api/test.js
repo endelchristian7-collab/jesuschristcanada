@@ -330,17 +330,26 @@ async function main() {
     r = await call('GET', '/api/discovery/sources');
     check('sources seeded (YouTube + IG/TikTok/FB owner)', r.status === 200 && r.json.sources.some((x) => x.handle === '@endel_christian') && r.json.sources.some((x) => x.platform === 'instagram') && r.json.sources.some((x) => x.platform === 'tiktok') && r.json.sources.some((x) => x.platform === 'facebook'), JSON.stringify(r.json.sources && r.json.sources.length));
 
-    const fakeFetch = async () => ({ ok: true, text: async () => rssFixture });
-    // Limit to one source by disabling others through the registry.
+    const worshipFixture = rssFixture
+      .replaceAll('vidNewest01', 'vidWorship2').replace('2026-12-16T10:00:00', '2026-12-16T09:00:00')
+      .replaceAll('vidOlder002', 'vidWorship3');
+    const fakeFetch = async (url) => ({
+      ok: true,
+      text: async () => (String(url).includes('UC4q12NoPNySbVqwpw4iO5Vg') ? worshipFixture : rssFixture),
+    });
+    // Limit to two sources by disabling others through the registry
+    // (media cap is 1 per source / 2 per run).
     for (const src of r.json.sources) {
-      if (src.handle !== '@endel_christian') {
+      if (!['@endel_christian', '@hillsongworship'].includes(src.handle)) {
         await db.upsertDiscoverySource({ ...src, enabled: false });
       }
     }
     let summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
-    check('discovery run adds 2 posts', summary.added === 2, JSON.stringify(summary));
+    check('discovery run adds 2 posts (cap 1/source, 2/run)', summary.added === 2 && summary.cap_total === 2 && summary.cap_per_source === 1, JSON.stringify(summary));
     summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
-    check('discovery dedupe: second run adds 0', summary.added === 0 && summary.skipped >= 2, JSON.stringify(summary));
+    check('discovery: next 10-min run adds next older per source', summary.added === 2, JSON.stringify(summary));
+    summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
+    check('discovery dedupe: exhausted run adds 0', summary.added === 0 && summary.skipped >= 2, JSON.stringify(summary));
     // Standing content rule purge: seed a blocked discovery post +
     // a user post with the same words; purge removes only discovery.
     await db.createDiscoveryPost({ platform: 'youtube', external_id: 'vidBlocked1', url: 'https://www.youtube.com/watch?v=vidBlocked1', title: "Jacob's Tears | Short Official Trailer | Holocaust, Faith & Antisemitism", author_name: 'Vision Video', image_url: null, source_id: null, category: 'movies' });
@@ -355,8 +364,8 @@ async function main() {
     check('content rule: Vision Video source disabled', srcAfter.find((x) => x.handle === '@visionvideo').enabled === false);
     r = await call('GET', '/api/posts?media=1');
     const discovered = r.json.posts.filter((x) => x.source === 'discovery' && x.media_platform === 'youtube');
-    check('discovered posts in media list, newest first', discovered.length === 2 && discovered[0].media_url.includes('vidNewest01') && discovered[0].author_name === 'Test Worship');
-    check('discovered worship post categorized worship', discovered[0].category === 'worship', JSON.stringify(discovered[0]));
+    check('discovered posts in media list (2 runs x 2)', discovered.length === 4 && discovered.some((x) => x.media_url.includes('vidNewest01') && x.author_name === 'Test Worship'), JSON.stringify(discovered.map((x) => x.media_url)));
+    check('discovered worship post categorized worship', discovered.find((x) => x.media_url.includes('vidNewest01')).category === 'worship');
     const spotifySeeds = r.json.posts.filter((x) => x.media_platform === 'spotify');
     check('spotify seeds shared once (playlists + podcast)', spotifySeeds.length === discovery.SEED_SPOTIFY_ITEMS.length && spotifySeeds.some((x) => x.category === 'podcast') && spotifySeeds.some((x) => x.category === 'worship'), JSON.stringify(spotifySeeds.map((x) => x.text)));
 
@@ -374,11 +383,39 @@ async function main() {
     check('detect Facebook reel link', discovery.detectSocialLink('https://www.facebook.com/reel/123456').platform === 'facebook');
 
     console.log('Discovery categories, cadence, Spotify/Amazon, books');
-    check('discovery interval default is 4h', discovery.DEFAULT_INTERVAL_HOURS === 4 && discovery.discoveryIntervalHours({}) === 4);
-    check('discovery interval env override', discovery.discoveryIntervalHours({ DISCOVERY_INTERVAL_HOURS: '6' }) === 6 && discovery.discoveryIntervalHours({ DISCOVERY_INTERVAL_HOURS: 'junk' }) === 4);
-    check('cadence: feed 1h / media 4h defaults', discovery.discoveryScheduleHours({}).feed === 1 && discovery.discoveryScheduleHours({}).media === 4);
-    check('cadence: env overrides + legacy media override', discovery.discoveryScheduleHours({ DISCOVERY_FEED_INTERVAL_HOURS: '2', DISCOVERY_MEDIA_INTERVAL_HOURS: '8' }).feed === 2 && discovery.discoveryScheduleHours({ DISCOVERY_INTERVAL_HOURS: '6' }).media === 6 && discovery.discoveryScheduleHours({ DISCOVERY_FEED_INTERVAL_HOURS: 'junk' }).feed === 1);
-    check('cadence: feed cap 4, media cap 12', discovery.RUN_MODES.feed.capTotal === 4 && discovery.RUN_MODES.feed.capPerSource === 1 && discovery.RUN_MODES.media.capTotal === 12 && discovery.RUN_MODES.media.capPerSource === 3);
+    check('cadence: media default 10 minutes', discovery.DEFAULT_MEDIA_INTERVAL_MINUTES === 10 && discovery.discoverySchedule({}).mediaMinutes === 10 && Math.abs(discovery.discoverySchedule({}).mediaHours - 1 / 6) < 1e-9);
+    check('cadence: DISCOVERY_MEDIA_INTERVAL_MINUTES override wins over legacy hours', discovery.discoverySchedule({ DISCOVERY_MEDIA_INTERVAL_MINUTES: '5', DISCOVERY_MEDIA_INTERVAL_HOURS: '8', DISCOVERY_INTERVAL_HOURS: '6' }).mediaMinutes === 5);
+    check('cadence: legacy hours still work when minutes unset/junk', discovery.discoverySchedule({ DISCOVERY_MEDIA_INTERVAL_HOURS: '8' }).mediaMinutes === 480 && discovery.discoverySchedule({ DISCOVERY_INTERVAL_HOURS: '4' }).mediaMinutes === 240 && discovery.discoverySchedule({ DISCOVERY_MEDIA_INTERVAL_MINUTES: 'junk', DISCOVERY_INTERVAL_HOURS: '4' }).mediaMinutes === 240 && discovery.discoverySchedule({ DISCOVERY_MEDIA_INTERVAL_MINUTES: 'junk' }).mediaMinutes === 10);
+    check('cadence: feed 1h default + env override', discovery.discoverySchedule({}).feedHours === 1 && discovery.discoverySchedule({ DISCOVERY_FEED_INTERVAL_HOURS: '2' }).feedHours === 2 && discovery.discoverySchedule({ DISCOVERY_FEED_INTERVAL_HOURS: 'junk' }).feedHours === 1 && discovery.discoveryScheduleHours({}).feed === 1);
+    check('cadence: feed cap 4, media cap 2 (1/source)', discovery.RUN_MODES.feed.capTotal === 4 && discovery.RUN_MODES.feed.capPerSource === 1 && discovery.RUN_MODES.media.capTotal === 2 && discovery.RUN_MODES.media.capPerSource === 1);
+    {
+      const fakeSources = [{ handle: '@endel_christian', trust: 'owner' },
+        ...Array.from({ length: 24 }, (_, i) => ({ handle: `@src${i}`, trust: 'trusted' }))];
+      const w0 = discovery.rotateSources(fakeSources, 0).map((x) => x.handle);
+      const w1 = discovery.rotateSources(fakeSources, 1).map((x) => x.handle);
+      const covered = new Set();
+      for (let i = 0; i < 5; i += 1) discovery.rotateSources(fakeSources, i).forEach((x) => covered.add(x.handle));
+      check('rotation: owner every run, window of 6, advances each bucket', w0.length === 6 && w0[0] === '@endel_christian' && w1[0] === '@endel_christian' && w0.join() !== w1.join() && discovery.rotateSources(fakeSources, 0).map((x) => x.handle).join() === w0.join());
+      check('rotation: all sources covered within 5 runs (~50 min)', covered.size === 25, String(covered.size));
+      const cands = [
+        { entry: { published_at: '2026-12-16T12:00:00Z' }, category: 'worship' },
+        { entry: { published_at: '2026-12-16T11:00:00Z' }, category: 'worship' },
+        { entry: { published_at: '2026-12-16T10:00:00Z' }, category: 'movies' },
+      ];
+      const picked = discovery.selectCandidates(cands, 2);
+      check('rotation: selection prefers category diversity', picked.length === 2 && picked[0].category === 'worship' && picked[1].category === 'movies');
+    }
+    {
+      const slowFetch = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        return { ok: true, text: async () => '<feed></feed>' };
+      };
+      const [first, second] = await Promise.all([
+        discovery.runDiscovery(db, { mode: 'media', fetchImpl: slowFetch }),
+        discovery.runDiscovery(db, { mode: 'media', fetchImpl: slowFetch }),
+      ]);
+      check('runs never overlap: concurrent run refused', [first, second].filter((x) => x.already_running).length === 1, JSON.stringify([first.added, second.already_running]));
+    }
     check('cadence: feed categories exclude long-form', !discovery.FEED_CATEGORIES.includes('movies') && !discovery.FEED_CATEGORIES.includes('podcast') && !discovery.FEED_CATEGORIES.includes('documentaries') && discovery.FEED_CATEGORIES.includes('worship'));
     {
       const delays = [];
@@ -390,7 +427,7 @@ async function main() {
         setTimeoutImpl: (fn, ms) => { delays.push(ms); return { unref() {} }; },
         setIntervalImpl: (fn, ms) => { delays.push(ms); return { unref() {} }; },
       });
-      check('scheduler: startup media + feed 1h + media 4h timers', sched.feedHours === 1 && sched.mediaHours === 4 && delays[0] === 30000 && delays[1] === 3600000 && delays[2] === 14400000, JSON.stringify(delays));
+      check('scheduler: startup media + feed 1h + media 10min timers', sched.feedHours === 1 && sched.mediaMinutes === 10 && delays[0] === 30000 && delays[1] === 3600000 && delays[2] === 600000, JSON.stringify(delays));
       await sched.tick('feed');
       check('scheduler: tick runs requested mode', modes[0] === 'feed');
     }
@@ -406,7 +443,7 @@ async function main() {
       check('feed run: dedupe, second hourly run adds 0', summary.added === 0, JSON.stringify(summary));
     }
     r = await call('GET', '/api/discovery/sources');
-    check('sources response carries feed/media schedule', r.json.schedule && r.json.schedule.feed_hours === 1 && r.json.schedule.media_hours === 4, JSON.stringify(r.json.schedule));
+    check('sources response carries feed/media schedule', r.json.schedule && r.json.schedule.feed_hours === 1 && r.json.schedule.media_minutes === 10 && r.json.schedule.media_hours === 0.1667 && r.json.schedule.media_cap_total === 2, JSON.stringify(r.json.schedule));
     r = await call('POST', '/api/discovery/run', { mode: 'bogus' }, { 'x-admin-key': 'test-admin-key' });
     check('discovery run bad mode -> 400', r.status === 400);
 
@@ -472,6 +509,17 @@ async function main() {
     check('posts ?category=podcast includes Spotify podcast seed', r.status === 200 && r.json.posts.some((x) => x.media_platform === 'spotify'));
     r = await call('GET', '/api/posts?category=nope');
     check('posts ?category=invalid -> 400', r.status === 400);
+    check('library expansion sources seeded', byHandle['@philwickham'].category === 'worship' && byHandle['@passionmusic'].category === 'worship' && byHandle['@gatewayworship'].category === 'worship' && byHandle['@affirmfilms'].category === 'movies' && byHandle['@spokengospel'].category === 'faith' && byHandle['@ligonier'].category === 'faith');
+    for (const section of ['books', 'music', 'documentaries', 'movies', 'videos', 'podcast', 'worship', 'faith', 'encouragement', 'prophetic']) {
+      r = await call('GET', `/api/posts?category=${section}`);
+      check(`posts ?category=${section} works (library section)`, r.status === 200 && Array.isArray(r.json.posts), String(r.status));
+    }
+    r = await call('GET', '/api/posts?category=music');
+    check('alias music = worship + Spotify/Amazon Music', r.json.posts.length >= 1 && r.json.posts.every((x) => x.category === 'worship' || ['spotify', 'amazon-music'].includes(x.media_platform)) && r.json.posts.some((x) => x.media_platform === 'spotify'));
+    r = await call('GET', '/api/posts?category=videos');
+    check('alias videos includes YouTube posts', r.json.posts.some((x) => x.media_platform === 'youtube'));
+    r = await call('GET', '/api/posts?category=movie');
+    check('alias movie (singular) works', r.status === 200 && r.json.posts.every((x) => x.category === 'movies'));
 
     const spotifyLink = discovery.detectSocialLink('https://open.spotify.com/intl-fr/playlist/37i9dQZF1DWVYgpMbMPJMz?si=abc');
     check('detect Spotify playlist + embed URL', spotifyLink.platform === 'spotify' && spotifyLink.embed_url === 'https://open.spotify.com/embed/playlist/37i9dQZF1DWVYgpMbMPJMz' && spotifyLink.external_id === 'playlist:37i9dQZF1DWVYgpMbMPJMz');
@@ -499,14 +547,18 @@ async function main() {
     r = await call('GET', '/api/books');
     check('books: Endel first, classics follow', r.status === 200 && r.json.books[0].author === 'Endel E Christian Achelus' && r.json.books[0].read_url === 'https://share.google/WkhPDD7YIzfEFUOED' && r.json.books.length >= 8, JSON.stringify(r.json.books && r.json.books.length));
     check('books: deduped ids + typographic covers', new Set(r.json.books.map((b) => b.id)).size === r.json.books.length && r.json.books.every((b) => b.cover && b.cover.title === b.title && b.cover.color && b.read_url.startsWith('https://')));
-    check('books: rotation hours 4', r.json.rotation_hours === 4);
-    const bucketMs = 4 * 60 * 60 * 1000;
+    check('books: rotation 10 minutes', r.json.rotation_minutes === 10 && Math.abs(r.json.rotation_hours - 1 / 6) < 1e-9, JSON.stringify(r.json.rotation_minutes));
+    const bucketMs = 10 * 60 * 1000;
     const orderA = books.listBooks({ now: bucketMs * 1000 }).map((b) => b.id);
     const orderB = books.listBooks({ now: bucketMs * 1001 }).map((b) => b.id);
     check('books: rotation changes order, Endel stays first', orderA[0] === orderB[0] && orderA.join() !== orderB.join() && [...orderA].sort().join() === [...orderB].sort().join());
     check('books: same bucket same order', books.listBooks({ now: bucketMs * 1000 + 123 }).map((b) => b.id).join() === orderA.join());
     r = await call('GET', '/api/books?category=encouragement');
     check('books ?category filter', r.status === 200 && r.json.books.length >= 1 && r.json.books.every((b) => b.category === 'encouragement'));
+    r = await call('GET', '/api/books?category=books');
+    check('books ?category=books is whole shelf, Endel first', r.status === 200 && r.json.books.length >= 10 && r.json.books[0].author === 'Endel E Christian Achelus');
+    r = await call('GET', '/api/books?category=music');
+    check('books ?category=music alias = worship books', r.status === 200 && r.json.books.length >= 1 && r.json.books.every((b) => b.category === 'worship'));
 
 
     console.log('Search + guided assistant');

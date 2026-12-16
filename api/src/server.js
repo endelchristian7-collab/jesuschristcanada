@@ -11,14 +11,16 @@ async function main() {
   const app = createApp(db);
 
   // Discovery engine, two cadences (Endel, 2026-12-16): Feed (first
-  // page) every 1 hour, Media every 4 hours, plus a full media run
-  // shortly after startup. Set DISCOVERY_ENABLED=0 to disable, or
-  // DISCOVERY_FEED_INTERVAL_HOURS / DISCOVERY_MEDIA_INTERVAL_HOURS
-  // to change the cadences.
+  // page) every 1 hour, Media library every 10 minutes (tiny
+  // rotating runs), plus a media run shortly after startup. Set
+  // DISCOVERY_ENABLED=0 to disable, DISCOVERY_MEDIA_INTERVAL_MINUTES
+  // / DISCOVERY_FEED_INTERVAL_HOURS to change the cadences (legacy
+  // DISCOVERY_MEDIA_INTERVAL_HOURS / DISCOVERY_INTERVAL_HOURS still
+  // work when the minutes variable is unset).
   if (process.env.DISCOVERY_ENABLED !== '0') {
-    const { feedHours, mediaHours } = startDiscoveryScheduler(db);
+    const { feedHours, mediaMinutes } = startDiscoveryScheduler(db);
     console.log(
-      `Discovery scheduler: feed every ${feedHours}h, media every ${mediaHours}h`
+      `Discovery scheduler: feed every ${feedHours}h, media every ${mediaMinutes}min`
     );
   }
   const port = Number(process.env.PORT) || 3000;

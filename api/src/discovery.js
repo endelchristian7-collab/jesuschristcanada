@@ -23,45 +23,82 @@
  * and by media_url, so content is never shared twice.
  *
  * Cadence (Endel, 2026-12-16): the Feed (first page) is fed every
- * 1 hour with a small run (up to 4 new inspiring posts), and Media
- * every 4 hours with the full run (up to 12, all categories incl.
+ * 1 hour with a small run (up to 4 new inspiring posts), and the
+ * Media library grows steadily every 10 minutes with a tiny run
+ * (up to 2 new posts, at most 1 per source, all categories incl.
  * podcast/movies/documentaries, Spotify seeds; books rotate on the
- * same 4-hour bucket in books.js). A full media run also happens
- * shortly after startup. DISCOVERY_FEED_INTERVAL_HOURS /
- * DISCOVERY_MEDIA_INTERVAL_HOURS override (legacy
- * DISCOVERY_INTERVAL_HOURS overrides the media cadence);
- * DISCOVERY_ENABLED=0 disables.
+ * same 10-minute bucket in books.js). Media runs rotate through the
+ * sources (Endel's channel plus a rotating window of the others, so
+ * every source is checked roughly every 50 minutes) and prefer
+ * category diversity, so the library grows without flooding. A media
+ * run also happens shortly after startup. Overrides:
+ * DISCOVERY_MEDIA_INTERVAL_MINUTES (default 10) wins over the legacy
+ * DISCOVERY_MEDIA_INTERVAL_HOURS / DISCOVERY_INTERVAL_HOURS;
+ * DISCOVERY_FEED_INTERVAL_HOURS (default 1) sets the Feed cadence;
+ * DISCOVERY_ENABLED=0 disables. Runs never overlap.
  */
 
-const DEFAULT_INTERVAL_HOURS = 4; // media cadence (legacy name)
+const DEFAULT_MEDIA_INTERVAL_MINUTES = 10;
 const DEFAULT_FEED_INTERVAL_HOURS = 1;
-const DEFAULT_MEDIA_INTERVAL_HOURS = 4;
+// Legacy name kept for compatibility: the old 4-hour media cadence.
+const DEFAULT_INTERVAL_HOURS = 4;
+const DEFAULT_MEDIA_INTERVAL_HOURS = DEFAULT_MEDIA_INTERVAL_MINUTES / 60;
 
 // Hourly Feed run: newest inspiring content only (no long-form
-// podcast/movies/documentaries — those feed Media every 4 hours).
+// podcast/movies/documentaries — those feed Media). Media run every
+// 10 minutes: at most 2 new posts, 1 per source, rotating sources.
 const FEED_CATEGORIES = ['faith', 'encouragement', 'prophetic', 'worship'];
+const MEDIA_SOURCE_WINDOW = 6; // owner + 5 rotating others per run
 const RUN_MODES = {
-  feed: { capPerSource: 1, capTotal: 4, categories: FEED_CATEGORIES, seedSpotify: false },
-  media: { capPerSource: 3, capTotal: 12, categories: null, seedSpotify: true },
+  feed: { capPerSource: 1, capTotal: 4, categories: FEED_CATEGORIES, seedSpotify: false, rotateSources: false },
+  media: { capPerSource: 1, capTotal: 2, categories: null, seedSpotify: true, rotateSources: true, sourceWindow: MEDIA_SOURCE_WINDOW },
 };
 
-function positiveHours(value, fallback) {
-  const hours = Number(value);
-  return Number.isFinite(hours) && hours > 0 ? hours : fallback;
+function positiveNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/**
+ * Resolved cadences. Media precedence (first valid positive wins):
+ * DISCOVERY_MEDIA_INTERVAL_MINUTES, then legacy
+ * DISCOVERY_MEDIA_INTERVAL_HOURS, then legacy
+ * DISCOVERY_INTERVAL_HOURS, then the 10-minute default. Feed:
+ * DISCOVERY_FEED_INTERVAL_MINUTES, then
+ * DISCOVERY_FEED_INTERVAL_HOURS, then 1 hour.
+ */
+function discoverySchedule(env = process.env) {
+  const mediaMinutes =
+    positiveNumber(env.DISCOVERY_MEDIA_INTERVAL_MINUTES) ??
+    (positiveNumber(env.DISCOVERY_MEDIA_INTERVAL_HOURS) !== null
+      ? positiveNumber(env.DISCOVERY_MEDIA_INTERVAL_HOURS) * 60
+      : null) ??
+    (positiveNumber(env.DISCOVERY_INTERVAL_HOURS) !== null
+      ? positiveNumber(env.DISCOVERY_INTERVAL_HOURS) * 60
+      : null) ??
+    DEFAULT_MEDIA_INTERVAL_MINUTES;
+  const feedMinutes =
+    positiveNumber(env.DISCOVERY_FEED_INTERVAL_MINUTES) ??
+    (positiveNumber(env.DISCOVERY_FEED_INTERVAL_HOURS) !== null
+      ? positiveNumber(env.DISCOVERY_FEED_INTERVAL_HOURS) * 60
+      : null) ??
+    DEFAULT_FEED_INTERVAL_HOURS * 60;
+  return {
+    feedMinutes,
+    feedHours: feedMinutes / 60,
+    mediaMinutes,
+    mediaHours: mediaMinutes / 60,
+  };
+}
+
+// Back-compat helpers (hours).
 function discoveryIntervalHours(env = process.env) {
-  return positiveHours(env.DISCOVERY_INTERVAL_HOURS, DEFAULT_INTERVAL_HOURS);
+  return discoverySchedule(env).mediaHours;
 }
 
 function discoveryScheduleHours(env = process.env) {
-  return {
-    feed: positiveHours(env.DISCOVERY_FEED_INTERVAL_HOURS, DEFAULT_FEED_INTERVAL_HOURS),
-    media: positiveHours(
-      env.DISCOVERY_MEDIA_INTERVAL_HOURS,
-      discoveryIntervalHours(env)
-    ),
-  };
+  const schedule = discoverySchedule(env);
+  return { feed: schedule.feedHours, media: schedule.mediaHours };
 }
 
 const CATEGORIES = [
@@ -73,6 +110,65 @@ const CATEGORIES = [
   'movies',
   'documentaries',
 ];
+
+// Library sections (Endel, 2026-12-16): GET /api/posts?category=
+// accepts every library section. Canonical categories filter on the
+// stored category; aliases map onto stored categories and/or media
+// platforms, so existing posts need no migration:
+//   music  -> category worship OR Spotify/Amazon Music posts
+//   videos -> any video-platform post (YouTube/Instagram/Facebook/
+//             TikTok) or any canonical category (general videos)
+//   books  -> category books (the shelf itself is GET /api/books;
+//             book posts, if ever shared, appear here)
+// Singular forms (movie, documentary, podcast(s), video, book,
+// song(s)) are accepted too.
+const LIBRARY_CATEGORIES = [...CATEGORIES, 'music', 'videos', 'books'];
+const CATEGORY_ALIASES = {
+  music: { categories: ['worship'], platforms: ['spotify', 'amazon-music'] },
+  song: { categories: ['worship'], platforms: ['spotify', 'amazon-music'] },
+  songs: { categories: ['worship'], platforms: ['spotify', 'amazon-music'] },
+  videos: {
+    categories: [...CATEGORIES],
+    platforms: ['youtube', 'instagram', 'facebook', 'tiktok'],
+  },
+  video: {
+    categories: [...CATEGORIES],
+    platforms: ['youtube', 'instagram', 'facebook', 'tiktok'],
+  },
+  books: { categories: ['books'], platforms: [] },
+  book: { categories: ['books'], platforms: [] },
+  movie: { categories: ['movies'], platforms: [] },
+  documentary: { categories: ['documentaries'], platforms: [] },
+  podcasts: { categories: ['podcast'], platforms: [] },
+};
+
+/**
+ * Resolve a ?category= value to a post filter
+ * { name, categories, platforms }, or null when unknown.
+ */
+function resolveCategoryFilter(raw) {
+  const name = String(raw || '').trim().toLowerCase();
+  if (!name) return null;
+  if (CATEGORIES.includes(name)) return { name, categories: [name], platforms: [] };
+  if (CATEGORY_ALIASES[name]) return { name, ...CATEGORY_ALIASES[name] };
+  return null;
+}
+
+/**
+ * Normalize a category being stored on a post/source: canonical
+ * categories and 'books' are kept, 'music' stores as 'worship',
+ * 'videos' stores as null (caller classifies), unknown -> undefined.
+ */
+function normalizeStoredCategory(raw) {
+  const name = String(raw || '').trim().toLowerCase();
+  if (!name) return null;
+  if (CATEGORIES.includes(name) || name === 'books') return name;
+  if (name === 'music' || name === 'song' || name === 'songs') return 'worship';
+  if (name === 'videos' || name === 'video') return null;
+  const alias = CATEGORY_ALIASES[name];
+  if (alias && alias.categories.length === 1) return alias.categories[0];
+  return undefined;
+}
 
 // Verified live 2026-12-16: each YouTube channel_id below returned
 // HTTP 200 RSS with entries, and the channel identity was confirmed
@@ -109,6 +205,21 @@ const SEED_SOURCES = [
   // Christian podcasts (2026-12-16).
   { platform: 'youtube', handle: '@TheBibleRecap', name: 'The Bible Recap', external_id: 'UCtCEoFMIllD5aOYneLrP4Vw', url: 'https://www.youtube.com/@TheBibleRecap', trust: 'trusted', category: 'podcast' },
   { platform: 'youtube', handle: '@CraigGroeschel', name: 'Craig Groeschel', external_id: 'UCIIdiIO-Y20hRW9niR0CA8A', url: 'https://www.youtube.com/@CraigGroeschel', trust: 'trusted', category: 'podcast' },
+  // Library expansion (verified live 2026-12-16, canonical channel
+  // URL + RSS HTTP 200 with entries): worship music, a Christian
+  // film distributor, and faith teaching. Rejected after checking:
+  // @christomlin / @planetshakers / @tobymac (RSS entries carry no
+  // Christian signal), @thechosentv / @kendrickbrothers (identity /
+  // stale personal uploads), @angelstudiosinc (resolves to the
+  // LATAM channel), @crowder (resolves to an unrelated channel),
+  // @mercyme (RSS empty), @karijobe / @jesusculture /
+  // @castingcrowns / @laurendaigle / @askpastorjohn (handle 404).
+  { platform: 'youtube', handle: '@philwickham', name: 'Phil Wickham', external_id: 'UC-XSYe_TuXZX1iIBVbUG7sg', url: 'https://www.youtube.com/@philwickham', trust: 'trusted', category: 'worship' },
+  { platform: 'youtube', handle: '@passionmusic', name: 'Passion Music', external_id: 'UCsh-HOmo0Fk_5uq1kut8dWw', url: 'https://www.youtube.com/@passionmusic', trust: 'trusted', category: 'worship' },
+  { platform: 'youtube', handle: '@gatewayworship', name: 'Gateway Worship', external_id: 'UCeu-nBG7189QmZmiVVE1oUg', url: 'https://www.youtube.com/@gatewayworship', trust: 'trusted', category: 'worship' },
+  { platform: 'youtube', handle: '@affirmfilms', name: 'AFFIRM Films', external_id: 'UCVpvnXNL2AzBcu6GZX0oDtw', url: 'https://www.youtube.com/@affirmfilms', trust: 'trusted', category: 'movies' },
+  { platform: 'youtube', handle: '@spokengospel', name: 'Spoken Gospel', external_id: 'UCFOwIsXQ-MN3MkYIagbfPNw', url: 'https://www.youtube.com/@spokengospel', trust: 'trusted', category: 'faith' },
+  { platform: 'youtube', handle: '@ligonier', name: 'Ligonier Ministries', external_id: 'UCut8939DdQsJI3Gw1ziAc4w', url: 'https://www.youtube.com/@ligonier', trust: 'trusted', category: 'faith' },
   { platform: 'instagram', handle: '@endelchris', name: 'Endel (Instagram)', external_id: null, url: 'https://www.instagram.com/endelchris', trust: 'owner', category: 'faith' },
   { platform: 'tiktok', handle: '@endel.christian.a', name: 'Endel Chris (TikTok)', external_id: null, url: 'https://www.tiktok.com/@endel.christian.a', trust: 'owner', category: 'faith' },
   { platform: 'facebook', handle: 'Endel Achelus', name: 'Endel Achelus (Facebook)', external_id: null, url: null, trust: 'owner', category: 'faith' },
@@ -509,11 +620,78 @@ async function seedSpotifyItems(db) {
 }
 
 /**
+ * Rotating source window for the 10-minute media runs: Endel's own
+ * channel is checked every run, plus a rotating window of the other
+ * enabled sources (seed order groups categories, so the window also
+ * rotates categories). With ~24 other sources and a window of 5,
+ * every source is checked about every 50 minutes. Deterministic for
+ * a given rotationIndex (= time bucket), so runs are reproducible.
+ */
+function rotateSources(sources, rotationIndex = 0, windowSize = MEDIA_SOURCE_WINDOW) {
+  if (!sources.length || windowSize >= sources.length) return [...sources];
+  const owners = sources.filter((src) => src.trust === 'owner');
+  const others = sources.filter((src) => src.trust !== 'owner');
+  const slots = Math.max(0, windowSize - owners.length);
+  if (!others.length || slots >= others.length) return [...owners, ...others];
+  const startAt = ((rotationIndex * slots) % others.length + others.length) % others.length;
+  const window = [];
+  for (let i = 0; i < slots; i += 1) window.push(others[(startAt + i) % others.length]);
+  return [...owners, ...window];
+}
+
+/**
+ * Pick up to capTotal candidates, newest first, preferring category
+ * diversity (first pass takes at most one per category, second pass
+ * fills any remaining slots newest-first).
+ */
+function selectCandidates(candidates, capTotal) {
+  const sorted = [...candidates].sort((a, b) =>
+    String(b.entry.published_at || '').localeCompare(String(a.entry.published_at || ''))
+  );
+  const picked = [];
+  const seenCategories = new Set();
+  for (const candidate of sorted) {
+    if (picked.length >= capTotal) break;
+    if (seenCategories.has(candidate.category)) continue;
+    seenCategories.add(candidate.category);
+    picked.push(candidate);
+  }
+  for (const candidate of sorted) {
+    if (picked.length >= capTotal) break;
+    if (!picked.includes(candidate)) picked.push(candidate);
+  }
+  return picked;
+}
+
+// Shared overlap guard: scheduler ticks and manual admin runs go
+// through runDiscovery, so no two runs ever overlap.
+let discoveryInFlight = false;
+
+/**
  * One discovery run over enabled YouTube sources.
- * Caps: per source and total, so the Feed grows gently, newest first.
+ * Caps: per source and total, so the library grows gently.
+ * Media mode rotates sources by 10-minute time bucket
+ * (options.rotationIndex / options.now override for tests).
  */
 async function runDiscovery(db, options = {}) {
   const mode = RUN_MODES[options.mode] ? options.mode : 'media';
+  if (discoveryInFlight) {
+    return {
+      mode, already_running: true, cap_total: RUN_MODES[mode].capTotal,
+      sources: 0, sources_total: 0, sources_checked: [], rotation_index: null,
+      checked: 0, added: 0, skipped: 0, spotify_seeded: 0, purged: 0,
+      purged_titles: [], errors: [],
+    };
+  }
+  discoveryInFlight = true;
+  try {
+    return await runDiscoveryInner(db, options, mode);
+  } finally {
+    discoveryInFlight = false;
+  }
+}
+
+async function runDiscoveryInner(db, options, mode) {
   const preset = RUN_MODES[mode];
   const fetchImpl = options.fetchImpl || fetch;
   const capPerSource = options.capPerSource ?? preset.capPerSource;
@@ -526,12 +704,28 @@ async function runDiscovery(db, options = {}) {
   const purge = await purgeBlockedDiscoveryPosts(db).catch(() => ({ purged: 0, titles: [] }));
   await backfillCategories(db).catch(() => 0);
   const spotifySeeded = preset.seedSpotify ? await seedSpotifyItems(db).catch(() => 0) : 0;
-  const sources = (await db.listDiscoverySources()).filter(
-    (s) => s.platform === 'youtube' && s.enabled && s.external_id
+  const allSources = (await db.listDiscoverySources()).filter(
+    (src) => src.platform === 'youtube' && src.enabled && src.external_id
   );
-  const summary = { mode, cap_total: capTotal, sources: sources.length, checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded, purged: purge.purged, purged_titles: purge.titles, errors: [] };
+  const schedule = discoverySchedule(options.env || process.env);
+  const rotationIndex =
+    options.rotationIndex ??
+    Math.floor((options.now ?? Date.now()) / (schedule.mediaMinutes * 60 * 1000));
+  const rotate = options.rotateSources ?? preset.rotateSources;
+  const sources = rotate
+    ? rotateSources(allSources, rotationIndex, options.sourceWindow ?? preset.sourceWindow)
+    : allSources;
+  const summary = {
+    mode, cap_total: capTotal, cap_per_source: capPerSource,
+    sources: sources.length, sources_total: allSources.length,
+    sources_checked: sources.map((src) => src.handle),
+    rotation_index: rotate ? rotationIndex : null,
+    checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded,
+    purged: purge.purged, purged_titles: purge.titles, errors: [],
+  };
 
   const candidates = [];
+  const candidateKeys = new Set();
   for (const source of sources) {
     try {
       const xml = await fetchText(
@@ -557,6 +751,11 @@ async function runDiscovery(db, options = {}) {
           summary.skipped += 1;
           continue;
         }
+        // Dedupe within the run too (same video via two sources).
+        if (candidateKeys.has(entry.external_id) || candidateKeys.has(entry.url)) {
+          summary.skipped += 1;
+          continue;
+        }
         if (await db.findDiscoveryItem('youtube', entry.external_id)) {
           summary.skipped += 1;
           continue;
@@ -565,6 +764,8 @@ async function runDiscovery(db, options = {}) {
           summary.skipped += 1;
           continue;
         }
+        candidateKeys.add(entry.external_id);
+        candidateKeys.add(entry.url);
         candidates.push({ entry, source, category: entryCategory });
         taken += 1;
         if (taken >= capPerSource) break;
@@ -575,12 +776,9 @@ async function runDiscovery(db, options = {}) {
       await db.recordDiscoveryRun(source.id, err.message).catch(() => {});
     }
   }
-  // Newest first overall, capped; insert oldest first so the newest
-  // discovered video lands on top of the Feed.
-  candidates.sort((a, b) =>
-    String(b.entry.published_at || '').localeCompare(String(a.entry.published_at || ''))
-  );
-  for (const { entry, source, category } of candidates.slice(0, capTotal).reverse()) {
+  // Newest first with category diversity, capped; insert oldest
+  // first so the newest discovered video lands on top of the Feed.
+  for (const { entry, source, category } of selectCandidates(candidates, capTotal).reverse()) {
     await db.createDiscoveryPost({
       platform: 'youtube',
       external_id: entry.external_id,
@@ -598,16 +796,16 @@ async function runDiscovery(db, options = {}) {
 
 /**
  * Two-cadence scheduler (Endel, 2026-12-16): Feed every 1 hour
- * (small run), Media every 4 hours (full run). A full media run runs
- * shortly after startup so a redeploy shares fresh content same day.
- * Runs never overlap: if a run is in progress the other cadence is
- * skipped that tick (the media run covers the feed content anyway).
+ * (small run), Media every 10 minutes (tiny rotating run). A media
+ * run also happens shortly after startup so a redeploy shares fresh
+ * content same day. Runs never overlap: a tick during a run is
+ * skipped, and runDiscovery itself refuses concurrent runs.
  * Timers are injectable for tests. Returns { feedHours, mediaHours,
- * timers }.
+ * mediaMinutes, timers, tick }.
  */
 function startDiscoveryScheduler(db, options = {}) {
   const env = options.env || process.env;
-  const { feed: feedHours, media: mediaHours } = discoveryScheduleHours(env);
+  const schedule = discoverySchedule(env);
   const run = options.run || ((mode) => runDiscovery(db, { mode }));
   const log = options.log || ((msg) => console.log(msg));
   const logError = options.logError || ((msg) => console.error(msg));
@@ -621,7 +819,7 @@ function startDiscoveryScheduler(db, options = {}) {
     return Promise.resolve()
       .then(() => run(mode))
       .then((summary) => {
-        if (summary) {
+        if (summary && !summary.already_running) {
           log(
             `Discovery ${mode} run: ${summary.added} added, ${summary.skipped} skipped, ` +
               `${summary.errors.length} source errors`
@@ -639,13 +837,19 @@ function startDiscoveryScheduler(db, options = {}) {
   };
   const timers = [
     setTimeoutImpl(() => tick('media'), startupDelayMs),
-    setIntervalImpl(() => tick('feed'), feedHours * 60 * 60 * 1000),
-    setIntervalImpl(() => tick('media'), mediaHours * 60 * 60 * 1000),
+    setIntervalImpl(() => tick('feed'), schedule.feedMinutes * 60 * 1000),
+    setIntervalImpl(() => tick('media'), schedule.mediaMinutes * 60 * 1000),
   ];
   for (const timer of timers) {
     if (timer && typeof timer.unref === 'function') timer.unref();
   }
-  return { feedHours, mediaHours, timers, tick };
+  return {
+    feedHours: schedule.feedHours,
+    mediaHours: schedule.mediaHours,
+    mediaMinutes: schedule.mediaMinutes,
+    timers,
+    tick,
+  };
 }
 
 // ---- Curated intake: social reels, Spotify, Amazon Music ----
@@ -813,12 +1017,21 @@ module.exports = {
   DEFAULT_INTERVAL_HOURS,
   DEFAULT_FEED_INTERVAL_HOURS,
   DEFAULT_MEDIA_INTERVAL_HOURS,
+  DEFAULT_MEDIA_INTERVAL_MINUTES,
   FEED_CATEGORIES,
+  MEDIA_SOURCE_WINDOW,
   RUN_MODES,
+  discoverySchedule,
   discoveryIntervalHours,
   discoveryScheduleHours,
   startDiscoveryScheduler,
+  rotateSources,
+  selectCandidates,
   CATEGORIES,
+  LIBRARY_CATEGORIES,
+  CATEGORY_ALIASES,
+  resolveCategoryFilter,
+  normalizeStoredCategory,
   CATEGORY_KEYWORDS,
   SEED_SOURCES,
   SEED_SPOTIFY_ITEMS,

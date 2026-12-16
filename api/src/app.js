@@ -588,30 +588,47 @@ function createApp(db, options = {}) {
     wrap(async (req, res) => {
       const mediaOnly = ['1', 'true'].includes(cleanText(req.query.media).toLowerCase());
       const category = cleanText(req.query.category).toLowerCase() || null;
-      if (category && !discovery.CATEGORIES.includes(category)) {
+      // Library sections: canonical categories plus aliases
+      // (music, videos, books, singular forms) — see
+      // discovery.resolveCategoryFilter for the mapping.
+      const filter = category ? discovery.resolveCategoryFilter(category) : null;
+      if (category && !filter) {
         return res.status(400).json({
-          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+          error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.`,
         });
       }
-      res.json({ posts: await db.listPosts(100, mediaOnly, category) });
+      res.json({
+        posts: await db.listPosts(100, mediaOnly, filter),
+        category,
+        categories: discovery.LIBRARY_CATEGORIES,
+      });
     })
   );
 
   // Curated Christian books: Endel's book first, then public-domain
-  // classics whose featured order rotates every 4 hours.
+  // classics whose featured order rotates every 10 minutes.
   app.get(
     '/api/books',
     wrap(async (req, res) => {
       const category = cleanText(req.query.category).toLowerCase() || null;
-      if (category && !discovery.CATEGORIES.includes(category)) {
+      const filter = category ? discovery.resolveCategoryFilter(category) : null;
+      if (category && !filter) {
         return res.status(400).json({
-          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+          error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.`,
         });
       }
+      // ?category=books is the whole shelf; aliases filter by their
+      // stored categories (music -> worship books, videos -> all
+      // canonical-category books).
+      const bookCategories =
+        !filter || filter.name === 'books' || filter.name === 'book'
+          ? null
+          : filter.categories;
       res.json({
-        books: books.listBooks({ category }),
-        categories: discovery.CATEGORIES,
-        rotation_hours: books.ROTATION_HOURS,
+        books: books.listBooks({ categories: bookCategories }),
+        categories: discovery.LIBRARY_CATEGORIES,
+        rotation_minutes: books.rotationMinutes(),
+        rotation_hours: books.rotationMinutes() / 60,
         rotation_bucket: books.rotationBucket(),
       });
     })
@@ -747,10 +764,10 @@ function createApp(db, options = {}) {
           error: 'Share at least one of: text, image_url/image_data, media_url (reel/video link).',
         });
       }
-      const requestedCategory = cleanText(body.category).toLowerCase() || null;
-      if (requestedCategory && !discovery.CATEGORIES.includes(requestedCategory)) {
+      const requestedCategory = discovery.normalizeStoredCategory(body.category);
+      if (requestedCategory === undefined) {
         return res.status(400).json({
-          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+          error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.`,
         });
       }
       // Standing content rule (Endel, 2026-12-16): shared media must
@@ -1072,10 +1089,19 @@ function createApp(db, options = {}) {
   app.get(
     '/api/discovery/sources',
     wrap(async (req, res) => {
-      const schedule = discovery.discoveryScheduleHours();
+      const schedule = discovery.discoverySchedule();
       res.json({
         sources: await db.listDiscoverySources(),
-        schedule: { feed_hours: schedule.feed, media_hours: schedule.media },
+        schedule: {
+          feed_hours: schedule.feedHours,
+          media_minutes: schedule.mediaMinutes,
+          media_hours: Math.round(schedule.mediaHours * 10000) / 10000,
+          feed_cap_total: discovery.RUN_MODES.feed.capTotal,
+          media_cap_total: discovery.RUN_MODES.media.capTotal,
+          media_cap_per_source: discovery.RUN_MODES.media.capPerSource,
+          media_source_window: discovery.MEDIA_SOURCE_WINDOW,
+        },
+        categories: discovery.LIBRARY_CATEGORIES,
       });
     })
   );
@@ -1090,10 +1116,10 @@ function createApp(db, options = {}) {
       if (!['youtube', 'instagram', 'facebook', 'tiktok', 'spotify', 'amazon-music'].includes(platform) || !handle || handle.length > 80) {
         return res.status(400).json({ error: 'platform (youtube|instagram|facebook|tiktok|spotify|amazon-music) and handle are required.' });
       }
-      const sourceCategory = cleanText(body.category).toLowerCase() || null;
-      if (sourceCategory && !discovery.CATEGORIES.includes(sourceCategory)) {
+      const sourceCategory = discovery.normalizeStoredCategory(body.category);
+      if (sourceCategory === undefined) {
         return res.status(400).json({
-          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+          error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.`,
         });
       }
       const url = body.url ? cleanUrl(body.url) : null;
@@ -1129,6 +1155,9 @@ function createApp(db, options = {}) {
       discoveryRunning = true;
       try {
         const summary = await discovery.runDiscovery(db, { mode });
+        if (summary.already_running) {
+          return res.status(409).json({ error: 'A discovery run is already in progress.' });
+        }
         res.json({ ok: true, ...summary });
       } finally {
         discoveryRunning = false;
@@ -1150,10 +1179,10 @@ function createApp(db, options = {}) {
           error: 'url must be an Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music link.',
         });
       }
-      const requestedCategory = cleanText(body.category).toLowerCase() || null;
-      if (requestedCategory && !discovery.CATEGORIES.includes(requestedCategory)) {
+      const requestedCategory = discovery.normalizeStoredCategory(body.category);
+      if (requestedCategory === undefined) {
         return res.status(400).json({
-          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+          error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.`,
         });
       }
       if (await db.findDiscoveryItem(link.platform, link.external_id)) {
@@ -1277,10 +1306,10 @@ function createApp(db, options = {}) {
         }
         fields[field] = value ? 1 : 0;
       } else if (rule.category) {
-        const category = cleanText(value).toLowerCase() || null;
-        if (category && !discovery.CATEGORIES.includes(category)) {
+        const category = discovery.normalizeStoredCategory(value);
+        if (category === undefined) {
           return res.status(400).json({
-            error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+            error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.`,
           });
         }
         fields[field] = category;
