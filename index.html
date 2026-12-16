@@ -11420,5 +11420,376 @@
         window.JesusSchool = { courses: COURSES, devotionals: DEVOTIONALS, openLesson: openLesson };
       })();
     </script>
+  <!-- jesus-auth-listen: Login/Register/My Account + Bible Listening
+     (Endel 2026-12-16). Accounts talk to api.jesuschristcanada.com
+     (/api/auth/register|login|me|activity, Bearer token in localStorage);
+     guests keep the display-name fallback. Bible listening uses the
+     device voice (speechSynthesis) in Simple Reading and Scroll Bible.
+     EN/FR/ES/PT, light/dark. Preserve/re-append this layer in every
+     mirror/export until baked natively into both artifacts. -->
+<style>
+  .auth-btn{flex:0 0 auto;margin-left:.5rem;padding:.42rem .8rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;font-size:.86rem;cursor:pointer;max-width:11rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .auth-btn:hover{border-color:var(--red);color:var(--red)}
+  .auth-overlay{position:fixed;inset:0;z-index:120;background:rgba(10,10,12,.55);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:4vh 1rem calc(4vh + env(safe-area-inset-bottom,0px))}
+  .auth-overlay[hidden]{display:none}
+  .auth-sheet{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow-lg);width:min(34rem,100%);padding:1.4rem 1.4rem 1.6rem}
+  .auth-sheet h2{margin:.1rem 0 .4rem;font-size:1.45rem}
+  .auth-sub{color:var(--dim);margin:0 0 1rem;line-height:1.55}
+  .auth-tabs{display:flex;gap:.5rem;margin-bottom:1rem}
+  .auth-tab{flex:1;padding:.6rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;cursor:pointer}
+  .auth-tab[aria-selected="true"]{background:var(--red);border-color:var(--red);color:#fff}
+  .auth-field{display:block;margin-bottom:.85rem}
+  .auth-field span{display:block;font-weight:700;font-size:.9rem;margin-bottom:.35rem}
+  .auth-field input{width:100%;box-sizing:border-box;padding:.7rem .85rem;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:1rem}
+  .auth-submit{width:100%;padding:.8rem;border-radius:999px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:1rem;cursor:pointer}
+  .auth-submit[disabled]{opacity:.6;cursor:wait}
+  .auth-status{margin:.8rem 0 0;line-height:1.5;color:var(--dim)}
+  .auth-status.error{color:var(--red);font-weight:700}
+  .auth-note{margin-top:1rem;padding:.85rem 1rem;border:1px solid var(--border);border-radius:16px;background:var(--surface-alt,var(--surface));color:var(--dim);line-height:1.55;font-size:.94rem}
+  .auth-close{float:right;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;width:2.2rem;height:2.2rem;font-size:1.05rem;cursor:pointer}
+  .auth-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+  .auth-actions button,.auth-actions a{padding:.55rem 1rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;cursor:pointer;text-decoration:none;font-size:.92rem}
+  .auth-activity h3{margin:1.2rem 0 .4rem;font-size:1.02rem}
+  .auth-activity ul{margin:0;padding-left:1.15rem;color:var(--dim);line-height:1.6}
+  .auth-card{margin:0 0 1.4rem;padding:1.1rem 1.2rem;border:1px solid var(--border);border-radius:20px;background:var(--surface)}
+  .auth-card p{color:var(--dim);line-height:1.55;margin:.3rem 0 .8rem}
+  .auth-dm-note{margin:.8rem 0 0;padding:.8rem 1rem;border:1px solid var(--border);border-radius:16px;background:var(--surface-alt,var(--surface));color:var(--dim);line-height:1.55}
+  .auth-dm-note button{margin-left:.5rem;padding:.35rem .8rem;border-radius:999px;border:0;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+  .listen-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:1rem 0;padding:.8rem 1rem;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+  .listen-bar .listen-title{font-weight:800;margin-right:.2rem}
+  .listen-bar button{padding:.5rem .95rem;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-weight:700;cursor:pointer;min-height:2.6rem}
+  .listen-bar button.listen-play{background:var(--red);border-color:var(--red);color:#fff}
+  .listen-bar button[disabled]{opacity:.5;cursor:default}
+  .listen-bar select{padding:.5rem .6rem;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-weight:700;min-height:2.6rem}
+  .listen-status{color:var(--dim);font-size:.92rem;flex:1 1 100%}
+  .rv.listen-now,.bible-post.listen-now{outline:2px solid var(--red);outline-offset:2px;border-radius:8px}
+  @media(max-width:640px){.auth-btn{max-width:7.5rem;padding:.4rem .6rem}.listen-bar button{flex:1 1 auto}}
+</style>
+<script>
+(function(){
+  "use strict";
+  var API="https://api.jesuschristcanada.com";
+  var TOKEN_KEY="jesus-auth-token", USER_KEY="jesus-auth-user";
+  var STR={
+    en:{login:"Login",register:"Create account",myAccount:"My Account",logout:"Logout",email:"Email",password:"Password",displayName:"Display name",welcome:"Welcome to the House of JESUS. Create a free account so your posts, messages, prayers, school progress and reading place stay with you.",haveAccount:"Already have an account? Login",noAccount:"New here? Create an account",forgot:"Forgot your password? Password reset by email is not set up yet. Please contact the founder and we will help you: endelchristian7@gmail.com",working:"Please wait…",unavailable:"Accounts are being activated on the server right now. Please try again a little later — you can keep reading and taking part as a guest meanwhile.",badCreds:"That email or password was not accepted. Please check and try again.",needFields:"Please fill in every field (password at least 8 characters).",signedInAs:"Signed in as",guest:"You are browsing as a guest. Login to keep your activity, school progress and reading place on your account.",activity:"My activity",posts:"My posts",likes:"Likes & Amens",saves:"Saved",prayers:"My prayer requests",portfolio:"My portfolio",comments:"My comments",noneYet:"Nothing here yet.",loadingActivity:"Loading your activity…",activityError:"Your activity could not be loaded right now.",syncNote:"Jesus School progress and your Bible reading place & streak sync to your account.",dmGuest:"You are messaging as a guest with a display name. For private direct messages that belong only to you, please login or create a free account.",dmAccount:"You are signed in — your messages use your account name.",close:"Close",listen:"Listen",play:"▶ Listen",pause:"Pause",resume:"Resume",stop:"Stop",speed:"Speed",listening:"Listening…",paused:"Paused",listenReady:"Hear this chapter read aloud with your device voice.",listenNone:"Open a chapter first, then press Listen.",listenUnsupported:"Listening is not supported on this browser.",listenDone:"Finished. God bless your reading."},
+    fr:{login:"Se connecter",register:"Créer un compte",myAccount:"Mon compte",logout:"Se déconnecter",email:"Courriel",password:"Mot de passe",displayName:"Nom d'affichage",welcome:"Bienvenue dans la Maison de JÉSUS. Créez un compte gratuit pour garder vos publications, messages, prières, progrès à l'École de Jésus et votre place de lecture.",haveAccount:"Vous avez déjà un compte ? Se connecter",noAccount:"Nouveau ici ? Créer un compte",forgot:"Mot de passe oublié ? La réinitialisation par courriel n'est pas encore activée. Contactez le fondateur, nous vous aiderons : endelchristian7@gmail.com",working:"Un instant…",unavailable:"Les comptes sont en cours d'activation sur le serveur. Réessayez un peu plus tard — vous pouvez continuer à lire et participer comme invité.",badCreds:"Ce courriel ou ce mot de passe n'a pas été accepté. Vérifiez et réessayez.",needFields:"Remplissez tous les champs (mot de passe d'au moins 8 caractères).",signedInAs:"Connecté comme",guest:"Vous naviguez comme invité. Connectez-vous pour garder votre activité, vos progrès et votre place de lecture sur votre compte.",activity:"Mon activité",posts:"Mes publications",likes:"J'aime et Amen",saves:"Enregistrés",prayers:"Mes demandes de prière",portfolio:"Mon portfolio",comments:"Mes commentaires",noneYet:"Rien ici pour l'instant.",loadingActivity:"Chargement de votre activité…",activityError:"Votre activité n'a pas pu être chargée pour l'instant.",syncNote:"Les progrès à l'École de Jésus et votre place et série de lecture biblique se synchronisent avec votre compte.",dmGuest:"Vous écrivez comme invité avec un nom d'affichage. Pour des messages directs privés qui n'appartiennent qu'à vous, connectez-vous ou créez un compte gratuit.",dmAccount:"Vous êtes connecté — vos messages utilisent le nom de votre compte.",close:"Fermer",listen:"Écouter",play:"▶ Écouter",pause:"Pause",resume:"Reprendre",stop:"Arrêter",speed:"Vitesse",listening:"Écoute en cours…",paused:"En pause",listenReady:"Écoutez ce chapitre lu à voix haute par la voix de votre appareil.",listenNone:"Ouvrez d'abord un chapitre, puis appuyez sur Écouter.",listenUnsupported:"L'écoute n'est pas prise en charge sur ce navigateur.",listenDone:"Terminé. Que Dieu bénisse votre lecture."},
+    es:{login:"Iniciar sesión",register:"Crear cuenta",myAccount:"Mi cuenta",logout:"Cerrar sesión",email:"Correo electrónico",password:"Contraseña",displayName:"Nombre visible",welcome:"Bienvenido a la Casa de JESÚS. Crea una cuenta gratuita para guardar tus publicaciones, mensajes, oraciones, progreso en la Escuela de Jesús y tu lugar de lectura.",haveAccount:"¿Ya tienes cuenta? Iniciar sesión",noAccount:"¿Nuevo aquí? Crear una cuenta",forgot:"¿Olvidaste tu contraseña? El restablecimiento por correo aún no está activado. Contacta al fundador y te ayudaremos: endelchristian7@gmail.com",working:"Un momento…",unavailable:"Las cuentas se están activando en el servidor ahora mismo. Inténtalo un poco más tarde; mientras tanto puedes seguir leyendo y participando como invitado.",badCreds:"Ese correo o contraseña no fue aceptado. Revisa e inténtalo de nuevo.",needFields:"Completa todos los campos (contraseña de al menos 8 caracteres).",signedInAs:"Sesión iniciada como",guest:"Estás navegando como invitado. Inicia sesión para guardar tu actividad, progreso y lugar de lectura en tu cuenta.",activity:"Mi actividad",posts:"Mis publicaciones",likes:"Me gusta y Amén",saves:"Guardados",prayers:"Mis peticiones de oración",portfolio:"Mi portafolio",comments:"Mis comentarios",noneYet:"Nada aquí todavía.",loadingActivity:"Cargando tu actividad…",activityError:"Tu actividad no pudo cargarse ahora.",syncNote:"El progreso de la Escuela de Jesús y tu lugar y racha de lectura bíblica se sincronizan con tu cuenta.",dmGuest:"Estás escribiendo como invitado con un nombre visible. Para mensajes directos privados que sean solo tuyos, inicia sesión o crea una cuenta gratuita.",dmAccount:"Has iniciado sesión: tus mensajes usan el nombre de tu cuenta.",close:"Cerrar",listen:"Escuchar",play:"▶ Escuchar",pause:"Pausa",resume:"Continuar",stop:"Detener",speed:"Velocidad",listening:"Escuchando…",paused:"En pausa",listenReady:"Escucha este capítulo leído en voz alta con la voz de tu dispositivo.",listenNone:"Abre primero un capítulo y luego pulsa Escuchar.",listenUnsupported:"La escucha no es compatible con este navegador.",listenDone:"Terminado. Dios bendiga tu lectura."},
+    pt:{login:"Entrar",register:"Criar conta",myAccount:"Minha conta",logout:"Sair",email:"E-mail",password:"Senha",displayName:"Nome de exibição",welcome:"Bem-vindo à Casa de JESUS. Crie uma conta gratuita para guardar suas publicações, mensagens, orações, progresso na Escola de Jesus e seu lugar de leitura.",haveAccount:"Já tem conta? Entrar",noAccount:"Novo aqui? Criar uma conta",forgot:"Esqueceu a senha? A redefinição por e-mail ainda não está ativa. Fale com o fundador e ajudaremos você: endelchristian7@gmail.com",working:"Um momento…",unavailable:"As contas estão sendo ativadas no servidor agora. Tente novamente daqui a pouco — enquanto isso você pode continuar lendo e participando como convidado.",badCreds:"Esse e-mail ou senha não foi aceito. Verifique e tente novamente.",needFields:"Preencha todos os campos (senha com pelo menos 8 caracteres).",signedInAs:"Conectado como",guest:"Você está navegando como convidado. Entre para guardar sua atividade, progresso e lugar de leitura na sua conta.",activity:"Minha atividade",posts:"Minhas publicações",likes:"Curtidas e Amém",saves:"Salvos",prayers:"Meus pedidos de oração",portfolio:"Meu portfólio",comments:"Meus comentários",noneYet:"Nada aqui ainda.",loadingActivity:"Carregando sua atividade…",activityError:"Sua atividade não pôde ser carregada agora.",syncNote:"O progresso da Escola de Jesus e seu lugar e sequência de leitura bíblica sincronizam com sua conta.",dmGuest:"Você está escrevendo como convidado com um nome de exibição. Para mensagens diretas privadas só suas, entre ou crie uma conta gratuita.",dmAccount:"Você está conectado — suas mensagens usam o nome da sua conta.",close:"Fechar",listen:"Ouvir",play:"▶ Ouvir",pause:"Pausar",resume:"Continuar",stop:"Parar",speed:"Velocidade",listening:"Ouvindo…",paused:"Pausado",listenReady:"Ouça este capítulo lido em voz alta pela voz do seu aparelho.",listenNone:"Abra primeiro um capítulo e depois toque em Ouvir.",listenUnsupported:"A escuta não é suportada neste navegador.",listenDone:"Terminou. Deus abençoe sua leitura."}
+  };
+  function lang(){return (window.JesusI18n&&window.JesusI18n.lang())||"en";}
+  function S(){return STR[lang()]||STR.en;}
+  function store(k,v){try{if(v===null)localStorage.removeItem(k);else if(v!==undefined)localStorage.setItem(k,v);return localStorage.getItem(k);}catch(e){return null;}}
+  function token(){return store(TOKEN_KEY)||"";}
+  function user(){try{return JSON.parse(store(USER_KEY)||"null");}catch(e){return null;}}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+  /* Bearer token on every API call (posts, messages, reactions,
+     comments, prayers, portfolios…) when signed in. */
+  if(window.fetch&&!window.__jesusAuthFetch){
+    window.__jesusAuthFetch=true;
+    var origFetch=window.fetch;
+    window.fetch=function(input,init){
+      try{
+        var url=typeof input==="string"?input:(input&&input.url)||"";
+        var t=token();
+        if(t&&url.indexOf(API)===0){
+          init=init||{};
+          var headers=new Headers(init.headers||(typeof input!=="string"&&input.headers)||{});
+          if(!headers.has("Authorization"))headers.set("Authorization","Bearer "+t);
+          init.headers=headers;
+        }
+      }catch(e){}
+      return origFetch.call(this,input,init);
+    };
+  }
+  function api(path,method,body){
+    var init={method:method||"GET",headers:{}};
+    if(body!==undefined){init.headers["Content-Type"]="application/json";init.body=JSON.stringify(body);}
+    return fetch(API+path,init).then(function(res){
+      return res.text().then(function(text){
+        var data=null;try{data=text?JSON.parse(text):null;}catch(e){}
+        if(!res.ok){var err=new Error((data&&(data.error||data.message))||("HTTP "+res.status));err.status=res.status;throw err;}
+        return data||{};
+      });
+    });
+  }
+
+  /* ---------- Header button + account card on Profile/About ---------- */
+  var headerBtn=document.createElement("button");
+  headerBtn.type="button";headerBtn.className="auth-btn";headerBtn.id="auth-header-btn";
+  var nav=document.getElementById("site-nav"),langSel=document.getElementById("lang-select");
+  if(nav){if(langSel)nav.insertBefore(headerBtn,langSel);else nav.appendChild(headerBtn);}
+  var card=null;
+  var about=document.getElementById("about");
+  if(about){
+    card=document.createElement("div");card.className="auth-card";card.id="auth-account-card";
+    var wrap=about.querySelector(".wrap")||about;
+    var lede=wrap.querySelector(".section-lede");
+    if(lede&&lede.nextSibling)wrap.insertBefore(card,lede.nextSibling);else wrap.appendChild(card);
+  }
+  var dmNote=document.createElement("p");dmNote.className="auth-dm-note";dmNote.id="auth-dm-note";
+  var msgCard=document.querySelector(".msg-name-card");
+  if(msgCard)msgCard.appendChild(dmNote);
+
+  /* ---------- Overlay sheet: login/register/my account ---------- */
+  var overlay=document.createElement("div");
+  overlay.className="auth-overlay";overlay.id="auth-overlay";overlay.hidden=true;
+  overlay.innerHTML='<div class="auth-sheet" role="dialog" aria-modal="true" aria-labelledby="auth-title">'+
+    '<button type="button" class="auth-close" id="auth-close" aria-label="Close">×</button>'+
+    '<h2 id="auth-title"></h2><p class="auth-sub" id="auth-sub"></p>'+
+    '<div id="auth-form-wrap"><div class="auth-tabs" role="tablist">'+
+    '<button type="button" class="auth-tab" id="auth-tab-login" role="tab"></button>'+
+    '<button type="button" class="auth-tab" id="auth-tab-register" role="tab"></button></div>'+
+    '<form id="auth-form" novalidate>'+
+    '<label class="auth-field" id="auth-name-field"><span></span><input id="auth-name" type="text" autocomplete="name" maxlength="80"></label>'+
+    '<label class="auth-field"><span id="auth-email-label"></span><input id="auth-email" type="email" autocomplete="email" required></label>'+
+    '<label class="auth-field"><span id="auth-password-label"></span><input id="auth-password" type="password" autocomplete="current-password" minlength="8" required></label>'+
+    '<button type="submit" class="auth-submit" id="auth-submit"></button>'+
+    '<p class="auth-status" id="auth-status" role="status"></p></form>'+
+    '<div class="auth-note" id="auth-forgot"></div></div>'+
+    '<div id="auth-account-wrap" hidden><div class="auth-actions">'+
+    '<button type="button" id="auth-logout"></button></div>'+
+    '<div class="auth-note" id="auth-sync-note"></div>'+
+    '<div class="auth-activity" id="auth-activity"></div></div></div>';
+  document.body.appendChild(overlay);
+  function $(id){return document.getElementById(id);}
+  var mode="login";
+  function setStatus(msg,isError){var el=$("auth-status");el.textContent=msg||"";el.className="auth-status"+(isError?" error":"");}
+  function paint(){
+    var s=S(),u=user();
+    headerBtn.textContent=u?(u.display_name||u.email||s.myAccount):s.login;
+    headerBtn.setAttribute("aria-label",u?s.myAccount:s.login);
+    if(card){
+      card.innerHTML=u
+        ?"<strong>"+esc(s.myAccount)+"</strong><p>"+esc(s.signedInAs)+" "+esc(u.display_name||"")+" ("+esc(u.email||"")+"). "+esc(s.syncNote)+'</p><button type="button" class="auth-btn" data-auth-open>'+esc(s.myAccount)+"</button>"
+        :"<strong>"+esc(s.login)+" / "+esc(s.register)+"</strong><p>"+esc(s.guest)+'</p><button type="button" class="auth-btn" data-auth-open>'+esc(s.login)+"</button>";
+      var b=card.querySelector("[data-auth-open]");if(b)b.addEventListener("click",function(){openAuth();});
+    }
+    dmNote.innerHTML=u?esc(s.dmAccount):esc(s.dmGuest)+' <button type="button" id="auth-dm-login">'+esc(s.login)+"</button>";
+    var dl=$("auth-dm-login");if(dl)dl.addEventListener("click",function(){openAuth();});
+    $("auth-title").textContent=u?s.myAccount:(mode==="login"?s.login:s.register);
+    $("auth-sub").textContent=u?(s.signedInAs+" "+(u.display_name||"")+" ("+(u.email||"")+")"):s.welcome;
+    $("auth-form-wrap").hidden=!!u;$("auth-account-wrap").hidden=!u;
+    $("auth-tab-login").textContent=s.login;$("auth-tab-register").textContent=s.register;
+    $("auth-tab-login").setAttribute("aria-selected",mode==="login"?"true":"false");
+    $("auth-tab-register").setAttribute("aria-selected",mode==="register"?"true":"false");
+    $("auth-name-field").style.display=mode==="register"?"":"none";
+    $("auth-name-field").querySelector("span").textContent=s.displayName;
+    $("auth-email-label").textContent=s.email;
+    $("auth-password-label").textContent=s.password;
+    $("auth-password").setAttribute("autocomplete",mode==="register"?"new-password":"current-password");
+    $("auth-submit").textContent=mode==="login"?s.login:s.register;
+    $("auth-forgot").textContent=s.forgot;
+    $("auth-logout").textContent=s.logout;
+    $("auth-sync-note").textContent=s.syncNote;
+    $("auth-close").setAttribute("aria-label",s.close);
+    paintListen();
+  }
+  function openAuth(){paint();overlay.hidden=false;setStatus("");if(user())loadActivity();var f=user()?$("auth-close"):$("auth-email");if(f)f.focus();}
+  function closeAuth(){overlay.hidden=true;}
+  headerBtn.addEventListener("click",openAuth);
+  $("auth-close").addEventListener("click",closeAuth);
+  overlay.addEventListener("click",function(e){if(e.target===overlay)closeAuth();});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!overlay.hidden)closeAuth();});
+  $("auth-tab-login").addEventListener("click",function(){mode="login";setStatus("");paint();});
+  $("auth-tab-register").addEventListener("click",function(){mode="register";setStatus("");paint();});
+
+  function applyIdentity(u){
+    if(!u)return;
+    var name=(u.display_name||"").trim();
+    if(name){
+      store("jesus-display-name",name);
+      document.querySelectorAll(".js-display-name").forEach(function(input){input.value=name;});
+    }
+  }
+  function setSession(data){
+    if(data&&data.token)store(TOKEN_KEY,data.token);
+    if(data&&data.user){store(USER_KEY,JSON.stringify(data.user));applyIdentity(data.user);}
+    paint();
+  }
+  function clearSession(){store(TOKEN_KEY,null);store(USER_KEY,null);paint();}
+
+  $("auth-form").addEventListener("submit",function(e){
+    e.preventDefault();
+    var s=S(),email=$("auth-email").value.trim(),password=$("auth-password").value,name=$("auth-name").value.trim();
+    if(!email||password.length<8||(mode==="register"&&!name)){setStatus(s.needFields,true);return;}
+    var submit=$("auth-submit");submit.disabled=true;setStatus(s.working);
+    var body=mode==="register"?{email:email,password:password,display_name:name}:{email:email,password:password};
+    api("/api/auth/"+(mode==="register"?"register":"login"),"POST",body).then(function(data){
+      submit.disabled=false;setSession(data);setStatus("");
+      pullSync().then(pushSync);loadActivity();
+    }).catch(function(err){
+      submit.disabled=false;
+      setStatus(err&&(err.status===404||err.status===503)?s.unavailable:(err&&err.status===401?s.badCreds:(err&&err.message)||s.unavailable),true);
+    });
+  });
+  $("auth-logout").addEventListener("click",function(){
+    api("/api/auth/logout","POST",{}).catch(function(){}).then(function(){clearSession();closeAuth();});
+  });
+
+  function itemLabel(it){
+    if(!it)return"";
+    if(typeof it==="string")return it;
+    return it.title||it.text||it.body||it.name||it.display_name||it.ref||it.post_key||it.kind||JSON.stringify(it).slice(0,120);
+  }
+  function loadActivity(){
+    var s=S(),box=$("auth-activity");
+    box.innerHTML="<h3>"+esc(s.activity)+"</h3><p>"+esc(s.loadingActivity)+"</p>";
+    api("/api/auth/activity").then(function(data){
+      var groups=[[s.posts,data.posts],[s.likes,data.likes||data.reactions],[s.saves,data.saves],[s.prayers,data.prayers],[s.portfolio,data.portfolio?(Array.isArray(data.portfolio)?data.portfolio:[data.portfolio]):[]],[s.comments,data.comments]];
+      box.innerHTML="<h3>"+esc(s.activity)+"</h3>"+groups.map(function(g){
+        var items=Array.isArray(g[1])?g[1]:[];
+        return "<h3>"+esc(g[0])+" ("+items.length+")</h3>"+(items.length?"<ul>"+items.slice(0,20).map(function(it){return"<li>"+esc(itemLabel(it))+"</li>";}).join("")+"</ul>":"<p>"+esc(s.noneYet)+"</p>");
+      }).join("");
+    }).catch(function(){box.innerHTML="<h3>"+esc(s.activity)+"</h3><p>"+esc(s.activityError)+"</p>";});
+  }
+
+  /* ---------- School progress + reading place/streak sync ---------- */
+  function localSync(){
+    var school={};try{school=JSON.parse(store("jesus-school-progress")||"{}")||{};}catch(e){}
+    var pos=null;try{pos=JSON.parse(store("jesus-bible-position")||"null");}catch(e){}
+    var streak=null;try{streak=JSON.parse(store("jesus-reading-streak")||"null");}catch(e){}
+    return{school_progress:school,reading:{position:pos,streak:streak,version:store("jesus-bible-version")||undefined}};
+  }
+  var lastPushed="";
+  function pushSync(){
+    if(!token())return Promise.resolve();
+    var payload=localSync(),key=JSON.stringify(payload);
+    if(key===lastPushed)return Promise.resolve();
+    lastPushed=key;
+    return api("/api/auth/me","PATCH",payload).catch(function(){lastPushed="";});
+  }
+  function pullSync(){
+    if(!token())return Promise.resolve();
+    return api("/api/auth/me").then(function(data){
+      var u=data.user||data;
+      if(u&&(u.email||u.display_name))setSession({user:u});
+      var school=u&&(u.school_progress||u.schoolProgress);
+      if(school&&typeof school==="object"){
+        var local={};try{local=JSON.parse(store("jesus-school-progress")||"{}")||{};}catch(e){}
+        Object.keys(school).forEach(function(k){if(school[k])local[k]=true;});
+        store("jesus-school-progress",JSON.stringify(local));
+      }
+      var reading=u&&u.reading;
+      if(reading){
+        if(reading.position&&!store("jesus-bible-position"))store("jesus-bible-position",JSON.stringify(reading.position));
+        if(reading.streak&&!store("jesus-reading-streak"))store("jesus-reading-streak",JSON.stringify(reading.streak));
+      }
+    }).catch(function(err){if(err&&err.status===401)clearSession();});
+  }
+  setInterval(function(){if(token())pushSync();},15000);
+  document.addEventListener("visibilitychange",function(){if(document.hidden)pushSync();});
+
+  /* ---------- Bible Listening (Simple Reading + Scroll Bible) ---------- */
+  var VERSION_LANG={kjv:"en",web:"en",asv:"en",bsb:"en",darby:"en",ls1910:"fr",rv1909:"es",arc1911:"pt",luther1912:"de",riveduta:"it"};
+  var listenBar=document.createElement("div");
+  listenBar.className="listen-bar";listenBar.id="bible-listen-bar";
+  listenBar.innerHTML='<span class="listen-title"></span>'+
+    '<button type="button" class="listen-play" id="listen-play"></button>'+
+    '<button type="button" id="listen-pause" disabled></button>'+
+    '<button type="button" id="listen-stop" disabled></button>'+
+    '<label><span id="listen-speed-label"></span> <select id="listen-speed" aria-label="Speed">'+
+    '<option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>'+
+    '<span class="listen-status" id="listen-status" role="status"></span>';
+  var bibleSection=document.getElementById("bible");
+  if(bibleSection){
+    var toggle=bibleSection.querySelector(".mode-toggle");
+    if(toggle&&toggle.parentNode)toggle.parentNode.insertBefore(listenBar,toggle.nextSibling);
+    else (bibleSection.querySelector(".wrap")||bibleSection).appendChild(listenBar);
+  }
+  var rate=parseFloat(store("jesus-listen-rate")||"1")||1;
+  var speedSel=$("listen-speed");speedSel.value=String(rate);
+  speedSel.addEventListener("change",function(){rate=parseFloat(speedSel.value)||1;store("jesus-listen-rate",String(rate));});
+  var queue=[],qi=0,playing=false,paused=false,currentEl=null;
+  function listenStatus(msg){var el=$("listen-status");if(el)el.textContent=msg||"";}
+  function paintListen(){
+    var s=S();
+    var t=listenBar.querySelector(".listen-title");if(t)t.textContent="🎧 "+s.listen;
+    $("listen-play").textContent=s.play;
+    $("listen-pause").textContent=paused?s.resume:s.pause;
+    $("listen-stop").textContent=s.stop;
+    $("listen-speed-label").textContent=s.speed;
+    $("listen-pause").disabled=!playing;$("listen-stop").disabled=!playing;
+    if(!playing&&!listenBar.dataset.touched)listenStatus(s.listenReady);
+  }
+  function collectVerses(){
+    var readerMode=document.getElementById("bible-reader-mode");
+    var readerVisible=readerMode&&!readerMode.hidden&&readerMode.offsetParent!==null;
+    var items=[];
+    if(readerVisible){
+      document.querySelectorAll("#reader-text .rv").forEach(function(span){
+        var text=span.textContent.replace(/^\s*\d+\s*/,"").trim();
+        if(text)items.push({el:span,text:text});
+      });
+      var title=document.getElementById("reader-title");
+      if(items.length&&title&&title.textContent.trim())items.unshift({el:null,text:title.textContent.trim()+"."});
+    }else{
+      document.querySelectorAll("#bible-feed .bible-post").forEach(function(post){
+        var legend=post.querySelector(".legend");
+        var text=legend?legend.textContent.replace(/\s+/g," ").trim():"";
+        if(text)items.push({el:post,text:text});
+      });
+    }
+    return items;
+  }
+  function pickVoice(code){
+    if(!window.speechSynthesis)return null;
+    var voices=speechSynthesis.getVoices()||[];
+    var exact=voices.filter(function(v){return v.lang&&v.lang.toLowerCase().indexOf(code)===0;});
+    return exact[0]||null;
+  }
+  function speakNext(){
+    if(!playing)return;
+    if(qi>=queue.length){stopListen(S().listenDone);return;}
+    var item=queue[qi];
+    if(currentEl)currentEl.classList.remove("listen-now");
+    currentEl=item.el;
+    if(currentEl){currentEl.classList.add("listen-now");currentEl.scrollIntoView({block:"center",behavior:"smooth"});}
+    var code=VERSION_LANG[store("jesus-bible-version")||""]||lang();
+    var utter=new SpeechSynthesisUtterance(item.text);
+    utter.lang={en:"en-US",fr:"fr-FR",es:"es-ES",pt:"pt-BR",de:"de-DE",it:"it-IT"}[code]||"en-US";
+    var voice=pickVoice(code);if(voice)utter.voice=voice;
+    utter.rate=rate;
+    utter.onend=function(){qi++;speakNext();};
+    utter.onerror=function(){if(playing){qi++;speakNext();}};
+    speechSynthesis.speak(utter);
+  }
+  function stopListen(msg){
+    playing=false;paused=false;qi=0;queue=[];
+    if(window.speechSynthesis)speechSynthesis.cancel();
+    if(currentEl){currentEl.classList.remove("listen-now");currentEl=null;}
+    listenBar.dataset.touched="1";listenStatus(msg||S().listenReady);paintListen();
+  }
+  $("listen-play").addEventListener("click",function(){
+    var s=S();listenBar.dataset.touched="1";
+    if(!window.speechSynthesis){listenStatus(s.listenUnsupported);return;}
+    if(playing&&paused){speechSynthesis.resume();paused=false;listenStatus(s.listening);paintListen();return;}
+    queue=collectVerses();qi=0;
+    if(!queue.length){listenStatus(s.listenNone);return;}
+    speechSynthesis.cancel();playing=true;paused=false;
+    listenStatus(s.listening);paintListen();speakNext();
+  });
+  $("listen-pause").addEventListener("click",function(){
+    if(!playing||!window.speechSynthesis)return;
+    if(paused){speechSynthesis.resume();paused=false;listenStatus(S().listening);}
+    else{speechSynthesis.pause();paused=true;listenStatus(S().paused);}
+    paintListen();
+  });
+  $("listen-stop").addEventListener("click",function(){stopListen();});
+  window.addEventListener("hashchange",function(){
+    if((window.location.hash||"").indexOf("#bible")!==0&&playing)stopListen();
+  });
+  ["mode-reader","mode-scroll","reader-prev","reader-next","reader-prev-top","reader-next-top","prev-chapter","next-chapter"].forEach(function(id){
+    var b=document.getElementById(id);if(b)b.addEventListener("click",function(){if(playing)stopListen();});
+  });
+  if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=function(){};
+
+  document.addEventListener("jesus-lang",paint);
+  paint();
+  if(token())pullSync().then(pushSync);
+  window.JesusAuth={user:user,token:token,open:openAuth,logout:function(){$("auth-logout").click();}};
+})();
+</script>
+
   </body>
 </html>
