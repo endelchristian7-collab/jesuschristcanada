@@ -232,6 +232,16 @@ const DDL = {
        created_at TEXT NOT NULL,
        UNIQUE (platform, external_id)
      )`,
+    `CREATE TABLE IF NOT EXISTS faith_chat_messages (
+       id SERIAL PRIMARY KEY,
+       name TEXT NOT NULL,
+       name_key TEXT NOT NULL,
+       role TEXT NOT NULL,
+       text TEXT NOT NULL,
+       language TEXT,
+       topic TEXT,
+       created_at TEXT NOT NULL
+     )`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -365,6 +375,16 @@ const DDL = {
        post_id INTEGER,
        created_at TEXT NOT NULL,
        UNIQUE (platform, external_id)
+     )`,
+    `CREATE TABLE IF NOT EXISTS faith_chat_messages (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       name TEXT NOT NULL,
+       name_key TEXT NOT NULL,
+       role TEXT NOT NULL,
+       text TEXT NOT NULL,
+       language TEXT,
+       topic TEXT,
+       created_at TEXT NOT NULL
      )`,
   ],
 };
@@ -791,6 +811,30 @@ function buildAdapter(kind, query, runDdl) {
       return rows[0];
     },
 
+
+
+    // ---- Faith Chat history (private; never listed publicly,
+    // never searched, never mirrored). Only written when the
+    // visitor gives a name to POST /api/assistant. ----
+    async createFaithChatMessage(m) {
+      const rows = await query(
+        `INSERT INTO faith_chat_messages
+           (name, name_key, role, text, language, topic, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [m.name, m.name_key, m.role, m.text, m.language || null, m.topic || null, nowIso()]
+      );
+      return rows[0];
+    },
+    // Internal only (tests / future private recall for the same
+    // display name); no public route exposes this.
+    async listFaithChatMessages(nameKey, limit = 100) {
+      return query(
+        `SELECT id, name, role, text, language, topic, created_at
+           FROM faith_chat_messages WHERE name_key = ?
+          ORDER BY id ASC LIMIT ?`,
+        [nameKey, limit]
+      );
+    },
 
     // ---- Discovery engine (sources registry + dedupe items) ----
     async seedDiscoverySources(seeds) {

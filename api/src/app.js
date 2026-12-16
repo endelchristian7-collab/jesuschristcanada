@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const express = require('express');
 const discovery = require('./discovery');
 const books = require('./books');
+const assistant = require('./assistant');
 
 const TIERS = {
   bronze: { label: 'Bronze', amountCents: 195 },
@@ -151,7 +152,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 
 // ---------- app ----------
 
-function createApp(db) {
+function createApp(db, options = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Railway sits behind a proxy; req.ip = client IP
@@ -263,6 +264,12 @@ function createApp(db) {
     windowMs: 10 * 60 * 1000,
     max: 20,
     message: 'Too many submissions. Please wait a few minutes and try again.',
+  });
+  const searchLimit = rateLimit({ windowMs: 60 * 1000, max: 60 });
+  const assistantLimit = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 30,
+    message: 'Too many questions. Please wait a few minutes and try again.',
   });
 
   // Honeypot: real visitors never fill the hidden field. Default field is
@@ -607,6 +614,110 @@ function createApp(db) {
         rotation_hours: books.ROTATION_HOURS,
         rotation_bucket: books.rotationBucket(),
       });
+    })
+  );
+
+  // ---- Search + guided assistant (Endel, 2026-12-16) ----
+  // Standing content rule: no violent, sexual/explicit or political
+  // content; only edifying in faith, Jesus exalted, hope/faith/love.
+  // A blocked query gets a gentle refusal; blocked results are
+  // filtered out. Blog posts and daily verses live in the frontend's
+  // static content (not the API DB), so the frontend searches those
+  // locally and merges them with these grouped results.
+  app.get(
+    '/api/search',
+    searchLimit,
+    wrap(async (req, res) => {
+      const q = cleanText(req.query.q);
+      if (q.length < 2 || q.length > 120) {
+        return res
+          .status(400)
+          .json({ error: 'q is required (2-120 characters).' });
+      }
+      let limit = Number.parseInt(req.query.limit, 10);
+      if (!Number.isInteger(limit) || limit < 1) limit = 20;
+      limit = Math.min(limit, 50);
+      const language = assistant.detectLanguage(q);
+      if (assistant.isBlockedText(q)) {
+        return res.json({
+          blocked: true,
+          query: q,
+          total: 0,
+          message: assistant.REFUSAL[language],
+          results: {
+            posts: [], portfolios: [], churches: [],
+            prayers: [], community: [], books: [],
+          },
+          suggestions: assistant.suggestions(language),
+        });
+      }
+      const { results, total } = await assistant.searchPlatform(db, q, limit);
+      res.json({
+        blocked: false,
+        query: q,
+        total,
+        results,
+        note: 'Blog posts and daily verses are frontend static content; search those locally and merge with these groups.',
+      });
+    })
+  );
+
+  // Honest guided assistant (intent + curated KJV verses + lawful
+  // finding from trusted YouTube RSS, books, discovery posts and
+  // Spotify seeds). Not ChatGPT; structured for a future AI key
+  // (ASSISTANT_AI_API_KEY) in assistant.js. No honeypot: nothing is
+  // stored, and the rate limit above guards abuse.
+  app.post(
+    '/api/assistant',
+    assistantLimit,
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const question = cleanText(body.question);
+      if (question.length < 2 || question.length > 500) {
+        return res
+          .status(400)
+          .json({ error: 'question is required (2-500 characters).' });
+      }
+      let language = null;
+      if (body.language !== undefined && body.language !== null && body.language !== '') {
+        language = cleanText(body.language).toLowerCase().slice(0, 2);
+        if (!assistant.LANGUAGES.includes(language)) {
+          return res
+            .status(400)
+            .json({ error: 'language must be one of: en, fr, es, pt.' });
+        }
+      }
+      // Faith Chat conversation context: [{ role, text }], used
+      // lightly for follow-ups ("tell me more"). Stateless unless a
+      // name is given, in which case the exchange is stored
+      // privately (faith_chat_messages, never listed/mirrored).
+      let history = [];
+      if (body.history !== undefined && body.history !== null) {
+        if (!Array.isArray(body.history) || body.history.length > 20) {
+          return res
+            .status(400)
+            .json({ error: 'history must be an array of up to 20 { role, text } messages.' });
+        }
+        for (const entry of body.history) {
+          const role = cleanText(entry && entry.role).toLowerCase();
+          const text = cleanText(entry && entry.text);
+          if (!['user', 'assistant'].includes(role) || text.length < 1 || text.length > 1000) {
+            return res
+              .status(400)
+              .json({ error: 'history entries must be { role: user|assistant, text: 1-1000 characters }.' });
+          }
+          history.push({ role, text });
+        }
+      }
+      const name = optionalText(body.name, 60);
+      const answer = await assistant.answerQuestion(db, {
+        question,
+        language,
+        history,
+        name,
+        fetchImpl: options.fetchImpl || fetch,
+      });
+      res.json(answer);
     })
   );
 

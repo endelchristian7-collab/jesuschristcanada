@@ -828,6 +828,8 @@ module.exports = {
   DISABLED_SOURCE_HANDLES,
   isBlockedContent,
   hasPositiveChristianSignal,
+  normalize,
+  matchesKeyword,
   purgeBlockedDiscoveryPosts,
   isChristianContent,
   classifyCategory,

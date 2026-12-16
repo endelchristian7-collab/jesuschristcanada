@@ -41,6 +41,8 @@ welcome message from "JESUS platform").
 | POST | `/api/conversations/:id/messages` | Send `{ display_name, text, website }`; DM participant check; group/team send auto-joins |
 | GET | `/api/posts` | Published posts, newest first; `?media=1` for the Media gallery; `?category=faith\|encouragement\|prophetic\|worship\|podcast\|movies\|documentaries` to filter (posts carry `category`) |
 | GET | `/api/books` | Curated Christian books: Endel's book first, then public-domain classics (Gutenberg/CCEL read links, typographic covers); featured order rotates every 4 hours; `?category=` filters |
+| GET | `/api/search?q=&limit=` | Platform search over posts (incl. discovery), portfolios, churches, prayers, community and the books catalog; grouped `{ results: { posts, portfolios, churches, prayers, community, books }, total }`, each item `{ type, id, title, text, media_url, image_url, category, author, date }`. Standing content rule: a violent/political/sexual-explicit query returns `{ blocked: true, message, suggestions }` with no results, and blocked results are filtered out. Blog posts/daily verses are frontend static content — the frontend searches those locally and merges |
+| POST | `/api/assistant` | Guided assistant / Faith Chat bot `{ question, language?, history?: [{ role: user\|assistant, text }], name? }` (`en\|fr\|es\|pt`, auto-detected when omitted; history max 20, used lightly for follow-ups like “tell me more”) → `{ blocked, topic, intent, language, answer, verse: { reference, text, version: "KJV" }, verses, prayer, prayer_suggestion, cards, suggestions: [{ intent, topic, label, query }], assistant: { mode: "guided" } }`. Faith topics (Scripture-grounded KJV answers, warm invitation to faith/prayer): God, truth of the Bible, the Gospel, Jesus is God, Holy Spirit, heaven, suffering (gentle), plus intents comfort/healing/strength/prayer/worship/encouragement/prophetic/faith/family/salvation/thanksgiving/hope/peace/love/forgiveness/guidance, EN/FR/ES/PT. Lawful finding cards (`video\|book\|verse\|post`) from trusted YouTube channel RSS, discovery posts, Spotify seeds and the books catalog — never IG/FB/TikTok scraping. Violent/sexual/political questions get a gentle refusal + edifying suggestions. Stateless unless `name` is given, in which case the exchange is stored in `faith_chat_messages` — private, never listed by any route, never searched, never mirrored. Honest guided assistant, not ChatGPT; network failures still return the verse |
 | POST | `/api/posts` | Publish `{ author_name?, text?, image_url?, image_data?, media_url?, website }` — at least one of text/picture/media; reel platform auto-detected |
 | GET | `/api/posts/:id/image` | Uploaded picture for a post |
 | GET | `/api/portfolios` | Member Christian portfolios, newest first |
@@ -149,6 +151,7 @@ See `.env.example`. Summary:
 | `DISCOVERY_ENABLED` | `0` disables the discovery interval (default on) |
 | `DISCOVERY_INTERVAL_HOURS` | Discovery cadence in hours (default 4) |
 | `META_OEMBED_TOKEN` | Optional Meta token enabling Instagram/Facebook oEmbed validation |
+| `ASSISTANT_AI_API_KEY` | Optional, future: reserved for wiring a real AI model into `POST /api/assistant` (guided assistant runs without it; nothing is claimed until then) |
 
 No secrets live in code. Tables are created automatically on startup.
 

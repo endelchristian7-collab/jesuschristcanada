@@ -16,6 +16,7 @@ const { createDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const discovery = require('./src/discovery');
 const books = require('./src/books');
+const assistant = require('./src/assistant');
 
 let failures = 0;
 function check(label, condition, extra) {
@@ -30,7 +31,36 @@ function check(label, condition, extra) {
 async function main() {
   const db = createDb();
   await db.init();
-  const app = createApp(db);
+  // Assistant YouTube RSS is faked: one edifying video, one blocked
+  // (violence), one irrelevant — cards must keep only the first.
+  const assistantRss = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <entry>
+  <yt:videoId>vidHealing1</yt:videoId>
+  <title>Praise and Worship Healing Night - Jesus Heals</title>
+  <author><name>Test Worship</name></author>
+  <published>2026-12-16T12:00:00+00:00</published>
+  <media:group><media:description>Worship, prayer and healing in Jesus name</media:description>
+  <media:thumbnail url="https://i.ytimg.com/vi/vidHealing1/hqdefault.jpg"/></media:group>
+ </entry>
+ <entry>
+  <yt:videoId>vidBlocked2</yt:videoId>
+  <title>Worship War Violence Explicit Special</title>
+  <author><name>Test Worship</name></author>
+  <published>2026-12-16T11:00:00+00:00</published>
+  <media:group><media:description>Jesus worship</media:description></media:group>
+ </entry>
+ <entry>
+  <yt:videoId>vidGadget01</yt:videoId>
+  <title>Top 10 Gadgets 2026</title>
+  <author><name>Test Worship</name></author>
+  <published>2026-12-16T10:00:00+00:00</published>
+  <media:group><media:description>Tech review</media:description></media:group>
+ </entry>
+</feed>`;
+  const app = createApp(db, {
+    fetchImpl: async () => ({ ok: true, text: async () => assistantRss }),
+  });
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -478,6 +508,101 @@ async function main() {
     r = await call('GET', '/api/books?category=encouragement');
     check('books ?category filter', r.status === 200 && r.json.books.length >= 1 && r.json.books.every((b) => b.category === 'encouragement'));
 
+
+    console.log('Search + guided assistant');
+    // Fresh fixtures (earlier sections deleted some of theirs).
+    await db.createPortfolio({ name: 'Searchable Singer', bio: 'Worship singer sharing hope', picture_url: null, picture_data: null, instagram: null, facebook: null, tiktok: null, youtube: null, website: null, blog: null, featured_links: [] });
+    await db.createChurch({ name: 'Hope Church', city: 'Joliette', province: 'QC', country: 'Canada', address: null, service_times: 'Sundays 10:00 AM', contact_email: null, website: null });
+    await db.createCommunity({ name: 'Ana', message: 'Thankful for worship and hope today' });
+    await db.createDiscoveryPost({ platform: 'youtube', external_id: 'vidBlocked3', url: 'https://www.youtube.com/watch?v=vidBlocked3', title: 'Worship War Violence Explicit', author_name: 'Blocked Source', image_url: null, source_id: null, category: 'worship' });
+
+    r = await call('GET', '/api/search?q=worship');
+    check('search: found, grouped posts+books', r.status === 200 && r.json.blocked === false && r.json.results.posts.length >= 1 && r.json.total >= 1, JSON.stringify(r.json.total));
+    check('search: result shape type/title/text/media_url/category/author/date', r.json.results.posts.every((x) => 'type' in x && 'title' in x && 'text' in x && 'media_url' in x && 'category' in x && 'author' in x && 'date' in x));
+    check('search: blocked result filtered out', !JSON.stringify(r.json.results).toLowerCase().includes('vidblocked3') && !r.json.results.posts.some((x) => /violence|explicit/i.test(x.title || '')));
+    check('search: note says blog/verses are frontend-local', /frontend/i.test(r.json.note || ''));
+    r = await call('GET', '/api/search?q=Joliette');
+    check('search: churches group matches city', r.json.results.churches.some((x) => x.title === 'Hope Church'));
+    r = await call('GET', '/api/search?q=family');
+    check('search: prayers group matches', r.json.results.prayers.length >= 1);
+    r = await call('GET', '/api/search?q=Pilgrim');
+    check('search: books catalog matches', r.json.results.books.some((x) => x.title.includes('Pilgrim')));
+    r = await call('GET', '/api/search?q=Singer');
+    check('search: portfolios group matches', r.json.results.portfolios.some((x) => x.title === 'Searchable Singer'));
+    r = await call('GET', '/api/search?q=thankful');
+    check('search: community group matches', r.json.results.community.length >= 1);
+    r = await call('GET', '/api/search?q=war%20and%20violence');
+    check('search: blocked query -> gentle refusal, no results', r.status === 200 && r.json.blocked === true && r.json.total === 0 && r.json.results.posts.length === 0 && /edif/i.test(r.json.message) && r.json.suggestions.length >= 1, JSON.stringify(r.json));
+    r = await call('GET', '/api/search');
+    check('search: missing q -> 400', r.status === 400);
+    r = await call('GET', `/api/search?q=${'x'.repeat(121)}`);
+    check('search: overlong q -> 400', r.status === 400);
+
+    check('assistant intent ES peace / PT healing', assistant.detectIntent('Necesito paz en mi corazon') === 'peace' && assistant.detectIntent('Preciso de cura e oracao') === 'healing');
+    r = await call('POST', '/api/assistant', { question: 'I need healing and prayer, please' });
+    check('assistant EN: healing intent + KJV verse present', r.status === 200 && r.json.blocked === false && r.json.intent === 'healing' && r.json.verses.length >= 1 && r.json.verse.reference === 'Jeremiah 17:14' && r.json.verse.version === 'KJV', JSON.stringify(r.json.intent));
+    check('assistant EN: encouragement + prayer suggestion', /Jesus/.test(r.json.answer) && /Lord Jesus/.test(r.json.prayer_suggestion));
+    check('assistant cards: verse + trusted YouTube video found', r.json.cards.some((c) => c.type === 'verse') && r.json.cards.some((c) => c.type === 'video' && c.media_url.includes('vidHealing1') && c.platform === 'youtube' && c.thumbnail), JSON.stringify(r.json.cards.map((c) => c.type)));
+    check('assistant cards: blocked + irrelevant filtered', !r.json.cards.some((c) => /war|violence|explicit|gadget/i.test(c.title || '')) && !JSON.stringify(r.json.cards).includes('vidBlocked'));
+    check('assistant honest: guided mode, not claimed AI', r.json.assistant.mode === 'guided');
+    r = await call('POST', '/api/assistant', { question: 'Je cherche la guérison et la paix' });
+    check('assistant FR: language detected, healing intent, French answer', r.status === 200 && r.json.language === 'fr' && r.json.intent === 'healing' && /Jésus/.test(r.json.answer) && r.json.verses.length >= 1, JSON.stringify({ lang: r.json.language, intent: r.json.intent }));
+    r = await call('POST', '/api/assistant', { question: 'Show me worship songs', language: 'en' });
+    check('assistant worship: spotify + book cards', r.json.intent === 'worship' && r.json.cards.some((c) => c.platform === 'spotify') && r.json.cards.some((c) => c.type === 'book'), JSON.stringify(r.json.cards.map((c) => `${c.type}/${c.platform}`)));
+    r = await call('POST', '/api/assistant', { question: 'Show me war and violence videos' });
+    check('assistant blocked query -> gentle refusal + suggestions, no cards/verses', r.status === 200 && r.json.blocked === true && r.json.cards.length === 0 && r.json.verses.length === 0 && r.json.suggestions.length >= 1 && /edif/i.test(r.json.message), JSON.stringify(r.json.blocked));
+    r = await call('POST', '/api/assistant', { question: 'contenu sexuel explicite', language: 'fr' });
+    check('assistant blocked FR sexual query -> refusal in French', r.json.blocked === true && /maison de foi/.test(r.json.message));
+    r = await call('POST', '/api/assistant', { question: '' });
+    check('assistant empty question -> 400', r.status === 400);
+    r = await call('POST', '/api/assistant', { question: 'I need hope', language: 'de' });
+    check('assistant unsupported language -> 400', r.status === 400);
+    assistant._clearRssCache();
+    const degraded = await assistant.answerQuestion(db, {
+      question: 'I need comfort and hope',
+      language: 'en',
+      fetchImpl: async () => { throw new Error('network down'); },
+    });
+    check('assistant network failure degrades gracefully (verse still given)', degraded.blocked === false && degraded.verses.length >= 1 && degraded.cards.some((c) => c.type === 'verse'));
+
+    console.log('Faith Chat topics + history');
+    r = await call('POST', '/api/assistant', { question: 'Is Jesus God?' });
+    check('faith chat: Jesus is God topic + John 1:1', r.status === 200 && r.json.topic === 'jesus_is_god' && r.json.verse.reference === 'John 1:1' && /Jesus is God/.test(r.json.answer) && r.json.verses.some((v) => v.reference === 'Colossians 2:9'), JSON.stringify(r.json.topic));
+    check('faith chat: response shape answer/verse/prayer/cards/suggestions', typeof r.json.answer === 'string' && r.json.verse.text.length > 10 && typeof r.json.prayer === 'string' && Array.isArray(r.json.cards) && r.json.suggestions.length >= 1);
+    r = await call('POST', '/api/assistant', { question: 'What is the Gospel?' });
+    check('faith chat: Gospel topic + Romans 1:16 / John 14:6', r.json.topic === 'gospel' && r.json.verse.reference === 'Romans 1:16' && r.json.verses.some((v) => v.reference === 'John 14:6') && /Good News/.test(r.json.answer), JSON.stringify(r.json.topic));
+    r = await call('POST', '/api/assistant', { question: 'Is the Bible true? Can I trust the Bible?' });
+    check('faith chat: Bible truth topic + 2 Timothy 3:16', r.json.topic === 'bible_truth' && r.json.verse.reference === '2 Timothy 3:16' && r.json.verses.some((v) => v.reference === 'John 17:17'), JSON.stringify(r.json.topic));
+    r = await call('POST', '/api/assistant', { question: 'Who is God? Does God exist?' });
+    check('faith chat: God topic + Genesis 1:1', r.json.topic === 'god' && r.json.verse.reference === 'Genesis 1:1');
+    r = await call('POST', '/api/assistant', { question: 'Why is there suffering? Why does God allow pain?' });
+    check('faith chat: suffering handled gently + Psalm 34:18', r.json.topic === 'suffering' && r.json.verse.reference === 'Psalm 34:18' && /near|broken/.test(r.json.answer), JSON.stringify(r.json.topic));
+    r = await call('POST', '/api/assistant', { question: 'Tell me about the Holy Spirit and heaven' });
+    check('faith chat: Holy Spirit / heaven topic detected', ['holy_spirit', 'heaven'].includes(r.json.topic) && r.json.verses.length >= 1, JSON.stringify(r.json.topic));
+    r = await call('POST', '/api/assistant', { question: 'What does Jesus say about war and politics?' });
+    check('faith chat: blocked topic -> gentle redirect, no cards', r.json.blocked === true && r.json.cards.length === 0 && r.json.suggestions.length >= 1 && /edif/i.test(r.json.message));
+    r = await call('POST', '/api/assistant', { question: 'Qui est Jésus ? Jésus est-il Dieu ?' });
+    check('faith chat FR: Jesus is God topic, French answer', r.json.topic === 'jesus_is_god' && r.json.language === 'fr' && /Jésus est Dieu/.test(r.json.answer), JSON.stringify({ topic: r.json.topic, lang: r.json.language }));
+    r = await call('POST', '/api/assistant', {
+      question: 'Tell me more',
+      history: [
+        { role: 'user', text: 'What is the Gospel?' },
+        { role: 'assistant', text: 'The Gospel is the Good News…' },
+      ],
+    });
+    check('faith chat: follow-up inherits Gospel topic from history', r.json.topic === 'gospel' && /deeper/i.test(r.json.answer) && r.json.verses.length >= 1, JSON.stringify(r.json.topic));
+    r = await call('POST', '/api/assistant', { question: 'What is the Gospel?', history: 'not-an-array' });
+    check('faith chat: invalid history -> 400', r.status === 400);
+    r = await call('POST', '/api/assistant', { question: 'What is the Gospel?', history: [{ role: 'system', text: 'x' }] });
+    check('faith chat: invalid history role -> 400', r.status === 400);
+    r = await call('POST', '/api/assistant', { question: 'Is Jesus God?', name: 'Faith Chat Tester' });
+    check('faith chat: named exchange answered', r.status === 200 && r.json.topic === 'jesus_is_god');
+    const storedChat = await db.listFaithChatMessages('faith chat tester');
+    check('faith chat: named exchange stored privately (user+assistant)', storedChat.length === 2 && storedChat[0].role === 'user' && storedChat[1].role === 'assistant' && storedChat[0].topic === 'jesus_is_god', JSON.stringify(storedChat.length));
+    r = await call('GET', '/api/search?q=Faith%20Chat%20Tester');
+    check('faith chat: private history never in search', !JSON.stringify(r.json.results).includes('Faith Chat Tester'));
+    r = await call('GET', '/api/faith-chat');
+    check('faith chat: no public history route -> 404', r.status === 404);
 
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
