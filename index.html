@@ -1983,7 +1983,7 @@
         .faith-chips { padding-left: .85rem; padding-right: .85rem; }
       }
     </style>
-  </head>
+  <style>.shared-post{content-visibility:auto;contain-intrinsic-size:auto 640px}.show-more-btn{display:block;margin:18px auto;padding:12px 28px;border-radius:999px;cursor:pointer}</style></head>
   <body>
     <header class="site">
       <nav class="site wrap" aria-label="Site sections" id="site-nav">
@@ -5206,7 +5206,7 @@
                 unmount(state);
               }
             });
-          }, { rootMargin: "150% 0px 150% 0px", threshold: 0 });
+          }, { rootMargin: "60% 0px 60% 0px", threshold: 0 });
         }
         function observe(container) {
           if (playObserver && nearObserver) {
@@ -7639,6 +7639,38 @@
           var empty = $("media-filter-empty");
           if (empty) empty.hidden = visible > 0;
         }
+        /* Performance (2026-12-16): discovery history grows every
+           10 minutes, so never build every card at once — that froze
+           phones and contents appeared not to load. Show the newest
+           page first; "Show more" reveals the rest of the history. */
+        var PAGE_SIZE = 12;
+        var shownCounts = { feed: PAGE_SIZE, community: PAGE_SIZE, media: PAGE_SIZE * 2 };
+        var MORE_LABEL = { en: "Show more", fr: "Afficher plus",
+          es: "Mostrar más", pt: "Mostrar mais" };
+        function moreButton(kind, total) {
+          var id = "show-more-" + kind;
+          var btn = document.getElementById(id);
+          var listId = kind === "feed" ? "feed-list"
+            : kind === "community" ? "community-shared-posts"
+            : "media-shared-gallery";
+          var list = $(listId);
+          if (!list || !list.parentNode) return;
+          if (!btn) {
+            btn = el("button", "btn show-more-btn");
+            btn.type = "button";
+            btn.id = id;
+            btn.addEventListener("click", function () {
+              shownCounts[kind] += PAGE_SIZE * (kind === "media" ? 2 : 1);
+              renderPublished();
+            });
+            list.parentNode.insertBefore(btn, list.nextSibling);
+          }
+          var lang = (window.JesusI18n && window.JesusI18n.lang()) || "en";
+          var remaining = total - shownCounts[kind];
+          btn.hidden = remaining <= 0;
+          btn.textContent = (MORE_LABEL[lang] || MORE_LABEL.en) +
+            " (" + Math.max(remaining, 0) + ")";
+        }
         function renderMediaGallery() {
           var mediaList = $("media-shared-gallery");
           if (!mediaList) return [];
@@ -7654,12 +7686,14 @@
               galleryPosts.push(post);
             }
           });
-          galleryPosts.forEach(function (post) {
+          var shownGallery = galleryPosts.slice(0, shownCounts.media);
+          shownGallery.forEach(function (post) {
             var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
             insertByDate(mediaList, buildPublishedPost(post, "media"), iso);
           });
           applyMediaFilter();
-          return galleryPosts;
+          moreButton("media", galleryPosts.length);
+          return shownGallery;
         }
         function renderPublished() {
           var feedList = $("feed-list");
@@ -7668,13 +7702,19 @@
             if (!container) return;
             container.querySelectorAll("[data-api-post-id]").forEach(function (node) { node.remove(); });
           });
-          publishedPosts.forEach(function (post) {
+          publishedPosts.slice(0, shownCounts.feed).forEach(function (post) {
             var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
             if (feedList) insertByDate(feedList, buildPublishedPost(post, "feed"), iso);
+          });
+          publishedPosts.slice(0, shownCounts.community).forEach(function (post) {
+            var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
             if (communityList) insertByDate(communityList, buildPublishedPost(post, "community"), iso);
           });
+          moreButton("feed", publishedPosts.length);
+          moreButton("community", publishedPosts.length);
           var galleryPosts = renderMediaGallery();
-          var keys = publishedPosts.concat(galleryPosts).map(function (post) { return "post-" + pick(post, ["id"], ""); });
+          var keys = publishedPosts.slice(0, Math.max(shownCounts.feed, shownCounts.community))
+            .concat(galleryPosts).map(function (post) { return "post-" + pick(post, ["id"], ""); });
           if (keys.length) fetchReactions(keys);
         }
         function loadGallery() {
