@@ -1226,12 +1226,13 @@
         border: 1px solid var(--border); display: flex; align-items: center; min-height: 2.75rem;
       }
       .menu-panel a.active { color: var(--red); border-color: var(--red); }
-      @media (max-width: 1240px) {
+      /* 1500px: room for Jesus School + Devotional in the top menu (2026-12-16) */
+      @media (max-width: 1500px) {
         nav.site a.navlink, nav.site a.support-pill { display: none; }
         .menu-btn { display: inline-flex; }
         .theme-toggle { margin-left: .5rem; }
       }
-      @media (min-width: 1241px) { .menu-panel { display: none !important; } }
+      @media (min-width: 1501px) { .menu-panel { display: none !important; } }
 
       /* Hero: themed, no red background */
       .hero { background: var(--bg); min-height: 0; display: block; }
@@ -1989,6 +1990,8 @@
         <a class="brand" href="#feed" data-nav="feed">JESUS</a>
         <a class="navlink" href="#feed" data-nav="feed">Feed</a>
         <a class="navlink" href="#bible" data-nav="bible">Bible Reading</a>
+        <a class="navlink" href="#jesus-school" data-nav="jesus-school" data-learn-nav="school">Jesus School</a>
+        <a class="navlink" href="#devotional" data-nav="devotional" data-learn-nav="devo">Devotional</a>
         <a class="navlink" href="#about" data-nav="about">Portfolio/About</a>
         <a class="navlink" href="#blog" data-nav="blog">Blog</a>
         <a class="navlink" href="#media" data-nav="media">Christian Media</a>
@@ -2022,6 +2025,8 @@
         <div class="menu-grid">
           <a href="#feed" data-nav="feed">Feed</a>
           <a href="#bible" data-nav="bible">Bible Reading</a>
+          <a href="#jesus-school" data-nav="jesus-school" data-learn-nav="school">Jesus School</a>
+          <a href="#devotional" data-nav="devotional" data-learn-nav="devo">Devotional</a>
           <a href="#about" data-nav="about">Portfolio/About</a>
           <a href="#blog" data-nav="blog">Blog</a>
           <a href="#media" data-nav="media">Christian Media</a>
@@ -2379,6 +2384,32 @@
               </article>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- Jesus School -->
+      <section class="block page learn" id="jesus-school" data-page="jesus-school" hidden>
+        <div class="wrap reveal">
+          <p class="kicker" id="school-kicker">Learn the Word of God</p>
+          <h2 class="section-title" id="school-title">Jesus School</h2>
+          <p class="section-lede" id="school-lede">Prepared courses to learn the Word of God, lesson by lesson.</p>
+          <p class="learn-note" id="school-note">Lessons and devotionals are written in English for now; the headings and buttons follow your language.</p>
+          <div id="school-home"></div>
+          <div id="school-reader" class="reader" hidden></div>
+        </div>
+      </section>
+
+      <!-- Devotional -->
+      <section class="block alt page learn" id="devotional" data-page="devotional" hidden>
+        <div class="wrap reveal">
+          <p class="kicker" id="devo-kicker">Learn · Reflect · Pray</p>
+          <h2 class="section-title" id="devo-title">Devotional</h2>
+          <p class="section-lede" id="devo-lede">A daily devotional for learning the Bible and Christian subjects, with prayer.</p>
+          <p class="learn-note" id="devo-note">Lessons and devotionals are written in English for now; the headings and buttons follow your language.</p>
+          <div id="devo-featured" class="devo-featured"></div>
+          <h3 class="subhead" id="devo-archive-title">Devotional Archive</h3>
+          <p class="reels-lede" id="devo-archive-lede">Fourteen devotionals rotating day by day. Open any of them, any day.</p>
+          <div id="devo-archive" class="devo-archive"></div>
         </div>
       </section>
 
@@ -4205,11 +4236,13 @@
       (function () {
         "use strict";
         /* ---------- Multi-page routing: one page visible at a time ---------- */
-        var PAGES = ["feed","bible","about","blog","media","messages","search","community","prophetic","prayers","churches","evangelist","help-the-poor","give-and-receive"];
+        var PAGES = ["feed","bible","jesus-school","devotional","about","blog","media","messages","search","community","prophetic","prayers","churches","evangelist","help-the-poor","give-and-receive"];
         var nav = document.getElementById("site-nav");
         function pageFromHash() {
           var hash = (window.location.hash || "").replace(/^#/, "").split("?")[0];
           if (hash.indexOf("media/") === 0) hash = "media"; /* Media library deep link */
+          if (hash.indexOf("jesus-school/") === 0) hash = "jesus-school"; /* Jesus School lesson deep link */
+          if (hash.indexOf("devotional/") === 0) hash = "devotional"; /* Devotional deep link */
           if (hash === "support") hash = "give-and-receive"; /* old Support link */
           if (hash === "faith-chat") hash = "messages"; /* Faith Chat tab in Messages */
           return PAGES.indexOf(hash) >= 0 ? hash : "feed";
@@ -10306,6 +10339,1085 @@
           counts: function () { return counts; },
           refresh: refreshLibrary
         };
+      })();
+    </script>
+      <!-- jesus-school-devotional: Jesus School courses + daily Devotional
+         (2026-12-16). Prepared starter courses (3 x 5 lessons) and 14
+         rotating devotionals, original teaching text with KJV Scripture.
+         Progress/place/name saved in localStorage on this device.
+         UI labels EN/FR/ES/PT; lesson & devotional content as written.
+         Preserve/re-append this layer in every mirror/export. -->
+    <style>
+      .learn [hidden] { display: none !important; }
+      .learn-note {
+        margin: 1rem 0 0; max-width: 46rem; padding: .85rem 1.1rem;
+        border: 1px solid var(--border); border-radius: 16px;
+        background: var(--surface-alt); color: var(--dim);
+        font-size: .95rem; line-height: 1.6;
+      }
+      .learn-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+        border: 1px solid var(--red); background: var(--red); color: #fff;
+        border-radius: 999px; padding: .6rem 1.25rem; font: inherit;
+        font-size: .95rem; font-weight: 700; cursor: pointer; min-height: 2.75rem;
+        text-decoration: none;
+      }
+      .learn-btn:hover { filter: brightness(1.08); }
+      .learn-btn.ghost { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+      .learn-btn.ghost:hover { border-color: var(--red); color: var(--red); filter: none; }
+      .learn-btn[disabled] { opacity: .45; cursor: default; }
+      .learn-btn.done { background: var(--surface); color: var(--red); }
+      .continue-card {
+        margin-top: 1.5rem; max-width: 46rem; padding: 1.15rem 1.25rem;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); box-shadow: var(--shadow-sm);
+        display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.2rem;
+      }
+      .continue-card h3 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; }
+      .continue-card p { margin: .15rem 0 0; color: var(--dim); font-size: .95rem; }
+      .continue-card .learn-btn { margin-left: auto; }
+      .course-grid { display: grid; gap: 1.1rem; margin-top: 1.75rem; grid-template-columns: 1fr; }
+      @media (min-width: 900px) { .course-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .course-card {
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); box-shadow: var(--shadow-sm);
+        padding: 1.3rem 1.3rem 1.15rem; display: flex; flex-direction: column;
+      }
+      .course-num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 2.4rem; height: 2.4rem; border-radius: 999px;
+        background: var(--accent-soft); color: var(--red);
+        font-family: var(--font-display); font-weight: 800; font-size: 1.05rem;
+      }
+      .course-card h3 { margin: .8rem 0 0; font-family: var(--font-display); font-size: 1.3rem; line-height: 1.3; }
+      .course-desc { margin: .45rem 0 0; color: var(--dim); font-size: .97rem; line-height: 1.6; }
+      .course-meta { margin: .8rem 0 0; font-size: .85rem; font-weight: 800; letter-spacing: .02em; color: var(--dim); }
+      .progress-track { margin-top: .5rem; height: .55rem; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+      .progress-fill { height: 100%; border-radius: 999px; background: var(--red); transition: width .3s ease; }
+      .lesson-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .45rem; }
+      .lesson-link {
+        display: flex; align-items: center; gap: .65rem; width: 100%; text-align: left;
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        border-radius: 14px; padding: .6rem .8rem; font: inherit; font-size: .97rem;
+        font-weight: 600; cursor: pointer; min-height: 2.75rem;
+      }
+      .lesson-link:hover { border-color: var(--red); }
+      .lesson-check {
+        flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+        width: 1.45rem; height: 1.45rem; border-radius: 999px;
+        border: 2px solid var(--border-strong); color: #fff; font-size: .8rem; font-weight: 800;
+      }
+      .lesson-link.complete .lesson-check { background: var(--red); border-color: var(--red); }
+      .lesson-link .lesson-ref { margin-left: auto; color: var(--dim); font-size: .82rem; font-weight: 700; white-space: nowrap; }
+      .course-card .learn-btn { margin-top: 1.1rem; align-self: flex-start; }
+      .reader { max-width: 46rem; margin: 1.5rem auto 0; }
+      .reader-course { margin: 0; color: var(--red); font-weight: 800; font-size: .9rem; letter-spacing: .04em; text-transform: uppercase; }
+      .reader h3 { margin: .4rem 0 0; font-family: var(--font-display); font-size: clamp(1.55rem, 4vw, 2rem); line-height: 1.25; }
+      .reader-meta { margin: .4rem 0 0; color: var(--dim); font-size: .92rem; font-weight: 700; }
+      .scripture-box {
+        margin: 1.4rem 0 0; padding: 1.2rem 1.35rem; border-radius: var(--radius);
+        background: var(--accent-soft); border: 1px solid var(--border);
+      }
+      .scripture-box p {
+        margin: 0; font-family: "Cormorant Garamond", Georgia, serif;
+        font-size: 1.35rem; line-height: 1.55; font-style: italic; color: var(--text);
+      }
+      .scripture-box p + p { margin-top: .8rem; }
+      .scripture-ref { margin-top: .7rem !important; font-family: var(--font-body) !important; font-style: normal !important; font-size: .9rem !important; font-weight: 800; color: var(--red) !important; }
+      .reader-body p { margin: 1.1rem 0 0; font-size: 1.06rem; line-height: 1.8; }
+      .reader-box {
+        margin-top: 1.6rem; padding: 1.15rem 1.3rem; border-radius: var(--radius);
+        border: 1px solid var(--border); background: var(--surface);
+      }
+      .reader-box h4 { margin: 0; font-family: var(--font-display); font-size: 1.05rem; color: var(--red); }
+      .reader-box p { margin: .55rem 0 0; font-size: 1.02rem; line-height: 1.75; }
+      .quiz-answer { margin-top: .8rem; padding: .85rem 1rem; border-radius: 14px; background: var(--surface-alt); }
+      .reader-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.8rem; }
+      .reader-nav { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1rem; }
+      .reader-nav .spacer { flex: 1; }
+      .cert {
+        margin-top: 1.8rem; padding: 1.6rem 1.4rem; text-align: center;
+        border: 1.5px solid var(--red); border-radius: var(--radius);
+        background: var(--surface); box-shadow: inset 0 0 0 5px var(--surface), inset 0 0 0 6.5px var(--border-strong);
+      }
+      .cert .cert-cross { color: var(--red); }
+      .cert h4 { margin: .5rem 0 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.7rem; }
+      .cert p { margin: .6rem auto 0; max-width: 32rem; color: var(--dim); line-height: 1.7; }
+      .cert .cert-name-display { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.5rem; font-style: italic; color: var(--text); min-height: 1.6em; }
+      .cert label { display: block; margin-top: 1rem; font-size: .88rem; font-weight: 700; color: var(--dim); }
+      .cert input {
+        margin-top: .4rem; width: min(20rem, 100%); text-align: center; font: inherit;
+        padding: .6rem 1rem; border-radius: 999px; border: 1px solid var(--border-strong);
+        background: var(--surface); color: var(--text); min-height: 2.75rem;
+      }
+      .devo-featured { max-width: 46rem; margin-top: 1.5rem; }
+      .devo-date { margin: 0; color: var(--dim); font-weight: 700; font-size: .95rem; }
+      .devo-subject {
+        display: inline-flex; margin-top: .7rem; padding: .3rem .85rem; border-radius: 999px;
+        background: var(--accent-soft); color: var(--red); font-size: .83rem; font-weight: 800;
+        letter-spacing: .04em; text-transform: uppercase;
+      }
+      .devo-featured h3 { margin: .7rem 0 0; font-family: var(--font-display); font-size: clamp(1.5rem, 4vw, 1.95rem); line-height: 1.3; }
+      .devo-links { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.8rem; }
+      .devo-archive { display: grid; gap: .7rem; margin-top: 1.2rem; grid-template-columns: 1fr; }
+      @media (min-width: 640px) { .devo-archive { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (min-width: 1024px) { .devo-archive { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .devo-card {
+        text-align: left; border: 1px solid var(--border); background: var(--surface);
+        color: var(--text); border-radius: var(--radius); padding: 1rem 1.1rem;
+        font: inherit; cursor: pointer; box-shadow: var(--shadow-sm);
+      }
+      .devo-card:hover { border-color: var(--red); }
+      .devo-card[aria-current="true"] { border-color: var(--red); background: var(--accent-soft); }
+      .devo-card .devo-subject { margin-top: 0; }
+      .devo-card h4 { margin: .55rem 0 0; font-family: var(--font-display); font-size: 1.08rem; line-height: 1.35; }
+      .devo-card p { margin: .35rem 0 0; color: var(--dim); font-size: .88rem; font-weight: 700; }
+      a.media-library-card { text-decoration: none; }
+    </style>
+    <script>
+      (function () {
+        "use strict";
+        var STR = {
+          en: {
+            schoolNav: "Jesus School", devoNav: "Devotional",
+            schoolKicker: "Learn the Word of God", schoolTitle: "Jesus School",
+            schoolLede: "Prepared courses to learn the Word of God, lesson by lesson — Scripture, teaching, reflection, prayer and a check question in every lesson. Your progress is saved on this device.",
+            devoKicker: "Learn · Reflect · Pray", devoTitle: "Devotional",
+            devoLede: "A daily devotional for learning the Bible and Christian subjects, with prayer — a new one every day, and the full archive kept here for any day.",
+            contentNote: "Lessons and devotionals are written in English for now; the headings and buttons follow your language.",
+            founderNote: "These are prepared starter courses. Endel, the founder, can request new courses and edits anytime — the school will keep growing.",
+            lessonsWord: "lessons", lessonWord: "Lesson", ofWord: "of",
+            progress: "{n} of {total} lessons complete",
+            startCourse: "Start course", continueCourse: "Continue course", reviewCourse: "Review course",
+            continueLearning: "Continue Learning", resume: "Resume",
+            allDone: "You have completed every course — well done. Review any lesson anytime, and keep growing in the Word.",
+            backCourses: "← All courses", prevLesson: "← Previous lesson", nextLesson: "Next lesson →",
+            finishCourses: "Back to courses →",
+            markComplete: "Mark lesson complete", markedComplete: "✓ Lesson complete — tap to undo",
+            reflection: "Reflect", prayer: "Prayer", check: "Check your learning",
+            reveal: "Reveal answer", hideAnswer: "Hide answer",
+            certTitle: "Course Complete — Well Done!",
+            certText: "has completed the course {course} at Jesus School. Keep growing in the grace and knowledge of our Lord Jesus Christ.",
+            certNameLabel: "Your name (optional)", certNamePh: "Write your name",
+            todayDevo: "Today’s Devotional", fromArchive: "From the archive",
+            backToday: "← Back to today’s devotional", archiveTitle: "Devotional Archive",
+            archiveLede: "Fourteen devotionals rotating day by day. Open any of them, any day.",
+            actionStep: "Today’s step", todayBadge: "Today",
+            goPrayers: "Go to Prayers", goBible: "Read the Bible", goSchool: "Open Jesus School",
+            mediaSchoolDesc: "Courses to learn the Word of God", mediaSchoolCount: "3 courses · 15 lessons",
+            mediaDevoDesc: "Daily Bible teaching with prayer", mediaDevoCount: "14 devotionals",
+            subjects: { faith: "Faith", hope: "Hope", love: "Love", prayer: "Prayer", healing: "Healing", strength: "Strength", family: "Family", thanksgiving: "Thanksgiving", peace: "Peace", forgiveness: "Forgiveness", worship: "Worship", guidance: "Guidance", joy: "Joy", courage: "Courage" }
+          },
+          fr: {
+            schoolNav: "École de Jésus", devoNav: "Dévotionnel",
+            schoolKicker: "Apprendre la Parole de Dieu", schoolTitle: "École de Jésus",
+            schoolLede: "Des cours préparés pour apprendre la Parole de Dieu, leçon par leçon — Écriture, enseignement, réflexion, prière et question de vérification à chaque leçon. Votre progrès est enregistré sur cet appareil.",
+            devoKicker: "Apprendre · Réfléchir · Prier", devoTitle: "Dévotionnel",
+            devoLede: "Un dévotionnel quotidien pour apprendre la Bible et les sujets chrétiens, avec la prière — un nouveau chaque jour, et toutes les archives gardées ici.",
+            contentNote: "Les leçons et dévotionnels sont écrits en anglais pour le moment; les titres et boutons suivent votre langue.",
+            founderNote: "Ce sont des cours de départ préparés. Endel, le fondateur, peut demander de nouveaux cours et des modifications en tout temps — l’école continuera de grandir.",
+            lessonsWord: "leçons", lessonWord: "Leçon", ofWord: "sur",
+            progress: "{n} leçons sur {total} terminées",
+            startCourse: "Commencer le cours", continueCourse: "Continuer le cours", reviewCourse: "Revoir le cours",
+            continueLearning: "Continuer d’apprendre", resume: "Reprendre",
+            allDone: "Vous avez terminé tous les cours — bravo. Revoyez n’importe quelle leçon en tout temps, et continuez de grandir dans la Parole.",
+            backCourses: "← Tous les cours", prevLesson: "← Leçon précédente", nextLesson: "Leçon suivante →",
+            finishCourses: "Retour aux cours →",
+            markComplete: "Marquer la leçon terminée", markedComplete: "✓ Leçon terminée — toucher pour annuler",
+            reflection: "Réfléchir", prayer: "Prière", check: "Vérifiez votre apprentissage",
+            reveal: "Révéler la réponse", hideAnswer: "Cacher la réponse",
+            certTitle: "Cours terminé — Bravo !",
+            certText: "a terminé le cours {course} à l’École de Jésus. Continuez de grandir dans la grâce et la connaissance de notre Seigneur Jésus-Christ.",
+            certNameLabel: "Votre nom (optionnel)", certNamePh: "Écrivez votre nom",
+            todayDevo: "Dévotionnel d’aujourd’hui", fromArchive: "Des archives",
+            backToday: "← Retour au dévotionnel d’aujourd’hui", archiveTitle: "Archives des dévotionnels",
+            archiveLede: "Quatorze dévotionnels en rotation jour après jour. Ouvrez-en un, n’importe quel jour.",
+            actionStep: "Le pas d’aujourd’hui", todayBadge: "Aujourd’hui",
+            goPrayers: "Aller aux Prières", goBible: "Lire la Bible", goSchool: "Ouvrir l’École de Jésus",
+            mediaSchoolDesc: "Des cours pour apprendre la Parole de Dieu", mediaSchoolCount: "3 cours · 15 leçons",
+            mediaDevoDesc: "Enseignement biblique quotidien avec prière", mediaDevoCount: "14 dévotionnels",
+            subjects: { faith: "Foi", hope: "Espérance", love: "Amour", prayer: "Prière", healing: "Guérison", strength: "Force", family: "Famille", thanksgiving: "Action de grâce", peace: "Paix", forgiveness: "Pardon", worship: "Louange", guidance: "Direction", joy: "Joie", courage: "Courage" }
+          },
+          es: {
+            schoolNav: "Escuela de Jesús", devoNav: "Devocional",
+            schoolKicker: "Aprende la Palabra de Dios", schoolTitle: "Escuela de Jesús",
+            schoolLede: "Cursos preparados para aprender la Palabra de Dios, lección por lección — Escritura, enseñanza, reflexión, oración y una pregunta de repaso en cada lección. Tu progreso se guarda en este dispositivo.",
+            devoKicker: "Aprender · Reflexionar · Orar", devoTitle: "Devocional",
+            devoLede: "Un devocional diario para aprender la Biblia y temas cristianos, con oración — uno nuevo cada día, y todo el archivo guardado aquí.",
+            contentNote: "Las lecciones y devocionales están escritos en inglés por ahora; los títulos y botones siguen tu idioma.",
+            founderNote: "Estos son cursos iniciales preparados. Endel, el fundador, puede pedir nuevos cursos y cambios en cualquier momento — la escuela seguirá creciendo.",
+            lessonsWord: "lecciones", lessonWord: "Lección", ofWord: "de",
+            progress: "{n} de {total} lecciones completadas",
+            startCourse: "Comenzar el curso", continueCourse: "Continuar el curso", reviewCourse: "Repasar el curso",
+            continueLearning: "Seguir aprendiendo", resume: "Continuar",
+            allDone: "Has completado todos los cursos — bien hecho. Repasa cualquier lección cuando quieras y sigue creciendo en la Palabra.",
+            backCourses: "← Todos los cursos", prevLesson: "← Lección anterior", nextLesson: "Siguiente lección →",
+            finishCourses: "Volver a los cursos →",
+            markComplete: "Marcar lección completada", markedComplete: "✓ Lección completada — toca para deshacer",
+            reflection: "Reflexiona", prayer: "Oración", check: "Comprueba tu aprendizaje",
+            reveal: "Mostrar respuesta", hideAnswer: "Ocultar respuesta",
+            certTitle: "¡Curso completado — Bien hecho!",
+            certText: "ha completado el curso {course} en la Escuela de Jesús. Sigue creciendo en la gracia y el conocimiento de nuestro Señor Jesucristo.",
+            certNameLabel: "Tu nombre (opcional)", certNamePh: "Escribe tu nombre",
+            todayDevo: "Devocional de hoy", fromArchive: "Del archivo",
+            backToday: "← Volver al devocional de hoy", archiveTitle: "Archivo devocional",
+            archiveLede: "Catorce devocionales que rotan día a día. Abre cualquiera, cualquier día.",
+            actionStep: "El paso de hoy", todayBadge: "Hoy",
+            goPrayers: "Ir a Oraciones", goBible: "Leer la Biblia", goSchool: "Abrir la Escuela de Jesús",
+            mediaSchoolDesc: "Cursos para aprender la Palabra de Dios", mediaSchoolCount: "3 cursos · 15 lecciones",
+            mediaDevoDesc: "Enseñanza bíblica diaria con oración", mediaDevoCount: "14 devocionales",
+            subjects: { faith: "Fe", hope: "Esperanza", love: "Amor", prayer: "Oración", healing: "Sanidad", strength: "Fortaleza", family: "Familia", thanksgiving: "Gratitud", peace: "Paz", forgiveness: "Perdón", worship: "Adoración", guidance: "Dirección", joy: "Gozo", courage: "Valor" }
+          },
+          pt: {
+            schoolNav: "Escola de Jesus", devoNav: "Devocional",
+            schoolKicker: "Aprenda a Palavra de Deus", schoolTitle: "Escola de Jesus",
+            schoolLede: "Cursos preparados para aprender a Palavra de Deus, lição por lição — Escritura, ensino, reflexão, oração e uma pergunta de revisão em cada lição. Seu progresso fica salvo neste aparelho.",
+            devoKicker: "Aprender · Refletir · Orar", devoTitle: "Devocional",
+            devoLede: "Um devocional diário para aprender a Bíblia e temas cristãos, com oração — um novo a cada dia, e todo o arquivo guardado aqui.",
+            contentNote: "As lições e devocionais estão escritos em inglês por enquanto; os títulos e botões seguem o seu idioma.",
+            founderNote: "Estes são cursos iniciais preparados. Endel, o fundador, pode pedir novos cursos e alterações a qualquer momento — a escola continuará crescendo.",
+            lessonsWord: "lições", lessonWord: "Lição", ofWord: "de",
+            progress: "{n} de {total} lições concluídas",
+            startCourse: "Começar o curso", continueCourse: "Continuar o curso", reviewCourse: "Rever o curso",
+            continueLearning: "Continuar aprendendo", resume: "Retomar",
+            allDone: "Você concluiu todos os cursos — muito bem. Reveja qualquer lição quando quiser e continue crescendo na Palavra.",
+            backCourses: "← Todos os cursos", prevLesson: "← Lição anterior", nextLesson: "Próxima lição →",
+            finishCourses: "Voltar aos cursos →",
+            markComplete: "Marcar lição concluída", markedComplete: "✓ Lição concluída — toque para desfazer",
+            reflection: "Reflita", prayer: "Oração", check: "Verifique seu aprendizado",
+            reveal: "Revelar resposta", hideAnswer: "Ocultar resposta",
+            certTitle: "Curso concluído — Muito bem!",
+            certText: "concluiu o curso {course} na Escola de Jesus. Continue crescendo na graça e no conhecimento do nosso Senhor Jesus Cristo.",
+            certNameLabel: "Seu nome (opcional)", certNamePh: "Escreva seu nome",
+            todayDevo: "Devocional de hoje", fromArchive: "Do arquivo",
+            backToday: "← Voltar ao devocional de hoje", archiveTitle: "Arquivo devocional",
+            archiveLede: "Catorze devocionais em rotação dia a dia. Abra qualquer um, qualquer dia.",
+            actionStep: "O passo de hoje", todayBadge: "Hoje",
+            goPrayers: "Ir para Orações", goBible: "Ler a Bíblia", goSchool: "Abrir a Escola de Jesus",
+            mediaSchoolDesc: "Cursos para aprender a Palavra de Deus", mediaSchoolCount: "3 cursos · 15 lições",
+            mediaDevoDesc: "Ensino bíblico diário com oração", mediaDevoCount: "14 devocionais",
+            subjects: { faith: "Fé", hope: "Esperança", love: "Amor", prayer: "Oração", healing: "Cura", strength: "Força", family: "Família", thanksgiving: "Gratidão", peace: "Paz", forgiveness: "Perdão", worship: "Adoração", guidance: "Direção", joy: "Alegria", courage: "Coragem" }
+          }
+        };
+        var COURSES = [
+          {
+            id: "foundations", title: "Foundations of Faith",
+            desc: "Who Jesus is, the Gospel of grace, salvation, the Holy Spirit, and the assurance of eternal life — the foundation every believer stands on.",
+            lessons: [
+              {
+                title: "Who Is Jesus?", ref: "John 1:1 · John 14:6",
+                scripture: [
+                  { text: "In the beginning was the Word, and the Word was with God, and the Word was God.", ref: "John 1:1 (KJV)" },
+                  { text: "Jesus saith unto him, I am the way, the truth, and the life: no man cometh unto the Father, but by me.", ref: "John 14:6 (KJV)" }
+                ],
+                body: [
+                  "Jesus is not only a teacher or a prophet — He is God come in the flesh. John opens his Gospel by calling Jesus “the Word”: before creation began, He already was, He was with God, and He was God. When Jesus walked the earth, God Himself was walking among us, full of grace and truth.",
+                  "That is why Jesus could say, “I am the way, the truth, and the life.” He did not point to a way — He is the way. Through Him we come to the Father, we know the truth that sets us free, and we receive life that never ends. Everything in the Christian faith begins with knowing who Jesus is.",
+                  "Knowing Jesus is more than knowing facts about Him. He invites you into a living relationship: to trust Him, to follow Him, and to let Him lead your life. The more you know Him, the more you will love Him — and the more your life will be changed by His love."
+                ],
+                reflection: "Who is Jesus to you personally today — a distant figure, or your living Lord and Saviour? What would change if you trusted Him completely?",
+                prayer: "Lord Jesus, I believe You are God, the way, the truth and the life. Reveal Yourself to me more and more, and lead my life every day. Amen.",
+                quiz: "According to John 1:1, who is Jesus?", answer: "Jesus is the Word — He was in the beginning, He was with God, and He was God. Jesus is God come in the flesh."
+              },
+              {
+                title: "The Gospel of Grace", ref: "Romans 1:16 · 1 Corinthians 15:3–4",
+                scripture: [
+                  { text: "For I am not ashamed of the gospel of Christ: for it is the power of God unto salvation to every one that believeth; to the Jew first, and also to the Greek.", ref: "Romans 1:16 (KJV)" },
+                  { text: "For I delivered unto you first of all that which I also received, how that Christ died for our sins according to the scriptures; And that he was buried, and that he rose again the third day according to the scriptures:", ref: "1 Corinthians 15:3–4 (KJV)" }
+                ],
+                body: [
+                  "The word “gospel” means good news. The good news is this: Christ died for our sins, He was buried, and He rose again the third day. Our sins separated us from God, but Jesus took our place on the cross, and His resurrection proves that sin and death are defeated.",
+                  "This salvation is grace — a gift we could never earn. We do not reach God by our good works; God reached down to us in love. Paul calls the gospel “the power of God unto salvation to every one that believeth.” The power is not in our effort, but in Christ and in believing His finished work.",
+                  "Because it is such good news, we are not ashamed of it. The gospel changes lives, heals hearts, and gives eternal life. Receive it with faith today, and share it with joy — someone near you needs to hear this good news."
+                ],
+                reflection: "Have you received the gospel as a gift of grace, or are you still trying to earn God’s love? Rest in what Christ has already done for you.",
+                prayer: "Father, thank You for the gospel of grace. Thank You that Jesus died for my sins and rose again. I believe, and I receive Your gift with a thankful heart. Amen.",
+                quiz: "What are the three parts of the gospel in 1 Corinthians 15:3–4?", answer: "Christ died for our sins according to the Scriptures, He was buried, and He rose again the third day according to the Scriptures."
+              },
+              {
+                title: "Salvation and New Birth", ref: "Romans 10:9 · John 3:3",
+                scripture: [
+                  { text: "That if thou shalt confess with thy mouth the Lord Jesus, and shalt believe in thine heart that God hath raised him from the dead, thou shalt be saved.", ref: "Romans 10:9 (KJV)" },
+                  { text: "Jesus answered and said unto him, Verily, verily, I say unto thee, Except a man be born again, he cannot see the kingdom of God.", ref: "John 3:3 (KJV)" }
+                ],
+                body: [
+                  "Salvation is personal. God’s promise is clear and simple: confess with your mouth the Lord Jesus, and believe in your heart that God raised Him from the dead, and you shall be saved. Faith in the heart and confession with the mouth — that is how we receive Christ.",
+                  "Jesus called this being “born again.” Just as we were born once into this world, we must be born again by the Spirit of God into His kingdom. The new birth is not turning over a new leaf; it is receiving a new life. God forgives the past, cleanses the heart, and makes us His children.",
+                  "If you have never received Jesus, you can do it today, right where you are. Believe in your heart, confess Him as Lord, and thank Him for saving you. Heaven rejoices over every person who is born again."
+                ],
+                reflection: "Have you confessed Jesus as your Lord and believed in your heart that God raised Him from the dead? If not, what is holding you back today?",
+                prayer: "Lord Jesus, I confess You as my Lord. I believe God raised You from the dead. Forgive my sins, make me born again, and come into my heart forever. Amen.",
+                quiz: "What two things does Romans 10:9 say we do to be saved?", answer: "Confess with our mouth the Lord Jesus, and believe in our heart that God raised Him from the dead."
+              },
+              {
+                title: "The Holy Spirit", ref: "Acts 1:8 · John 14:26",
+                scripture: [
+                  { text: "But ye shall receive power, after that the Holy Ghost is come upon you: and ye shall be witnesses unto me both in Jerusalem, and in all Judaea, and in Samaria, and unto the uttermost part of the earth.", ref: "Acts 1:8 (KJV)" },
+                  { text: "But the Comforter, which is the Holy Ghost, whom the Father will send in my name, he shall teach you all things, and bring all things to your remembrance, whatsoever I have said unto you.", ref: "John 14:26 (KJV)" }
+                ],
+                body: [
+                  "Jesus did not leave His followers alone. He sent the Holy Spirit — the Comforter — to live in every believer. The Holy Spirit is not a force or a feeling; He is God, present with you every moment, guiding, comforting and strengthening you.",
+                  "The Spirit teaches us. When you read the Bible, He opens your understanding and brings the words of Jesus to your remembrance at the moment you need them. He also gives power: power to live a holy life, power to pray, and power to be a witness of Jesus to the world.",
+                  "Welcome the Holy Spirit daily. Ask the Father to fill you afresh, listen to His gentle voice, and obey His leading. A life full of the Spirit is a life full of love, joy, peace and power."
+                ],
+                reflection: "Do you invite the Holy Spirit into your day, or do you try to live the Christian life in your own strength? Ask Him to fill you today.",
+                prayer: "Father, thank You for the Holy Spirit, my Comforter and Teacher. Fill me afresh today, teach me Your Word, and give me power to witness for Jesus. Amen.",
+                quiz: "What does Jesus promise the Holy Spirit will do in John 14:26?", answer: "The Comforter will teach us all things and bring to our remembrance everything Jesus has said to us."
+              },
+              {
+                title: "Assurance and Eternal Life", ref: "John 10:28 · 1 John 5:13",
+                scripture: [
+                  { text: "And I give unto them eternal life; and they shall never perish, neither shall any man pluck them out of my hand.", ref: "John 10:28 (KJV)" },
+                  { text: "These things have I written unto you that believe on the name of the Son of God; that ye may know that ye have eternal life, and that ye may believe on the name of the Son of God.", ref: "1 John 5:13 (KJV)" }
+                ],
+                body: [
+                  "God does not want His children living in fear and doubt. Jesus promises eternal life to His sheep, and He holds them securely: no one can pluck them out of His hand. Your salvation rests on His strong hand, not on your weak feelings.",
+                  "John wrote his letter so that believers may know they have eternal life. Assurance comes from God’s Word, not from our emotions. Feelings change every day, but the promise of God never changes. If you believe on the name of the Son of God, you have eternal life — you can know it.",
+                  "Live with this confidence. Thank God every day for the gift of eternal life, walk close to Jesus, and share this assurance with others who are searching for hope. The best is yet to come, and it is secure in Christ."
+                ],
+                reflection: "Do you know that you have eternal life, or do doubts trouble you? Let God’s promise in His Word be stronger than your feelings today.",
+                prayer: "Lord Jesus, thank You for eternal life and for holding me in Your hand. I rest in Your promise and I will not fear. Keep me close to You always. Amen.",
+                quiz: "Why did John write 1 John 5:13 — what does he want believers to know?", answer: "That they have eternal life, because they believe on the name of the Son of God."
+              }
+            ]
+          },
+          {
+            id: "bible-basics", title: "Bible Basics",
+            desc: "What the Bible is, how the Old and New Testaments fit together, how to read it daily, how to pray, and how to understand a verse in context.",
+            lessons: [
+              {
+                title: "What Is the Bible?", ref: "2 Timothy 3:16",
+                scripture: [
+                  { text: "All scripture is given by inspiration of God, and is profitable for doctrine, for reproof, for correction, for instruction in righteousness:", ref: "2 Timothy 3:16 (KJV)" }
+                ],
+                body: [
+                  "The Bible is God’s Word written for us. “Given by inspiration of God” means God breathed His truth into the writers, so that what they wrote carries His authority. Across many centuries and many writers, one message shines through: God’s love and His plan of salvation in Jesus Christ.",
+                  "Paul says Scripture is profitable — useful — for doctrine (what to believe), for reproof (showing us where we are wrong), for correction (setting us right), and for instruction in righteousness (training us to live God’s way). The Bible does not only inform us; it transforms us.",
+                  "Treat the Bible as treasure. Open it with reverence and expectation, and ask the Holy Spirit to speak to you. Every time you read, God is ready to teach, correct, comfort and guide you through His Word."
+                ],
+                reflection: "How do you treat the Bible — as an ordinary book, or as God speaking to you? What is one way you can honour His Word this week?",
+                prayer: "Father, thank You for Your inspired Word. Teach me, correct me and train me in righteousness as I read. Open my heart to hear Your voice. Amen.",
+                quiz: "According to 2 Timothy 3:16, what is Scripture profitable for?", answer: "Doctrine, reproof, correction, and instruction in righteousness."
+              },
+              {
+                title: "Old and New Testament", ref: "John 5:39",
+                scripture: [
+                  { text: "Search the scriptures; for in them ye think ye have eternal life: and they are they which testify of me.", ref: "John 5:39 (KJV)" }
+                ],
+                body: [
+                  "The Bible is one book in two parts. The Old Testament (39 books) tells how God created the world, chose Israel, gave the Law, and spoke through the prophets — promising again and again that a Saviour would come. The New Testament (27 books) tells how that promise was fulfilled in Jesus, and how His church began and grew.",
+                  "Jesus said the Scriptures testify of Him. The Old Testament points forward to Christ — in promises, prophecies and pictures — and the New Testament reveals Him clearly. Reading both together, we see one beautiful story: God rescuing His people through His Son.",
+                  "A good way to begin is to read the New Testament first, especially the Gospels, to know Jesus well. Then explore the Old Testament with Jesus in view, and you will find Him on page after page. All 66 books together are God’s complete Word for you."
+                ],
+                reflection: "Have you read both Testaments, or only parts of the Bible? Choose one book you have never read and begin it this week, looking for Jesus in it.",
+                prayer: "Lord Jesus, thank You that all Scripture testifies of You. Open my eyes as I read the Old and New Testaments, and let me see You more clearly. Amen.",
+                quiz: "How many books are in the Bible, and how are they divided?", answer: "66 books: 39 in the Old Testament and 27 in the New Testament — and together they testify of Jesus."
+              },
+              {
+                title: "How to Read the Bible Daily", ref: "Psalm 119:105 · Joshua 1:8",
+                scripture: [
+                  { text: "Thy word is a lamp unto my feet, and a light unto my path.", ref: "Psalm 119:105 (KJV)" },
+                  { text: "This book of the law shall not depart out of thy mouth; but thou shalt meditate therein day and night, that thou mayest observe to do according to all that is written therein: for then thou shalt make thy way prosperous, and then thou shalt have good success.", ref: "Joshua 1:8 (KJV)" }
+                ],
+                body: [
+                  "God’s Word is a lamp for your feet and a light for your path. A lamp shows the next step; a light shows the road ahead. When you read the Bible daily, God guides both your daily decisions and the direction of your whole life.",
+                  "Joshua was told to meditate on God’s Word day and night — to read it, think about it, speak it, and obey it. A simple daily rhythm helps: choose a set time, read a chapter slowly, note one verse that speaks to you, pray it back to God, and do what it says.",
+                  "Start small and stay faithful. Even ten minutes a day in the Word will change your heart over time. Use the Bible Reading section here to keep your place, build your streak, and never miss a day with God."
+                ],
+                reflection: "What time of day will you give to reading the Bible? Choose it now, and keep that appointment with God like you would with someone you love.",
+                prayer: "Father, Your Word is my lamp and my light. Help me to read and meditate on it day and night, and to obey what You show me. Amen.",
+                quiz: "What two pictures does Psalm 119:105 use for God’s Word?", answer: "A lamp unto my feet and a light unto my path."
+              },
+              {
+                title: "How to Pray", ref: "Matthew 6:9–13",
+                scripture: [
+                  { text: "After this manner therefore pray ye: Our Father which art in heaven, Hallowed be thy name. Thy kingdom come. Thy will be done in earth, as it is in heaven. Give us this day our daily bread. And forgive us our debts, as we forgive our debtors. And lead us not into temptation, but deliver us from evil: For thine is the kingdom, and the power, and the glory, for ever. Amen.", ref: "Matthew 6:9–13 (KJV)" }
+                ],
+                body: [
+                  "When the disciples asked Jesus how to pray, He gave them this pattern. Prayer begins with “Our Father” — we come to a loving Father, not a distant stranger. We honour His name, surrender to His kingdom and His will, and only then bring our needs: daily bread, forgiveness, and protection.",
+                  "Notice the order: worship first, surrender second, requests third. Prayer is not only asking God for things; it is aligning our hearts with His. And as we receive forgiveness, we forgive others — prayer keeps our hearts clean and free.",
+                  "You can pray this prayer word for word, and you can also use it as a guide for your own words each day. Talk to your Father honestly, thank Him, listen to Him, and trust Him. He loves to hear your voice."
+                ],
+                reflection: "Does your prayer begin with worship and surrender, or only with requests? Try praying the Lord’s Prayer slowly today, line by line, from your heart.",
+                prayer: "Our Father which art in heaven, hallowed be Thy name. Thy kingdom come, Thy will be done in my life today. Give me my daily bread, forgive me as I forgive others, and deliver me from evil. Amen.",
+                quiz: "How does Jesus teach us to begin our prayer in Matthew 6:9?", answer: "“Our Father which art in heaven, Hallowed be thy name” — we begin by honouring our Father."
+              },
+              {
+                title: "Understanding a Verse in Context", ref: "2 Timothy 2:15",
+                scripture: [
+                  { text: "Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.", ref: "2 Timothy 2:15 (KJV)" }
+                ],
+                body: [
+                  "A verse taken out of context can be made to say almost anything. To understand a verse rightly, read the verses around it, notice who is speaking and to whom, and see how it fits the chapter and the whole Bible. Context protects us from error and deepens our understanding.",
+                  "Ask simple questions as you read: What does this passage say about God? About Jesus? Is there a promise to believe, a command to obey, or an example to follow? Comparing Scripture with Scripture — letting clear verses explain harder ones — keeps our interpretation sound.",
+                  "Study is work, but it is joyful work. The more carefully you handle the Word of truth, the more confident and unashamed you will be in your faith, and the more you will be able to encourage others with the truth."
+                ],
+                reflection: "Think of a verse you love. Read the whole chapter around it today — what new light does the context give you?",
+                prayer: "Father, help me to rightly divide the word of truth. Give me understanding as I study, and keep me from error. Let Your Word dwell in me richly. Amen.",
+                quiz: "What is the first step to understanding a verse correctly?", answer: "Read it in context — the verses and chapter around it, who is speaking and to whom, and how it fits the whole Bible."
+              }
+            ]
+          },
+          {
+            id: "growing", title: "Growing in Christ",
+            desc: "Walking by faith, the love of God, forgiveness, worship and thanksgiving, and sharing your faith with others.",
+            lessons: [
+              {
+                title: "Walking by Faith", ref: "Hebrews 11:1 · 2 Corinthians 5:7",
+                scripture: [
+                  { text: "Now faith is the substance of things hoped for, the evidence of things not seen.", ref: "Hebrews 11:1 (KJV)" },
+                  { text: "(For we walk by faith, not by sight:)", ref: "2 Corinthians 5:7 (KJV)" }
+                ],
+                body: [
+                  "Faith is trusting God before we see the answer. It is the substance of things hoped for — faith treats God’s promises as real and solid, even while they are still unseen. The heroes of Hebrews 11 lived and died believing God, and He was not ashamed to be called their God.",
+                  "We walk by faith, not by sight. Sight looks at circumstances and despairs; faith looks at God’s Word and hopes. Walking means daily steps: trusting God in your family, your work, your health and your future, one step at a time.",
+                  "Faith grows by hearing God’s Word and by obeying it. Feed your faith daily in Scripture and prayer, and starve your doubts. When you cannot see the way, trust the One who is the Way."
+                ],
+                reflection: "Where is God asking you to walk by faith and not by sight right now? Take one obedient step today, trusting His promise.",
+                prayer: "Lord, I choose to walk by faith and not by sight. Strengthen my trust in Your promises, and guide my steps even when I cannot see the way. Amen.",
+                quiz: "How does Hebrews 11:1 define faith?", answer: "Faith is the substance of things hoped for, the evidence of things not seen."
+              },
+              {
+                title: "The Love of God", ref: "1 John 4:19 · John 13:34",
+                scripture: [
+                  { text: "We love him, because he first loved us.", ref: "1 John 4:19 (KJV)" },
+                  { text: "A new commandment I give unto you, That ye love one another; as I have loved you, that ye also love one another.", ref: "John 13:34 (KJV)" }
+                ],
+                body: [
+                  "God’s love comes first. Before we loved Him, before we did anything good, He loved us and sent His Son for us. Our love for God is a response — we love Him because He first loved us. You never have to wonder if God loves you; the cross is His eternal answer.",
+                  "That love then flows outward. Jesus commands us to love one another as He loved us — sacrificially, patiently, and without conditions. Love is the mark of His disciples, the evidence to the world that we belong to Him.",
+                  "Let God’s love fill you every morning, then give it away all day: a kind word, a helping hand, forgiveness, encouragement. The more you receive His love, the more you will have to share."
+                ],
+                reflection: "Who can you show the love of Jesus to today in a practical way? Ask God to put one person on your heart, and act on it.",
+                prayer: "Father, thank You for loving me first. Fill my heart with Your love, and help me to love others as Jesus has loved me. Amen.",
+                quiz: "Why do we love God, according to 1 John 4:19?", answer: "Because He first loved us."
+              },
+              {
+                title: "Forgiveness", ref: "Colossians 3:13 · Matthew 6:14",
+                scripture: [
+                  { text: "Forbearing one another, and forgiving one another, if any man have a quarrel against any: even as Christ forgave you, so also do ye.", ref: "Colossians 3:13 (KJV)" },
+                  { text: "For if ye forgive men their trespasses, your heavenly Father will also forgive you:", ref: "Matthew 6:14 (KJV)" }
+                ],
+                body: [
+                  "Forgiveness is at the heart of the gospel. Christ forgave us completely — every sin, every failure — and He calls us to forgive others in the same way. Forgiving does not mean the hurt was small or that wrong was right; it means we release the person to God and refuse to carry bitterness.",
+                  "Unforgiveness is a heavy chain. It poisons our hearts, our prayers and our relationships. When we forgive, we set ourselves free. Jesus links our forgiving others with our Father’s forgiveness of us, showing how seriously He takes a forgiving heart.",
+                  "Forgiveness is a decision before it is a feeling. Choose to forgive today, pray blessing over the person who hurt you, and let God heal your heart. As you forgive, His peace will guard you."
+                ],
+                reflection: "Is there someone you need to forgive today? Bring their name before God, release them, and ask Him to heal your heart.",
+                prayer: "Lord Jesus, as You forgave me, I forgive those who have hurt me. Take away bitterness, heal my heart, and fill me with Your peace. Amen.",
+                quiz: "How are we to forgive others, according to Colossians 3:13?", answer: "Even as Christ forgave us, so also do we forgive one another."
+              },
+              {
+                title: "Worship and Thanksgiving", ref: "Psalm 100:4 · 1 Thessalonians 5:18",
+                scripture: [
+                  { text: "Enter into his gates with thanksgiving, and into his courts with praise: be thankful unto him, and bless his name.", ref: "Psalm 100:4 (KJV)" },
+                  { text: "In every thing give thanks: for this is the will of God in Christ Jesus concerning you.", ref: "1 Thessalonians 5:18 (KJV)" }
+                ],
+                body: [
+                  "Worship is our response to who God is. We enter His gates with thanksgiving and His courts with praise — gratitude is the doorway into God’s presence. A thankful heart sees God’s goodness everywhere and blesses His name in every season.",
+                  "Paul says, “In every thing give thanks.” Not for every painful thing, but in every situation we can thank God, because He is with us, He is good, and He is working for our good. Thanksgiving lifts our eyes from the problem to the Provider.",
+                  "Make worship a daily habit, not only a Sunday event. Sing to the Lord, thank Him for specific blessings, and praise Him before the answer comes. Worship changes the atmosphere of your heart and your home."
+                ],
+                reflection: "What are five things you can thank God for right now? Say them out loud, and let thanksgiving lead you into worship.",
+                prayer: "Father, I enter Your gates with thanksgiving and Your courts with praise. Thank You for Your goodness, Your mercy and Your love that never fails. I bless Your name. Amen.",
+                quiz: "How do we enter God’s gates and courts, according to Psalm 100:4?", answer: "With thanksgiving and with praise — being thankful to Him and blessing His name."
+              },
+              {
+                title: "Sharing Your Faith", ref: "Mark 16:15 · Romans 10:14",
+                scripture: [
+                  { text: "And he said unto them, Go ye into all the world, and preach the gospel to every creature.", ref: "Mark 16:15 (KJV)" },
+                  { text: "How then shall they call on him in whom they have not believed? and how shall they believe in him of whom they have not heard? and how shall they hear without a preacher?", ref: "Romans 10:14 (KJV)" }
+                ],
+                body: [
+                  "Jesus gave His followers a mission: go into all the world and preach the gospel to every creature. Sharing our faith is not only for pastors — every believer is a witness. Your family, your friends and your neighbours are your mission field.",
+                  "Paul asks a chain of questions: how will people call on Jesus if they have not believed, believe if they have not heard, and hear without someone telling them? God uses ordinary people with a simple testimony: what Jesus has done for you, told with love.",
+                  "You do not need perfect words — you need a willing heart. Pray for the people around you, live a life that shines, and when God opens a door, share the good news gently and boldly. Heaven rejoices over every soul that believes."
+                ],
+                reflection: "Who is one person God has placed on your heart to share Jesus with? Pray for them today and look for a natural moment to share your testimony.",
+                prayer: "Lord Jesus, give me boldness and love to share Your gospel. Open doors, prepare hearts, and use my testimony to bring others to You. Amen.",
+                quiz: "What mission did Jesus give in Mark 16:15?", answer: "Go into all the world and preach the gospel to every creature."
+              }
+            ]
+          }
+        ];
+        var DEVOTIONALS = [
+          {
+            subject: "faith", title: "Faith That Pleases God",
+            verse: "But without faith it is impossible to please him: for he that cometh to God must believe that he is, and that he is a rewarder of them that diligently seek him.",
+            ref: "Hebrews 11:6 (KJV)",
+            body: "God is pleased not by our perfection, but by our faith. To come to Him, we believe two things: that He is — real, present and good — and that He rewards those who diligently seek Him. Seeking God is never wasted. Every prayer, every page of Scripture, every step of obedience draws you nearer to the Father who loves to reward His children. Today, seek Him with your whole heart and trust that He is working, even in what you cannot yet see.",
+            reflection: "Are you seeking God diligently, or only when trouble comes? What is one way you will seek Him today?",
+            prayer: "Father, I believe that You are, and that You reward those who seek You. I seek You today with all my heart. Strengthen my faith and draw me close. Amen.",
+            action: "Spend ten unhurried minutes seeking God in prayer and Scripture before anything else today."
+          },
+          {
+            subject: "hope", title: "New Mercies Every Morning",
+            verse: "It is of the LORD’S mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness.",
+            ref: "Lamentations 3:22–23 (KJV)",
+            body: "Jeremiah wrote these words in a season of sorrow, yet he found hope: God’s mercies never run out. Every morning brings a fresh supply of compassion, tailored for the day ahead. Yesterday’s failures do not have the final word, and today’s troubles are met by today’s mercies. Great is His faithfulness — He has never failed you, and He will not start now. Lift your head: hope is alive because God is faithful.",
+            reflection: "What mercy from God do you need to receive afresh this morning? Thank Him for it by name.",
+            prayer: "Lord, thank You that Your mercies are new every morning. Great is Your faithfulness. Fill me with hope today and help me trust You completely. Amen.",
+            action: "Write down three mercies God has shown you this week, and thank Him for each one."
+          },
+          {
+            subject: "love", title: "Love That Is Patient and Kind",
+            verse: "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up,",
+            ref: "1 Corinthians 13:4 (KJV)",
+            body: "The love God gives is patient — it suffers long without giving up on people — and it is kind, actively doing good. This love does not envy, does not boast, and does not insist on its own way. It is the love Jesus showed us, and the love the Holy Spirit pours into our hearts. Today, let patience and kindness mark your words and actions, especially with the people closest to you. Love is never wasted.",
+            reflection: "With whom do you need to be more patient and kind today? Ask God for His love for that person.",
+            prayer: "Father, fill me with Your love — patient, kind and humble. Help me to love others as Jesus loves me, in word and in deed. Amen.",
+            action: "Do one deliberate act of kindness for someone today, without expecting anything in return."
+          },
+          {
+            subject: "prayer", title: "Bring Everything to God in Prayer",
+            verse: "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.",
+            ref: "Philippians 4:6 (KJV)",
+            body: "“Be careful for nothing” means: do not be anxious about anything. God’s remedy for worry is prayer — in everything, with thanksgiving, make your requests known to God. Nothing is too big for His power and nothing is too small for His love. When anxiety knocks, answer with prayer and gratitude. The peace of God, which passes understanding, will guard your heart and mind in Christ Jesus.",
+            reflection: "What worry are you carrying that you have not yet brought to God? Bring it to Him now, with thanksgiving.",
+            prayer: "Father, I bring every worry to You in prayer, with thanksgiving. I make my requests known to You, and I receive Your peace. Amen.",
+            action: "Turn each worry on your mind today into a short prayer of thanks and trust."
+          },
+          {
+            subject: "healing", title: "By His Stripes We Are Healed",
+            verse: "But he was wounded for our transgressions, he was bruised for our iniquities: the chastisement of our peace was upon him; and with his stripes we are healed.",
+            ref: "Isaiah 53:5 (KJV)",
+            body: "On the cross, Jesus bore not only our sins but our sickness and pain. Isaiah saw it centuries before: He was wounded for our transgressions, and with His stripes we are healed. Jesus is the Great Physician, full of compassion for every hurting body, mind and heart. Bring your pain to Him today — and the pain of those you love — and trust His healing touch. His love has not changed.",
+            reflection: "What healing do you or someone you love need from Jesus today? Name it before Him in faith.",
+            prayer: "Lord Jesus, You were wounded for me, and by Your stripes I am healed. Touch my body, my mind and my heart, and heal those I love. I trust You. Amen.",
+            action: "Pray by name today for one person who needs healing, and encourage them with this verse."
+          },
+          {
+            subject: "strength", title: "Strength Renewed Like the Eagle",
+            verse: "But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.",
+            ref: "Isaiah 40:31 (KJV)",
+            body: "Waiting on the Lord is not passive — it is trusting, hoping and resting in Him. Those who wait receive renewed strength: strength to soar like eagles above the storm, strength to run without weariness, and strength to walk through ordinary days without fainting. Your strength has limits, but His does not. Exchange your weakness for His strength today by waiting on Him in prayer and in His Word.",
+            reflection: "Where do you feel weary right now? Wait on the Lord in quiet prayer and receive His renewed strength.",
+            prayer: "Father, I wait upon You. Renew my strength like the eagle’s. Help me to run and not be weary, to walk and not faint. Amen.",
+            action: "Take five quiet minutes today to wait on God — no requests, just resting in His presence."
+          },
+          {
+            subject: "family", title: "As for Me and My House",
+            verse: "And if it seem evil unto you to serve the LORD, choose you this day whom ye will serve; whether the gods which your fathers served that were on the other side of the flood, or the gods of the Amorites, in whose land ye dwell: but as for me and my house, we will serve the LORD.",
+            ref: "Joshua 24:15 (KJV)",
+            body: "Joshua made a clear, courageous choice: whatever others decided, he and his house would serve the Lord. Every family needs that kind of spiritual leadership and commitment. When a home is built on serving God — prayer at the table, Scripture in the heart, love in action — it becomes a place of peace and blessing. Make Joshua’s choice your own today, and invite God to rule in your house.",
+            reflection: "How can your home serve the Lord more fully this week? Choose one simple practice to begin together.",
+            prayer: "Lord, as for me and my house, we will serve You. Bless my family, protect our home, and draw every heart closer to You. Amen.",
+            action: "Pray aloud for each member of your family by name today, blessing them in Jesus’ name."
+          },
+          {
+            subject: "thanksgiving", title: "Give Thanks, for He Is Good",
+            verse: "O give thanks unto the LORD, for he is good: for his mercy endureth for ever.",
+            ref: "Psalm 107:1 (KJV)",
+            body: "Thanksgiving begins with who God is: He is good, and His mercy endures forever. Gratitude is not based on perfect circumstances but on God’s unchanging character. When we give thanks, our perspective shifts — we remember His past faithfulness, we notice His present blessings, and we trust His future goodness. A thankful heart is a joyful heart. Count your blessings today and give thanks to the Lord.",
+            reflection: "What has God done for you that you have not thanked Him for lately? Thank Him now, specifically.",
+            prayer: "Lord, I give You thanks, for You are good and Your mercy endures forever. Thank You for every blessing, seen and unseen. Amen.",
+            action: "Thank God out loud for ten specific blessings before the day ends."
+          },
+          {
+            subject: "peace", title: "The Peace Jesus Gives",
+            verse: "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid.",
+            ref: "John 14:27 (KJV)",
+            body: "Jesus gives a peace the world cannot give and cannot take away. The world’s peace depends on calm circumstances; Christ’s peace holds steady in the storm because it rests on His presence and His promises. He speaks directly to troubled, afraid hearts: let not your heart be troubled. Receive His peace today as a gift, breathe deeply, and rest in the Saviour who is with you always.",
+            reflection: "What is troubling your heart today? Lay it at Jesus’ feet and receive His peace in exchange.",
+            prayer: "Lord Jesus, thank You for Your peace. I receive it now. Let not my heart be troubled or afraid — You are with me. Amen.",
+            action: "When anxiety rises today, pause, breathe, and quietly repeat: “Jesus, Your peace is mine.”"
+          },
+          {
+            subject: "forgiveness", title: "Forgiving as God Forgave Us",
+            verse: "And be ye kind one to another, tenderhearted, forgiving one another, even as God for Christ’s sake hath forgiven you.",
+            ref: "Ephesians 4:32 (KJV)",
+            body: "God forgave us for Christ’s sake — freely, completely, and forever. That forgiveness becomes our pattern: kind, tenderhearted, forgiving one another. Holding a grudge keeps the wound open; forgiving lets God heal it. You may not be able to change what happened, but by God’s grace you can release the person and walk in freedom. Forgiveness is a gift you give others that blesses you most of all.",
+            reflection: "Is there a grudge you are still holding? Release that person to God today and ask Him to heal your heart.",
+            prayer: "Father, as You forgave me for Christ’s sake, I forgive those who have hurt me. Make me kind and tenderhearted, and fill me with Your peace. Amen.",
+            action: "Pray a blessing over someone who has hurt you, asking God to do them good."
+          },
+          {
+            subject: "worship", title: "Come, Let Us Worship",
+            verse: "O come, let us worship and bow down: let us kneel before the LORD our maker.",
+            ref: "Psalm 95:6 (KJV)",
+            body: "Worship is bowing our hearts before our Maker in awe, love and surrender. We do not worship to get God’s attention — we already have it. We worship because He is worthy: Creator, Saviour, King and Father. Whether with singing, kneeling, or quiet reverence, worship puts God in His rightful place and everything else in perspective. Come, let us worship Him today with our whole hearts.",
+            reflection: "When did you last worship God simply for who He is, without asking for anything? Do it today.",
+            prayer: "Lord, I bow before You, my Maker and my King. You are worthy of all worship, honour and praise. I love You and I adore You. Amen.",
+            action: "Sing or play one worship song today and give God your full, unhurried attention."
+          },
+          {
+            subject: "guidance", title: "He Shall Direct Your Paths",
+            verse: "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.",
+            ref: "Proverbs 3:5–6 (KJV)",
+            body: "God’s guidance begins with trust. Our own understanding is limited — we see only part of the road — but God sees the whole journey. When we trust Him with all our heart and acknowledge Him in all our ways, He promises to direct our paths. Bring Him your decisions, big and small. He is a faithful Guide who never leads His children astray.",
+            reflection: "What decision are you facing where you need God’s direction? Acknowledge Him in it and trust Him to lead.",
+            prayer: "Father, I trust You with all my heart. I will not lean on my own understanding. In all my ways I acknowledge You — direct my paths. Amen.",
+            action: "Before your next decision today, pause and ask: “Lord, what would You have me do?”"
+          },
+          {
+            subject: "joy", title: "The Joy of the Lord Is Your Strength",
+            verse: "Then he said unto them, Go your way, eat the fat, and drink the sweet, and send portions unto them for whom nothing is prepared: for this day is holy unto our Lord: neither be ye sorry; for the joy of the LORD is your strength.",
+            ref: "Nehemiah 8:10 (KJV)",
+            body: "Joy is not the absence of trouble; it is the presence of God. The joy of the Lord — delight in who He is and what He has done — becomes our strength for every battle. Notice that this joy is generous: it shares portions with those who have nothing prepared. Receive God’s joy today, let it strengthen you, and share it with someone who needs encouragement.",
+            reflection: "What robs your joy most often? Bring it to God and let His joy become your strength again.",
+            prayer: "Father, fill me with the joy of the Lord. Let Your joy be my strength today, and help me share it with others. Amen.",
+            action: "Share your joy today: encourage one person with a kind word, a smile, or a small gift."
+          },
+          {
+            subject: "courage", title: "Be Strong and of Good Courage",
+            verse: "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.",
+            ref: "Joshua 1:9 (KJV)",
+            body: "God commanded Joshua to be strong and courageous — not because Joshua was fearless, but because God was with him wherever he went. Courage is not the absence of fear; it is moving forward with God in spite of fear. The same promise stands for you: the Lord your God is with you wherever you go. Face today’s challenge with His presence as your confidence.",
+            reflection: "What step of courage is God asking of you today? Remember: He is with you wherever you go.",
+            prayer: "Lord, I will be strong and of good courage, for You are with me wherever I go. Take away fear and fill me with bold faith. Amen.",
+            action: "Take the step you have been avoiding today, trusting that God goes with you."
+          }
+        ];
+        function lang() {
+          var l = window.JesusI18n ? window.JesusI18n.lang() : null;
+          if (!l) { try { l = window.localStorage.getItem("jesus-lang"); } catch (e) {} }
+          return STR[l] ? l : "en";
+        }
+        function S() { return STR[lang()]; }
+        function fill(tpl, vals) {
+          return tpl.replace(/\{(\w+)\}/g, function (m, k) { return vals[k] != null ? vals[k] : m; });
+        }
+        function el(tag, cls, text) {
+          var n = document.createElement(tag);
+          if (cls) n.className = cls;
+          if (text != null) n.textContent = text;
+          return n;
+        }
+        function store(key, value) {
+          try {
+            if (value === undefined) return window.localStorage.getItem(key);
+            if (value === null) window.localStorage.removeItem(key);
+            else window.localStorage.setItem(key, value);
+          } catch (e) {}
+          return null;
+        }
+        function loadProgress() {
+          try { return JSON.parse(store("jesus-school-progress") || "{}") || {}; }
+          catch (e) { return {}; }
+        }
+        var progress = loadProgress();
+        function lessonId(c, i) { return COURSES[c].id + "-" + i; }
+        function courseDone(c) {
+          return COURSES[c].lessons.filter(function (_, i) { return progress[lessonId(c, i)]; }).length;
+        }
+        function flatIndex(c, i) {
+          var n = 0;
+          for (var k = 0; k < c; k++) n += COURSES[k].lessons.length;
+          return n + i;
+        }
+        function fromFlat(n) {
+          for (var c = 0; c < COURSES.length; c++) {
+            if (n < COURSES[c].lessons.length) return { c: c, i: n };
+            n -= COURSES[c].lessons.length;
+          }
+          return null;
+        }
+        var totalLessons = COURSES.reduce(function (a, c) { return a + c.lessons.length; }, 0);
+
+        var schoolPage = document.getElementById("jesus-school");
+        var devoPage = document.getElementById("devotional");
+        if (!schoolPage || !devoPage) return;
+        var schoolHome = document.getElementById("school-home");
+        var schoolReader = document.getElementById("school-reader");
+        var devoFeatured = document.getElementById("devo-featured");
+        var devoArchive = document.getElementById("devo-archive");
+
+        var currentLesson = null; /* {c, i} or null = course home */
+        var now = new Date();
+        var dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+        var todayIdx = ((dayNumber % DEVOTIONALS.length) + DEVOTIONALS.length) % DEVOTIONALS.length;
+        var currentDevo = todayIdx;
+
+        function openLesson(c, i) {
+          store("jesus-school-last", JSON.stringify({ c: c, i: i }));
+          var hash = "#jesus-school/" + COURSES[c].id + "/" + (i + 1);
+          if (window.location.hash === hash) { currentLesson = { c: c, i: i }; paintSchool(); window.scrollTo(0, 0); }
+          else window.location.hash = hash;
+        }
+        function openSchoolHome() {
+          if (window.location.hash === "#jesus-school") { currentLesson = null; paintSchool(); window.scrollTo(0, 0); }
+          else window.location.hash = "#jesus-school";
+        }
+        function openDevo(idx) {
+          var hash = idx === todayIdx ? "#devotional" : "#devotional/" + (idx + 1);
+          if (window.location.hash === hash) { currentDevo = idx; paintDevo(); window.scrollTo(0, 0); }
+          else window.location.hash = hash;
+        }
+
+        function certPanel(course) {
+          var s = S();
+          var box = el("div", "cert");
+          var cross = el("div", "cert-cross");
+          cross.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M11 2h2v7h7v2h-7v11h-2V11H4V9h7z"/></svg>';
+          box.appendChild(cross);
+          box.appendChild(el("h4", null, s.certTitle));
+          var nameDisplay = el("p", "cert-name-display", store("jesus-school-name") || "");
+          box.appendChild(nameDisplay);
+          box.appendChild(el("p", null, fill(s.certText, { course: course.title })));
+          var label = el("label", null, s.certNameLabel);
+          var input = document.createElement("input");
+          input.type = "text";
+          input.placeholder = s.certNamePh;
+          input.value = store("jesus-school-name") || "";
+          input.setAttribute("aria-label", s.certNameLabel);
+          input.addEventListener("input", function () {
+            store("jesus-school-name", input.value);
+            document.querySelectorAll(".cert-name-display").forEach(function (n) { n.textContent = input.value; });
+            document.querySelectorAll(".cert input").forEach(function (n) { if (n !== input) n.value = input.value; });
+          });
+          label.appendChild(input);
+          box.appendChild(label);
+          return box;
+        }
+
+        function paintSchoolHome() {
+          var s = S();
+          schoolHome.innerHTML = "";
+          /* Continue Learning */
+          var doneTotal = COURSES.reduce(function (a, _, c) { return a + courseDone(c); }, 0);
+          var cont = el("div", "continue-card");
+          var contText = el("div");
+          contText.appendChild(el("h3", null, s.continueLearning));
+          if (doneTotal >= totalLessons) {
+            contText.appendChild(el("p", null, s.allDone));
+            cont.appendChild(contText);
+          } else {
+            var target = null;
+            try {
+              var last = JSON.parse(store("jesus-school-last") || "null");
+              if (last && COURSES[last.c] && COURSES[last.c].lessons[last.i]) target = last;
+            } catch (e) {}
+            if (!target) {
+              for (var n = 0; n < totalLessons && !target; n++) {
+                var pos = fromFlat(n);
+                if (!progress[lessonId(pos.c, pos.i)]) target = pos;
+              }
+            }
+            if (target) {
+              contText.appendChild(el("p", null,
+                COURSES[target.c].title + " · " + s.lessonWord + " " + (target.i + 1) + " " + s.ofWord + " " +
+                COURSES[target.c].lessons.length + " — " + COURSES[target.c].lessons[target.i].title));
+              cont.appendChild(contText);
+              var resumeBtn = el("button", "learn-btn", s.resume);
+              resumeBtn.type = "button";
+              (function (t) { resumeBtn.addEventListener("click", function () { openLesson(t.c, t.i); }); })(target);
+              cont.appendChild(resumeBtn);
+            }
+          }
+          schoolHome.appendChild(cont);
+
+          var grid = el("div", "course-grid");
+          COURSES.forEach(function (course, c) {
+            var done = courseDone(c);
+            var card = el("article", "course-card");
+            card.appendChild(el("span", "course-num", String(c + 1)));
+            card.appendChild(el("h3", null, course.title));
+            card.appendChild(el("p", "course-desc", course.desc));
+            card.appendChild(el("p", "course-meta",
+              course.lessons.length + " " + s.lessonsWord + " · " +
+              fill(s.progress, { n: done, total: course.lessons.length })));
+            var track = el("div", "progress-track");
+            track.setAttribute("role", "progressbar");
+            track.setAttribute("aria-valuemin", "0");
+            track.setAttribute("aria-valuemax", String(course.lessons.length));
+            track.setAttribute("aria-valuenow", String(done));
+            var fillBar = el("div", "progress-fill");
+            fillBar.style.width = Math.round(done / course.lessons.length * 100) + "%";
+            track.appendChild(fillBar);
+            card.appendChild(track);
+            var list = el("ol", "lesson-list");
+            course.lessons.forEach(function (lesson, i) {
+              var li = el("li");
+              var btn = el("button", "lesson-link" + (progress[lessonId(c, i)] ? " complete" : ""));
+              btn.type = "button";
+              btn.appendChild(el("span", "lesson-check", progress[lessonId(c, i)] ? "✓" : ""));
+              btn.appendChild(el("span", null, (i + 1) + ". " + lesson.title));
+              btn.appendChild(el("span", "lesson-ref", lesson.ref.split(" · ")[0]));
+              (function (cc, ii) { btn.addEventListener("click", function () { openLesson(cc, ii); }); })(c, i);
+              li.appendChild(btn);
+              list.appendChild(li);
+            });
+            card.appendChild(list);
+            var startLabel = done >= course.lessons.length ? s.reviewCourse
+              : done > 0 ? s.continueCourse : s.startCourse;
+            var startBtn = el("button", "learn-btn", startLabel);
+            startBtn.type = "button";
+            (function (cc) {
+              startBtn.addEventListener("click", function () {
+                var idx = 0;
+                for (var i = 0; i < COURSES[cc].lessons.length; i++) {
+                  if (!progress[lessonId(cc, i)]) { idx = i; break; }
+                }
+                openLesson(cc, idx);
+              });
+            })(c);
+            card.appendChild(startBtn);
+            if (done >= course.lessons.length) card.appendChild(certPanel(course));
+            grid.appendChild(card);
+          });
+          schoolHome.appendChild(grid);
+          schoolHome.appendChild(el("p", "learn-note", s.founderNote));
+        }
+
+        function paintReader() {
+          var s = S();
+          var c = currentLesson.c, i = currentLesson.i;
+          var course = COURSES[c], lesson = course.lessons[i];
+          schoolReader.innerHTML = "";
+          var back = el("button", "learn-btn ghost", s.backCourses);
+          back.type = "button";
+          back.addEventListener("click", openSchoolHome);
+          schoolReader.appendChild(back);
+          var head = el("div");
+          head.style.marginTop = "1.4rem";
+          head.appendChild(el("p", "reader-course", course.title));
+          head.appendChild(el("h3", null, lesson.title));
+          head.appendChild(el("p", "reader-meta",
+            s.lessonWord + " " + (i + 1) + " " + s.ofWord + " " + course.lessons.length + " · " + lesson.ref));
+          schoolReader.appendChild(head);
+
+          var scripture = el("div", "scripture-box");
+          lesson.scripture.forEach(function (verse) {
+            scripture.appendChild(el("p", null, "“" + verse.text + "”"));
+            scripture.appendChild(el("p", "scripture-ref", verse.ref));
+          });
+          schoolReader.appendChild(scripture);
+
+          var body = el("div", "reader-body");
+          lesson.body.forEach(function (para) { body.appendChild(el("p", null, para)); });
+          schoolReader.appendChild(body);
+
+          var reflect = el("div", "reader-box");
+          reflect.appendChild(el("h4", null, s.reflection));
+          reflect.appendChild(el("p", null, lesson.reflection));
+          schoolReader.appendChild(reflect);
+
+          var prayer = el("div", "reader-box");
+          prayer.appendChild(el("h4", null, s.prayer));
+          prayer.appendChild(el("p", null, lesson.prayer));
+          schoolReader.appendChild(prayer);
+
+          var quiz = el("div", "reader-box");
+          quiz.appendChild(el("h4", null, s.check));
+          quiz.appendChild(el("p", null, lesson.quiz));
+          var answer = el("p", "quiz-answer", lesson.answer);
+          answer.hidden = true;
+          var revealBtn = el("button", "learn-btn ghost", s.reveal);
+          revealBtn.type = "button";
+          revealBtn.style.marginTop = ".9rem";
+          revealBtn.setAttribute("aria-expanded", "false");
+          revealBtn.addEventListener("click", function () {
+            answer.hidden = !answer.hidden;
+            revealBtn.textContent = answer.hidden ? s.reveal : s.hideAnswer;
+            revealBtn.setAttribute("aria-expanded", answer.hidden ? "false" : "true");
+          });
+          quiz.appendChild(revealBtn);
+          quiz.appendChild(answer);
+          schoolReader.appendChild(quiz);
+
+          var certSlot = el("div");
+          function paintCert() {
+            certSlot.innerHTML = "";
+            if (courseDone(c) >= course.lessons.length) certSlot.appendChild(certPanel(course));
+          }
+          var actions = el("div", "reader-actions");
+          var markBtn = el("button", "learn-btn" + (progress[lessonId(c, i)] ? " done" : ""),
+            progress[lessonId(c, i)] ? s.markedComplete : s.markComplete);
+          markBtn.type = "button";
+          markBtn.setAttribute("aria-pressed", progress[lessonId(c, i)] ? "true" : "false");
+          markBtn.addEventListener("click", function () {
+            if (progress[lessonId(c, i)]) delete progress[lessonId(c, i)];
+            else progress[lessonId(c, i)] = true;
+            store("jesus-school-progress", JSON.stringify(progress));
+            markBtn.textContent = progress[lessonId(c, i)] ? s.markedComplete : s.markComplete;
+            markBtn.classList.toggle("done", !!progress[lessonId(c, i)]);
+            markBtn.setAttribute("aria-pressed", progress[lessonId(c, i)] ? "true" : "false");
+            paintCert();
+          });
+          actions.appendChild(markBtn);
+          schoolReader.appendChild(actions);
+          schoolReader.appendChild(certSlot);
+          paintCert();
+
+          var nav = el("div", "reader-nav");
+          var flat = flatIndex(c, i);
+          var prevBtn = el("button", "learn-btn ghost", s.prevLesson);
+          prevBtn.type = "button";
+          if (flat <= 0) prevBtn.disabled = true;
+          else prevBtn.addEventListener("click", function () {
+            var pos = fromFlat(flat - 1); openLesson(pos.c, pos.i);
+          });
+          nav.appendChild(prevBtn);
+          nav.appendChild(el("span", "spacer"));
+          var nextBtn = el("button", "learn-btn", flat >= totalLessons - 1 ? s.finishCourses : s.nextLesson);
+          nextBtn.type = "button";
+          nextBtn.addEventListener("click", function () {
+            if (flat >= totalLessons - 1) openSchoolHome();
+            else { var pos = fromFlat(flat + 1); openLesson(pos.c, pos.i); }
+          });
+          nav.appendChild(nextBtn);
+          schoolReader.appendChild(nav);
+        }
+
+        function paintSchool() {
+          schoolHome.hidden = !!currentLesson;
+          schoolReader.hidden = !currentLesson;
+          if (currentLesson) paintReader(); else paintSchoolHome();
+        }
+
+        function paintDevo() {
+          var s = S();
+          var devo = DEVOTIONALS[currentDevo];
+          var isToday = currentDevo === todayIdx;
+          devoFeatured.innerHTML = "";
+          if (!isToday) {
+            var backBtn = el("button", "learn-btn ghost", s.backToday);
+            backBtn.type = "button";
+            backBtn.style.marginBottom = "1.2rem";
+            backBtn.addEventListener("click", function () { openDevo(todayIdx); });
+            devoFeatured.appendChild(backBtn);
+          }
+          var label = isToday ? s.todayDevo : s.fromArchive;
+          var dateText = "";
+          if (isToday) {
+            var locale = window.JesusI18n ? window.JesusI18n.locale() : undefined;
+            dateText = now.toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+          }
+          devoFeatured.appendChild(el("p", "devo-date", dateText ? label + " · " + dateText : label));
+          devoFeatured.appendChild(el("span", "devo-subject", s.subjects[devo.subject] || devo.subject));
+          devoFeatured.appendChild(el("h3", null, devo.title));
+          var scripture = el("div", "scripture-box");
+          scripture.appendChild(el("p", null, "“" + devo.verse + "”"));
+          scripture.appendChild(el("p", "scripture-ref", devo.ref));
+          devoFeatured.appendChild(scripture);
+          var body = el("div", "reader-body");
+          body.appendChild(el("p", null, devo.body));
+          devoFeatured.appendChild(body);
+          var reflect = el("div", "reader-box");
+          reflect.appendChild(el("h4", null, s.reflection));
+          reflect.appendChild(el("p", null, devo.reflection));
+          devoFeatured.appendChild(reflect);
+          var prayer = el("div", "reader-box");
+          prayer.appendChild(el("h4", null, s.prayer));
+          prayer.appendChild(el("p", null, devo.prayer));
+          devoFeatured.appendChild(prayer);
+          var action = el("div", "reader-box");
+          action.appendChild(el("h4", null, s.actionStep));
+          action.appendChild(el("p", null, devo.action));
+          devoFeatured.appendChild(action);
+          var links = el("div", "devo-links");
+          var prayersLink = el("a", "learn-btn", s.goPrayers);
+          prayersLink.href = "#prayers";
+          var bibleLink = el("a", "learn-btn ghost", s.goBible);
+          bibleLink.href = "#bible";
+          var schoolLink = el("a", "learn-btn ghost", s.goSchool);
+          schoolLink.href = "#jesus-school";
+          links.appendChild(prayersLink);
+          links.appendChild(bibleLink);
+          links.appendChild(schoolLink);
+          devoFeatured.appendChild(links);
+
+          devoArchive.innerHTML = "";
+          DEVOTIONALS.forEach(function (d, idx) {
+            var card = el("button", "devo-card");
+            card.type = "button";
+            if (idx === currentDevo) card.setAttribute("aria-current", "true");
+            card.appendChild(el("span", "devo-subject",
+              (s.subjects[d.subject] || d.subject) + (idx === todayIdx ? " · " + s.todayBadge : "")));
+            card.appendChild(el("h4", null, d.title));
+            card.appendChild(el("p", null, d.ref));
+            (function (ii) { card.addEventListener("click", function () { openDevo(ii); }); })(idx);
+            devoArchive.appendChild(card);
+          });
+        }
+
+        /* Jesus School + Devotional cards in the Christian Media library */
+        var mediaCards = [];
+        function addMediaCards() {
+          var grid = document.getElementById("media-library-grid");
+          if (!grid || mediaCards.length) return;
+          [
+            { href: "#jesus-school", icon: '<path d="M22 9L12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/>', name: "schoolNav", desc: "mediaSchoolDesc", count: "mediaSchoolCount" },
+            { href: "#devotional", icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 7v6M9.5 9.5h5"/>', name: "devoNav", desc: "mediaDevoDesc", count: "mediaDevoCount" }
+          ].forEach(function (def) {
+            var card = el("a", "media-library-card");
+            card.href = def.href;
+            card.innerHTML =
+              '<span class="media-library-icon" aria-hidden="true">' +
+              '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+              def.icon + "</svg></span>" +
+              '<span class="media-library-name"></span>' +
+              '<span class="media-library-desc"></span>' +
+              '<span class="media-library-count"></span>';
+            grid.appendChild(card);
+            mediaCards.push({ card: card, def: def });
+          });
+        }
+        function paintMediaCards() {
+          var s = S();
+          mediaCards.forEach(function (entry) {
+            entry.card.querySelector(".media-library-name").textContent = s[entry.def.name];
+            entry.card.querySelector(".media-library-desc").textContent = s[entry.def.desc];
+            entry.card.querySelector(".media-library-count").textContent = s[entry.def.count];
+          });
+        }
+
+        function paintChrome() {
+          var s = S();
+          document.querySelectorAll("[data-learn-nav]").forEach(function (link) {
+            link.textContent = link.getAttribute("data-learn-nav") === "school" ? s.schoolNav : s.devoNav;
+          });
+          var map = {
+            "school-kicker": s.schoolKicker, "school-title": s.schoolTitle, "school-lede": s.schoolLede,
+            "school-note": s.contentNote,
+            "devo-kicker": s.devoKicker, "devo-title": s.devoTitle, "devo-lede": s.devoLede,
+            "devo-note": s.contentNote, "devo-archive-title": s.archiveTitle, "devo-archive-lede": s.archiveLede
+          };
+          Object.keys(map).forEach(function (id) {
+            var node = document.getElementById(id);
+            if (node) node.textContent = map[id];
+          });
+        }
+        function paintAll() {
+          paintChrome();
+          paintSchool();
+          paintDevo();
+          paintMediaCards();
+        }
+
+        function onHash() {
+          var hash = window.location.hash || "";
+          var m = /^#jesus-school\/([a-z-]+)\/(\d+)/.exec(hash);
+          if (m) {
+            for (var c = 0; c < COURSES.length; c++) {
+              if (COURSES[c].id === m[1]) {
+                var i = parseInt(m[2], 10) - 1;
+                if (COURSES[c].lessons[i]) {
+                  currentLesson = { c: c, i: i };
+                  store("jesus-school-last", JSON.stringify(currentLesson));
+                  paintSchool();
+                  return;
+                }
+              }
+            }
+            currentLesson = null; paintSchool(); return;
+          }
+          if (hash === "#jesus-school") { currentLesson = null; paintSchool(); return; }
+          var d = /^#devotional\/(\d+)/.exec(hash);
+          if (d) {
+            var idx = parseInt(d[1], 10) - 1;
+            if (DEVOTIONALS[idx]) { currentDevo = idx; paintDevo(); }
+            return;
+          }
+          if (hash === "#devotional") { currentDevo = todayIdx; paintDevo(); }
+        }
+        window.addEventListener("hashchange", onHash);
+        document.addEventListener("jesus-lang", paintAll);
+
+        addMediaCards();
+        paintAll();
+        onHash();
+        window.JesusSchool = { courses: COURSES, devotionals: DEVOTIONALS, openLesson: openLesson };
       })();
     </script>
   </body>
