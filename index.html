@@ -641,7 +641,7 @@
       .reels-note .reels-actions { margin-top: 1.25rem; }
       .field-help { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.6; color: var(--dim); }
 
-      /* Embedded shared reels/shorts (loaded only on tap) */
+      /* Embedded shared reels/shorts (autoplay muted in view; tap for sound) */
       .social-embed { margin-top: 1.25rem; }
       .embed-facade {
         display: flex; align-items: center; gap: 1rem; width: 100%; text-align: left;
@@ -713,6 +713,63 @@
         display: inline-block; margin-bottom: .9rem; padding: .34rem .8rem;
         border: 1px solid rgba(255,255,255,.55); border-radius: 999px;
         font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+      }
+
+      /* Autoplay in view: published posts stay live and replay on the
+         platform — videos start muted when they scroll into view, loop,
+         pause out of view, and a pill offers sound. */
+      .social-embed { position: relative; }
+      .embed-stage {
+        position: relative; background: #000; border-radius: 16px; overflow: hidden;
+      }
+      .shared-post .embed-stage { border-radius: 0; }
+      .embed-stage.vertical { min-height: min(34rem, 135vw); }
+      .embed-stage[data-kind="instagram"], .embed-stage[data-kind="tiktok"] {
+        min-height: min(36rem, 140vw); background: #101211;
+      }
+      .embed-stage .instagram-media, .embed-stage .tiktok-embed { color: #fff; }
+      .embed-stage .instagram-media a, .embed-stage .tiktok-embed a { color: #fff; }
+      .embed-stage .embed-frame { border-radius: 0; }
+      .embed-loading {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        color: rgba(255,255,255,.85); font-weight: 700; letter-spacing: .08em;
+        text-transform: uppercase; font-size: .85rem; pointer-events: none; padding: 1rem;
+        text-align: center;
+      }
+      .embed-sound-pill {
+        position: absolute; right: .85rem; bottom: .85rem; z-index: 3;
+        display: inline-flex; align-items: center; gap: .45rem;
+        min-height: 2.75rem; padding: .55rem .95rem;
+        border: 1px solid rgba(255,255,255,.4); border-radius: 999px;
+        background: rgba(10,12,11,.72); color: #fff;
+        font-family: var(--font-body); font-size: .9rem; font-weight: 700; line-height: 1;
+        cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 6px 20px rgba(0,0,0,.35);
+      }
+      span.embed-sound-pill { cursor: default; pointer-events: none; }
+      .embed-stage[data-kind="youtube"] .embed-sound-pill,
+      .embed-stage[data-kind="vimeo"] .embed-sound-pill { bottom: 3.7rem; }
+      .embed-sound-pill svg { flex-shrink: 0; }
+      /* Facades hold the player's shape so posts do not jump when the
+         player mounts in view. */
+      .embed-facade {
+        flex-direction: column; justify-content: center; text-align: center;
+        aspect-ratio: 16 / 9; border: 0; border-radius: 16px; color: #fff;
+        padding: 2rem 1.5rem;
+      }
+      .embed-facade.vertical, .shared-post .embed-facade { border-radius: 0; }
+      .embed-facade .embed-play {
+        width: 4.2rem; height: 4.2rem; background: rgba(255,255,255,.94); color: var(--red);
+        box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      }
+      .embed-facade .embed-facade-title { font-size: 1.2rem; line-height: 1.3; }
+      .embed-facade .embed-facade-sub { color: rgba(255,255,255,.88); font-size: .96rem; }
+      .embed-facade.vimeo { background: linear-gradient(160deg, #1ab7ea, #0b5f7a); }
+      .embed-facade.video-file { background: linear-gradient(160deg, #2b2f2c, #0c0e0d); }
+      .shared-video-file { aspect-ratio: 16 / 9; object-fit: contain; }
+      @media (prefers-reduced-motion: reduce) {
+        .embed-facade { transition: none; }
+        .embed-facade:hover { transform: none; }
       }
 
       /* Christian portfolios (Portfolio/About page) */
@@ -1514,7 +1571,7 @@
             <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
             <h3 data-i18n="sharedReelTitle">Instagram reel shared by Endel</h3>
             <p class="blog-date"><time datetime="2026-12-16">December 16, 2026</time></p>
-            <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.</p>
+            <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. It plays right here — tap for sound.</p>
             <div class="social-embed" data-social-embed="https://www.instagram.com/reel/DgcZa8wsVdp/"></div>
           </article>
           <div class="deep-card">
@@ -1819,7 +1876,7 @@
               </div>
               <div class="social-embed" data-social-embed="FEATURED-REEL-OR-VIDEO-URL"></div>
             </article>
-            Featured links render as click-to-play embeds via the same renderer as Reels &amp; Videos. -->
+            Featured links render as autoplay-in-view embeds via the same renderer as Reels &amp; Videos. -->
           <div class="member-grid" id="member-portfolios">
             <div class="card member-empty">
               <div class="member-empty-icon" aria-hidden="true">
@@ -1902,7 +1959,7 @@
               <div class="field-group">
                 <label class="field-label" for="portfolio-featured">Featured content links (optional)</label>
                 <textarea class="field" id="portfolio-featured" rows="3" placeholder="One reel, short or video link per line — Instagram, Facebook, TikTok or YouTube&hellip;" aria-describedby="portfolio-featured-help" disabled></textarea>
-                <p class="field-help" id="portfolio-featured-help">Featured links will play embedded in your portfolio, loaded only when tapped. Facebook and Instagram embeds play only for public posts.</p>
+                <p class="field-help" id="portfolio-featured-help">Featured links will play embedded in your portfolio, automatically when in view. Facebook and Instagram embeds play only for public posts.</p>
               </div>
             </div>
             <div class="portfolio-actions">
@@ -2055,18 +2112,18 @@
             </div>
           </div>
           <h3 class="subhead" data-i18n="sharedMedia">Shared Media</h3>
-          <p class="reels-lede" data-i18n="sharedGalleryLede">Pictures, reels and videos shared on the platform are displayed here — tap play to watch without leaving JESUS.</p>
+          <p class="reels-lede" data-i18n="sharedGalleryLede">Pictures, reels and videos shared on the platform stay live here — videos play automatically when in view, without leaving JESUS.</p>
           <div class="shared-gallery" id="media-shared-gallery">
             <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
               <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
               <h3 data-i18n="sharedReelTitle">Instagram reel shared by Endel</h3>
               <p class="blog-date"><time datetime="2026-12-16">December 16, 2026</time></p>
-              <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.</p>
+              <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. It plays right here — tap for sound.</p>
               <div class="social-embed" data-social-embed="https://www.instagram.com/reel/DgcZa8wsVdp/"></div>
             </article>
           </div>
           <div class="card reels-note">
-            <p><strong>Share a picture, reel or video.</strong> Shared media is displayed in the post in the Feed, in Community and here in Christian Media — pictures shown, videos played embedded when tapped, so the page stays fast.</p>
+            <p><strong>Share a picture, reel or video.</strong> Shared media stays live in the post in the Feed, in Community and here in Christian Media — pictures shown, videos playing automatically when in view, muted until tapped for sound.</p>
             <p>Facebook and Instagram embeds play only for public posts. Publishing on this public copy is paused and will open here soon.</p>
             <div class="reels-actions">
               <a class="btn btn-red" href="#feed">Go to the Feed composer &rarr;</a>
@@ -2095,13 +2152,13 @@
             </div>
           </div>
           <h3 class="subhead">Shared Pictures, Reels &amp; Videos</h3>
-          <p class="section-lede">Pictures, reels and videos shared on the platform are displayed here in the community wall. Tap play to watch without leaving JESUS. Facebook and Instagram embeds play only for public posts.</p>
+          <p class="section-lede">Pictures, reels and videos shared on the platform stay live here in the community wall. Videos play automatically when in view, without leaving JESUS. Facebook and Instagram embeds play only for public posts.</p>
           <div class="shared-posts" id="community-shared-posts">
             <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
               <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
               <h3 data-i18n="sharedReelTitle">Instagram reel shared by Endel</h3>
               <p class="blog-date"><time datetime="2026-12-16">December 16, 2026</time></p>
-              <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.</p>
+              <p data-i18n="sharedReelText">Endel shared this Instagram reel with the JESUS platform. It plays right here — tap for sound.</p>
               <div class="social-embed" data-social-embed="https://www.instagram.com/reel/DgcZa8wsVdp/"></div>
             </article>
           </div>
@@ -2462,7 +2519,7 @@
     </main>
 
     <!-- A mirrored shared post: its picture displays in the post, and a
-         reel/video link renders as a click-to-play embedded player. -->
+         reel/video link renders as an autoplay-in-view embedded player. -->
     <template id="shared-post-template">
       <article class="card roomy blog-post shared-post" data-shared-post>
         <p class="blog-category" data-i18n="sharedMedia">Shared Media</p>
@@ -2649,8 +2706,8 @@
           kindShared: ["Shared","Partagé","Compartido","Partilhado"],
           sharedMedia: ["Shared Media","Médias partagés","Medios compartidos","Mídia partilhada"],
           sharedReelTitle: ["Instagram reel shared by Endel","Reel Instagram partagé par Endel","Reel de Instagram compartido por Endel","Reel do Instagram partilhado por Endel"],
-          sharedReelText: ["Endel shared this Instagram reel with the JESUS platform. Tap play to watch it right here.","Endel a partagé ce reel Instagram avec la plateforme JESUS. Touchez Lire pour le regarder ici même.","Endel compartió este reel de Instagram con la plataforma JESUS. Toca reproducir para verlo aquí mismo.","Endel partilhou este reel do Instagram com a plataforma JESUS. Toque em reproduzir para o ver aqui mesmo."],
-          sharedGalleryLede: ["Pictures, reels and videos shared on the platform are displayed here — tap play to watch without leaving JESUS.","Les images, reels et vidéos partagés sur la plateforme sont affichés ici — touchez Lire pour regarder sans quitter JESUS.","Las imágenes, reels y videos compartidos en la plataforma se muestran aquí: toca reproducir para verlos sin salir de JESUS.","As imagens, reels e vídeos partilhados na plataforma são mostrados aqui — toque em reproduzir para ver sem sair do JESUS."],
+          sharedReelText: ["Endel shared this Instagram reel with the JESUS platform. It plays right here — tap for sound.","Endel a partagé ce reel Instagram avec la plateforme JESUS. Il joue ici même — touchez pour le son.","Endel compartió este reel de Instagram con la plataforma JESUS. Se reproduce aquí mismo: toca para escuchar.","Endel partilhou este reel do Instagram com a plataforma JESUS. Toca aqui mesmo — toque para ouvir."],
+          sharedGalleryLede: ["Pictures, reels and videos shared on the platform stay live here — videos play automatically when in view, without leaving JESUS.","Les images, reels et vidéos partagés sur la plateforme restent en direct ici — les vidéos jouent automatiquement quand elles sont visibles, sans quitter JESUS.","Las imágenes, reels y videos compartidos en la plataforma permanecen aquí: los videos se reproducen automáticamente cuando están visibles, sin salir de JESUS.","As imagens, reels e vídeos partilhados na plataforma ficam aqui — os vídeos tocam automaticamente quando visíveis, sem sair do JESUS."],
           kindBible: ["Bible","Bible","Biblia","Bíblia"],
           kindChapter: ["Chapter","Chapitre","Capítulo","Capítulo"],
           christianPortfolios: ["Christian Portfolios","Portfolios chrétiens","Portafolios cristianos","Portfólios cristãos"],
@@ -2697,10 +2754,10 @@
           shortBio: ["Short bio / testimony","Courte bio / témoignage","Bio corta / testimonio","Bio curta / testemunho"],
           personalWebsite: ["Personal website","Site web personnel","Sitio web personal","Site pessoal"],
           featuredLinks: ["Featured content links (optional)","Liens de contenu en vedette (facultatif)","Enlaces de contenido destacado (opcional)","Links de conteúdo em destaque (opcional)"],
-          featuredHelp: ["Featured links will play embedded in your portfolio, loaded only when tapped. Facebook and Instagram embeds play only for public posts.",
-            "Les liens en vedette joueront intégrés à votre portfolio, chargés seulement au toucher. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
-            "Los enlaces destacados se reproducirán integrados en tu portafolio, cargados solo al tocarlos. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
-            "Os links em destaque tocarão incorporados no seu portfólio, carregados apenas ao tocar. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          featuredHelp: ["Featured links will play embedded in your portfolio, automatically when in view. Facebook and Instagram embeds play only for public posts.",
+            "Les liens en vedette joueront intégrés à votre portfolio, automatiquement quand ils sont visibles. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Los enlaces destacados se reproducirán integrados en tu portafolio, automáticamente cuando estén visibles. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "Os links em destaque tocarão incorporados no seu portfólio, automaticamente quando visíveis. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
           createMyPortfolio: ["Create my portfolio","Créer mon portfolio","Crear mi portafolio","Criar o meu portfólio"],
           phYourName: ["Your name","Votre nom","Tu nombre","O seu nome"],
           phBio: ["Tell the family who you are and what Jesus has done in your life…","Dites à la famille qui vous êtes et ce que Jésus a fait dans votre vie…","Cuéntale a la familia quién eres y lo que Jesús ha hecho en tu vida…","Diga à família quem é e o que Jesus fez na sua vida…"],
@@ -2825,10 +2882,10 @@
             "As mensagens abrirão aqui em breve. Nada é guardado nem enviado nesta cópia pública."],
           joinYT: ["Join in on YouTube","Participer sur YouTube","Participar en YouTube","Participar no YouTube"],
           sharedReels: ["Shared Pictures, Reels & Videos","Images, reels et vidéos partagés","Imágenes, reels y videos compartidos","Imagens, reels e vídeos partilhados"],
-          sharedReelsLede: ["Pictures, reels and videos shared on the platform are displayed here in the community wall. Tap play to watch without leaving JESUS. Facebook and Instagram embeds play only for public posts.",
-            "Les images, reels et vidéos partagés sur la plateforme sont affichés ici sur le mur de la communauté. Touchez Lire pour regarder sans quitter JESUS. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
-            "Las imágenes, reels y videos compartidos en la plataforma se muestran aquí en el muro de la comunidad. Toca reproducir para verlos sin salir de JESUS. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
-            "As imagens, reels e vídeos partilhados na plataforma são mostrados aqui no muro da comunidade. Toque em reproduzir para ver sem sair do JESUS. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          sharedReelsLede: ["Pictures, reels and videos shared on the platform stay live here in the community wall. Videos play automatically when in view, without leaving JESUS. Facebook and Instagram embeds play only for public posts.",
+            "Les images, reels et vidéos partagés sur la plateforme restent en direct ici sur le mur de la communauté. Les vidéos jouent automatiquement quand elles sont visibles, sans quitter JESUS. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Las imágenes, reels y videos compartidos en la plataforma permanecen aquí en el muro de la comunidad. Los videos se reproducen automáticamente cuando están visibles, sin salir de JESUS. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "As imagens, reels e vídeos partilhados na plataforma ficam aqui no muro da comunidade. Os vídeos tocam automaticamente quando visíveis, sem sair do JESUS. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
           encouragement: ["Encouragement","Encouragement","Ánimo","Encorajamento"],
           propheticLede: ["Words of encouragement to strengthen, comfort and build you up — weigh every word against Scripture, and be blessed.",
             "Des paroles d’encouragement pour vous fortifier, vous consoler et vous édifier — pesez chaque parole à la lumière des Écritures, et soyez béni.",
@@ -2922,11 +2979,15 @@
           embedPicture: ["picture","image","imagen","imagem"],
           embedPost: ["post","publication","publicación","publicação"],
           sharedPictureAlt: ["Shared picture","Image partagée","Imagen compartida","Imagem partilhada"],
-          embedLoads: ["The player loads from {p} when you tap play.","Le lecteur se charge depuis {p} quand vous touchez Lire.","El reproductor se carga desde {p} cuando tocas reproducir.","O leitor carrega de {p} quando toca em reproduzir."],
+          embedLoads: ["Plays automatically here when in view — tap for sound.","Joue automatiquement ici quand il est visible — touchez pour le son.","Se reproduce automáticamente aquí cuando está visible: toca para escuchar.","Toca automaticamente aqui quando visível — toque para ouvir."],
           embedPublic: [" Public posts only."," Publications publiques seulement."," Solo publicaciones públicas."," Apenas publicações públicas."],
           embedShortLink: ["This short link opens in TikTok.","Ce lien court s’ouvre dans TikTok.","Este enlace corto se abre en TikTok.","Este link curto abre no TikTok."],
           openOn: ["Open on {p} ↗","Ouvrir sur {p} ↗","Abrir en {p} ↗","Abrir no {p} ↗"],
-          playAria: ["Play this {p} video","Lire cette vidéo {p}","Reproducir este video de {p}","Reproduzir este vídeo do {p}"]
+          playAria: ["Play this {p} video","Lire cette vidéo {p}","Reproducir este video de {p}","Reproduzir este vídeo do {p}"],
+          tapForSound: ["Tap for sound","Touchez pour le son","Toca para escuchar","Toque para ouvir"],
+          muteSound: ["Mute","Couper le son","Silenciar","Silenciar"],
+          embedTapToPlay: ["Tap play to watch it here.","Touchez Lire pour le regarder ici même.","Toca reproducir para verlo aquí mismo.","Toque em reproduzir para o ver aqui mesmo."],
+          embedViewHere: ["Displayed here automatically when in view.","Affiché ici automatiquement quand il est visible.","Se muestra aquí automáticamente cuando está visible.","Mostrado aqui automaticamente quando visível."]
         };
         var LANGS = ["en", "fr", "es", "pt"];
         var LOCALES = { en: "en-CA", fr: "fr-CA", es: "es", pt: "pt-BR" };
@@ -3129,18 +3190,37 @@
     <script>
       (function () {
         "use strict";
-        /* ---------- Shared media: pictures & videos displayed in the post ----------
-           A shared post carries its media in
+        /* ---------- Shared media stays live: autoplay in view ----------
+           A published post carries its media in
            <div class="social-embed" data-social-embed="URL"></div> (or a
-           shared <img>), and this renderer displays it in the post:
-           pictures shown directly, direct video files with controls, and
-           YouTube / Instagram / Facebook / TikTok links as a click-to-play
-           facade (YouTube thumbnail where available, otherwise a clear
-           play card with the platform label) that plays embedded without
-           leaving the platform. Media links inside a post's words are
-           displayed the same way by enhanceLinks(). No platform script or
-           iframe loads until the reader taps play, so the page stays fast. */
+           shared <img>), and this renderer keeps it live in the post in
+           the Feed, Community and Christian Media gallery, newest first,
+           replayable anytime:
+           - Pictures are always displayed (lazy asset-URL references).
+           - Videos/reels AUTOPLAY muted when they scroll into view
+             (IntersectionObserver, ~50% visible), pause when out of
+             view, and loop/replay automatically. A "Tap for sound"
+             pill unmutes (and mutes again); tapping the facade before
+             it scrolls in opens the player with sound.
+           - YouTube loads in view with autoplay/mute/loop/playsinline
+             and is paused/resumed/muted off-screen via postMessage;
+             Vimeo the same with muted/loop/playsinline; Facebook with
+             autoplay=true; Instagram/TikTok players load when in view
+             (not only on click) and play where the platform allows —
+             where a platform blocks true autoplay or offers no pause
+             API, the loaded player/thumbnail card stays in the post
+             and is unloaded once it leaves view, then replayed on
+             return. Direct video files autoplay muted/loop/playsinline
+             in view and pause out of view.
+           - Performance: only near-viewport media loads or plays;
+             far-away players are unloaded back to their facade.
+           - prefers-reduced-motion: no autoplay — tap to play. */
         var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
+        var reducedMotionQuery = window.matchMedia ?
+          window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+        function reducedMotion() {
+          return !!(reducedMotionQuery && reducedMotionQuery.matches);
+        }
         var scriptCache = {};
         function loadScript(src) {
           if (scriptCache[src]) return scriptCache[src];
@@ -3152,6 +3232,17 @@
           });
           return scriptCache[src];
         }
+        /* TikTok's embed script only scans the page when it loads, so a
+           player mounted (or remounted after unloading) needs a fresh
+           copy to render its blockquote. */
+        function loadScriptFresh(src) {
+          return new Promise(function (resolve, reject) {
+            var el = document.createElement("script");
+            el.src = src; el.async = true;
+            el.onload = resolve; el.onerror = reject;
+            document.body.appendChild(el);
+          });
+        }
         function detect(rawUrl) {
           var url;
           try { url = new URL(rawUrl); } catch (e) { return null; }
@@ -3162,7 +3253,7 @@
           if (/\.(?:jpe?g|png|gif|webp|avif|svg)$/i.test(path)) {
             return { platform: "Picture", kind: "picture", vertical: false, url: url.href };
           }
-          if (/\.(?:mp4|webm|mov|m4v)$/i.test(path)) {
+          if (/\.(?:mp4|webm|mov|m4v|ogv)$/i.test(path)) {
             return { platform: "Video", kind: "video-file", vertical: false, url: url.href };
           }
           if (host === "youtube.com" || host === "youtube-nocookie.com") {
@@ -3175,13 +3266,18 @@
             match = path.match(/^\/([A-Za-z0-9_-]{6,})/);
             if (match) return { platform: "YouTube", kind: "youtube", id: match[1], vertical: false, url: url.href };
           }
-          if (host === "instagram.com") {
+          if (host === "vimeo.com" || host === "player.vimeo.com") {
+            match = path.match(/^\/(?:video\/)?(\d+)/);
+            if (match) return { platform: "Vimeo", kind: "vimeo", id: match[1],
+              hash: url.searchParams.get("h") || "", vertical: false, url: url.href };
+          }
+          if (host === "instagram.com" || host === "instagr.am") {
             match = path.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
             if (match) return { platform: "Instagram", kind: "instagram", id: match[1],
               mediaType: /^\/p\//.test(path) ? "picture" : "reel",
               vertical: true, url: url.href };
           }
-          if (host === "facebook.com" || host === "fb.watch") {
+          if (host === "facebook.com" || host === "fb.watch" || host === "fb.com") {
             if (host === "fb.watch" || /\/(?:videos?|reel|watch|share\/v)\b/.test(path) || url.searchParams.get("v")) {
               return { platform: "Facebook", kind: "facebook", mediaType: "video",
                 vertical: /\/reel\b/.test(path), url: url.href };
@@ -3200,6 +3296,29 @@
           }
           return null;
         }
+        function isVideo(info) {
+          if (!info) return false;
+          if (info.kind === "youtube" || info.kind === "vimeo" || info.kind === "video-file") return true;
+          return (info.kind === "instagram" || info.kind === "facebook" || info.kind === "tiktok") &&
+            info.mediaType !== "picture" && info.mediaType !== "post";
+        }
+        /* Players we can mute/pause ourselves; Instagram, TikTok and
+           Facebook keep their own sound controls inside the player. */
+        function isControllable(info) {
+          return info && (info.kind === "youtube" || info.kind === "vimeo" ||
+            info.kind === "video-file");
+        }
+        function opensOut(info) {
+          return info.kind === "tiktok" && !info.id;
+        }
+        var states = [];
+        function stateFor(container) {
+          return container ? (container._jesusEmbedState || null) : null;
+        }
+        function setDataset(state, value) {
+          state.container.setAttribute("data-embed-kind", state.info.kind);
+          state.container.setAttribute("data-embed-state", value);
+        }
         function openLink(info) {
           var p = document.createElement("p");
           p.className = "embed-open";
@@ -3209,77 +3328,49 @@
           p.appendChild(a);
           return p;
         }
-        function play(container, info) {
-          container.innerHTML = "";
-          if (info.kind === "youtube" || info.kind === "facebook") {
-            var frame = document.createElement("iframe");
-            frame.className = "embed-frame" + (info.vertical ? " vertical" : "");
-            frame.loading = "lazy";
-            frame.allowFullscreen = true;
-            frame.setAttribute("allow", "accelerometer; autoplay; encrypted-media; picture-in-picture; web-share");
-            frame.referrerPolicy = "strict-origin-when-cross-origin";
-            if (info.kind === "youtube") {
-              frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(info.id) + "?autoplay=1&rel=0";
-              frame.title = "YouTube video player";
-            } else if (info.mediaType === "post") {
-              frame.src = "https://www.facebook.com/plugins/post.php?href=" + encodeURIComponent(info.url) +
-                          "&show_text=true";
-              frame.title = "Facebook post";
-              frame.style.minHeight = "34rem";
-              frame.setAttribute("scrolling", "no");
-            } else {
-              frame.src = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(info.url) +
-                          "&show_text=false&autoplay=true";
-              frame.title = "Facebook video player";
-              frame.setAttribute("scrolling", "no");
-            }
-            container.appendChild(frame);
-          } else if (info.kind === "instagram") {
-            var quote = document.createElement("blockquote");
-            quote.className = "instagram-media";
-            quote.setAttribute("data-instgrm-permalink", info.url);
-            quote.setAttribute("data-instgrm-version", "14");
-            container.appendChild(quote);
-            loadScript("https://www.instagram.com/embed.js").then(function () {
-              if (window.instgrm && window.instgrm.Embeds) window.instgrm.Embeds.process();
-            }).catch(function () {});
-          } else if (info.kind === "tiktok" && info.id) {
-            var tt = document.createElement("blockquote");
-            tt.className = "tiktok-embed";
-            tt.setAttribute("cite", info.url);
-            tt.setAttribute("data-video-id", info.id);
-            tt.appendChild(document.createElement("section"));
-            container.appendChild(tt);
-            loadScript("https://www.tiktok.com/embed.js").catch(function () {});
-          }
-          container.appendChild(openLink(info));
+        function speakerIcon(muted) {
+          var body = '<path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5H4z" fill="currentColor"/>';
+          var tail = muted
+            ? '<path d="M15.5 9.8l4.7 4.4M20.2 9.8l-4.7 4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'
+            : '<path d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>';
+          return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' + body + tail + "</svg>";
         }
-        function render(container, rawUrl) {
-          if (!container) return null;
-          var info = detect(rawUrl || container.getAttribute("data-social-embed") || "");
+        function updatePill(state) {
+          if (!state.pill) return;
+          var label = state.sound ? T("muteSound") : T("tapForSound");
+          state.pill.innerHTML = speakerIcon(!state.sound) + "<span></span>";
+          state.pill.querySelector("span").textContent = label;
+          state.pill.setAttribute("aria-label", label);
+          if (state.pill.tagName === "BUTTON") {
+            state.pill.setAttribute("aria-pressed", state.sound ? "true" : "false");
+          }
+        }
+        function buildPill(state) {
+          var controllable = isControllable(state.info);
+          var pill = document.createElement(controllable ? "button" : "span");
+          pill.className = "embed-sound-pill";
+          if (controllable) {
+            pill.type = "button";
+            pill.addEventListener("click", function (event) {
+              event.stopPropagation();
+              toggleSound(state);
+            });
+          }
+          state.pill = pill;
+          updatePill(state);
+          return pill;
+        }
+        function clearTimers(state) {
+          if (state.unloadTimer) { clearTimeout(state.unloadTimer); state.unloadTimer = null; }
+          if (state.watchTimer) { clearInterval(state.watchTimer); state.watchTimer = null; }
+        }
+        function buildFacade(state) {
+          var info = state.info;
+          var container = state.container;
+          clearTimers(state);
           container.innerHTML = "";
-          if (!info) return null;
-          container.setAttribute("data-social-embed", info.url);
-          if (info.kind === "picture") {
-            var img = document.createElement("img");
-            img.className = "shared-picture";
-            img.src = info.url;
-            img.alt = container.getAttribute("data-alt") || T("sharedPictureAlt");
-            img.loading = "lazy";
-            img.decoding = "async";
-            container.appendChild(img);
-            return info;
-          }
-          if (info.kind === "video-file") {
-            var video = document.createElement("video");
-            video.className = "shared-video-file";
-            video.src = info.url;
-            video.controls = true;
-            video.playsInline = true;
-            video.preload = "metadata";
-            container.appendChild(video);
-            return info;
-          }
+          state.mounted = false;
+          state.stage = null; state.frame = null; state.video = null; state.pill = null;
           var facade = document.createElement("button");
           facade.type = "button";
           facade.className = "embed-facade " + info.kind + (info.vertical ? " vertical" : "");
@@ -3305,24 +3396,447 @@
           playIcon.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
           var title = document.createElement("span");
           title.className = "embed-facade-title";
-          var opensOut = info.kind === "tiktok" && !info.id;
+          var out = opensOut(info);
           var isPicture = info.mediaType === "picture" || info.mediaType === "post";
           var nounKey = info.mediaType === "picture" ? "embedPicture" :
             info.mediaType === "post" ? "embedPost" :
             info.vertical ? "embedReel" : "embedVideo";
-          title.textContent = T(opensOut ? "embedOpen" : isPicture ? "embedView" : "embedPlay") +
-            " " + info.platform + " " + T(nounKey);
+          title.textContent = info.kind === "video-file"
+            ? T("embedPlay") + " " + T("embedVideo")
+            : T(out ? "embedOpen" : isPicture ? "embedView" : "embedPlay") +
+              " " + info.platform + " " + T(nounKey);
           var sub = document.createElement("span");
           sub.className = "embed-facade-sub";
-          sub.textContent = (opensOut ? T("embedShortLink") :
-            T("embedLoads", { p: info.platform })) +
+          sub.textContent = (out ? T("embedShortLink") :
+            isPicture ? T("embedViewHere") :
+            reducedMotion() ? T("embedTapToPlay") : T("embedLoads")) +
             (info.kind === "instagram" || info.kind === "facebook" ? T("embedPublic") : "");
           labels.appendChild(title);
           labels.appendChild(sub);
           facade.appendChild(playIcon);
           facade.appendChild(labels);
-          facade.addEventListener("click", function () { play(container, info); });
+          facade.addEventListener("click", function () {
+            if (out) {
+              window.open(info.url, "_blank", "noopener,noreferrer");
+              return;
+            }
+            /* A tap before (or instead of) autoplay opens the full
+               player with sound. */
+            activate(state, { user: true, sound: true });
+          });
           container.appendChild(facade);
+          setDataset(state, out ? "opens-out" :
+            reducedMotion() ? "tap-to-play" : "waiting-in-view");
+        }
+        function watchForPlayer(state) {
+          /* Instagram/TikTok replace the blockquote with their player;
+             drop the loading label once it stands in the post. */
+          var tries = 0;
+          state.watchTimer = setInterval(function () {
+            tries += 1;
+            var stage = state.stage;
+            if (!stage || !state.mounted || tries > 30) {
+              clearInterval(state.watchTimer);
+              state.watchTimer = null;
+              return;
+            }
+            if (stage.querySelector("iframe")) {
+              var loading = stage.querySelector(".embed-loading");
+              if (loading) loading.remove();
+              clearInterval(state.watchTimer);
+              state.watchTimer = null;
+            }
+          }, 400);
+        }
+        function mount(state, opts) {
+          var info = state.info;
+          var container = state.container;
+          clearTimers(state);
+          container.innerHTML = "";
+          state.mounted = true;
+          state.userTapped = !!(opts && opts.user);
+          state.sound = !!(opts && opts.sound) && isControllable(info);
+          var stage = document.createElement("div");
+          stage.className = "embed-stage" + (info.vertical ? " vertical" : "");
+          stage.setAttribute("data-kind", info.kind);
+          state.stage = stage;
+          state.frame = null; state.video = null; state.pill = null;
+          if (info.kind === "youtube" || info.kind === "vimeo" || info.kind === "facebook") {
+            var frame = document.createElement("iframe");
+            frame.className = "embed-frame" + (info.vertical ? " vertical" : "");
+            frame.allowFullscreen = true;
+            frame.setAttribute("allow",
+              "accelerometer; autoplay; encrypted-media; picture-in-picture; web-share; fullscreen");
+            frame.referrerPolicy = "strict-origin-when-cross-origin";
+            if (info.kind === "youtube") {
+              /* Autoplay muted in view, loop/replay, inline on phones;
+                 enablejsapi lets us pause/resume/mute off-screen. */
+              frame.src = "https://www.youtube-nocookie.com/embed/" +
+                encodeURIComponent(info.id) +
+                "?autoplay=1&mute=" + (state.sound ? "0" : "1") +
+                "&loop=1&playlist=" + encodeURIComponent(info.id) +
+                "&playsinline=1&enablejsapi=1&rel=0";
+              frame.title = "YouTube video player";
+            } else if (info.kind === "vimeo") {
+              frame.src = "https://player.vimeo.com/video/" +
+                encodeURIComponent(info.id) +
+                "?autoplay=1&muted=" + (state.sound ? "0" : "1") +
+                "&loop=1&playsinline=1&title=0&byline=0&portrait=0" +
+                (info.hash ? "&h=" + encodeURIComponent(info.hash) : "");
+              frame.title = "Vimeo video player";
+            } else if (info.mediaType === "post") {
+              frame.src = "https://www.facebook.com/plugins/post.php?href=" +
+                encodeURIComponent(info.url) + "&show_text=true";
+              frame.title = "Facebook post";
+              frame.style.minHeight = "34rem";
+              frame.setAttribute("scrolling", "no");
+            } else {
+              frame.src = "https://www.facebook.com/plugins/video.php?href=" +
+                encodeURIComponent(info.url) + "&show_text=false&autoplay=true";
+              frame.title = "Facebook video player";
+              frame.setAttribute("scrolling", "no");
+            }
+            frame.addEventListener("load", function () { applyPlayback(state); });
+            stage.appendChild(frame);
+            state.frame = frame;
+          } else if (info.kind === "instagram") {
+            var loadingIg = document.createElement("div");
+            loadingIg.className = "embed-loading";
+            loadingIg.textContent = info.platform;
+            stage.appendChild(loadingIg);
+            var quote = document.createElement("blockquote");
+            quote.className = "instagram-media";
+            quote.setAttribute("data-instgrm-permalink", info.url);
+            quote.setAttribute("data-instgrm-version", "14");
+            var quoteLink = document.createElement("a");
+            quoteLink.href = info.url;
+            quoteLink.target = "_blank";
+            quoteLink.rel = "noreferrer";
+            quoteLink.textContent = T("openOn", { p: info.platform });
+            quote.appendChild(quoteLink);
+            stage.appendChild(quote);
+            loadScript("https://www.instagram.com/embed.js").then(function () {
+              if (window.instgrm && window.instgrm.Embeds) window.instgrm.Embeds.process();
+            }).catch(function () {});
+            if (window.instgrm && window.instgrm.Embeds) {
+              try { window.instgrm.Embeds.process(); } catch (e) {}
+            }
+            watchForPlayer(state);
+          } else if (info.kind === "tiktok" && info.id) {
+            var loadingTt = document.createElement("div");
+            loadingTt.className = "embed-loading";
+            loadingTt.textContent = info.platform;
+            stage.appendChild(loadingTt);
+            var tt = document.createElement("blockquote");
+            tt.className = "tiktok-embed";
+            tt.setAttribute("cite", info.url);
+            tt.setAttribute("data-video-id", info.id);
+            var section = document.createElement("section");
+            var ttLink = document.createElement("a");
+            ttLink.href = info.url;
+            ttLink.target = "_blank";
+            ttLink.rel = "noreferrer";
+            ttLink.textContent = T("openOn", { p: info.platform });
+            section.appendChild(ttLink);
+            tt.appendChild(section);
+            stage.appendChild(tt);
+            loadScriptFresh("https://www.tiktok.com/embed.js").catch(function () {});
+            watchForPlayer(state);
+          } else if (info.kind === "video-file") {
+            var video = document.createElement("video");
+            video.className = "shared-video-file";
+            video.src = info.url;
+            video.muted = !state.sound;
+            video.loop = true;
+            video.playsInline = true;
+            video.setAttribute("playsinline", "");
+            video.preload = "auto";
+            video.controls = state.userTapped;
+            video.addEventListener("loadedmetadata", function () {
+              if (video.videoWidth && video.videoHeight) {
+                video.style.aspectRatio = video.videoWidth + " / " + video.videoHeight;
+              }
+            });
+            video.addEventListener("click", function () {
+              if (video.muted) {
+                state.sound = true;
+                state.userPlaying = true;
+                video.controls = true;
+                muteOthers(state);
+                updatePill(state);
+                applyPlayback(state);
+              }
+            });
+            stage.appendChild(video);
+            state.video = video;
+          }
+          if (isVideo(info)) stage.appendChild(buildPill(state));
+          container.appendChild(stage);
+          container.appendChild(openLink(info));
+          setDataset(state, isVideo(info)
+            ? (state.sound ? "playing-sound" : "playing-muted")
+            : "displayed");
+          if (state.video) attemptPlay(state);
+        }
+        function attemptPlay(state) {
+          var video = state.video;
+          if (!video) return;
+          var promise;
+          try { promise = video.play(); } catch (e) { promise = null; }
+          if (promise && promise.catch) {
+            promise.catch(function () {
+              /* Browser refused sound-on autoplay: replay muted. */
+              if (!video.muted) {
+                video.muted = true;
+                state.sound = false;
+                updatePill(state);
+                setDataset(state, "playing-muted");
+                var retry;
+                try { retry = video.play(); } catch (e) { retry = null; }
+                if (retry && retry.catch) retry.catch(function () {});
+              }
+            });
+          }
+        }
+        function youtubeCommand(state, func) {
+          if (!state.frame || !state.frame.contentWindow) return;
+          try {
+            state.frame.contentWindow.postMessage(JSON.stringify({
+              event: "command", func: func, args: []
+            }), "https://www.youtube-nocookie.com");
+          } catch (e) {}
+        }
+        function vimeoCommand(state, method, value) {
+          if (!state.frame || !state.frame.contentWindow) return;
+          var message = { method: method };
+          if (typeof value !== "undefined") message.value = value;
+          try {
+            state.frame.contentWindow.postMessage(
+              JSON.stringify(message), "https://player.vimeo.com");
+          } catch (e) {}
+        }
+        function shouldPlay(state) {
+          return state.inView || state.userPlaying;
+        }
+        function applyPlayback(state) {
+          if (!state.mounted) return;
+          var info = state.info;
+          var play = shouldPlay(state);
+          if (info.kind === "youtube") {
+            youtubeCommand(state, state.sound ? "unMute" : "mute");
+            youtubeCommand(state, play ? "playVideo" : "pauseVideo");
+          } else if (info.kind === "vimeo") {
+            vimeoCommand(state, "setVolume", state.sound ? 1 : 0);
+            vimeoCommand(state, play ? "play" : "pause");
+          } else if (info.kind === "video-file" && state.video) {
+            state.video.muted = !state.sound;
+            if (play) attemptPlay(state);
+            else state.video.pause();
+          } else {
+            return;
+          }
+          if (isVideo(info)) {
+            setDataset(state, !play ? "paused" :
+              state.sound ? "playing-sound" : "playing-muted");
+          }
+        }
+        function muteOthers(except) {
+          states.forEach(function (other) {
+            if (other !== except && other.mounted && other.sound) {
+              other.sound = false;
+              updatePill(other);
+              applyPlayback(other);
+            }
+          });
+        }
+        function toggleSound(state) {
+          if (!state.mounted) {
+            activate(state, { user: true, sound: true });
+            return;
+          }
+          state.sound = !state.sound;
+          state.userPlaying = true;
+          state.userTapped = true;
+          if (state.sound) muteOthers(state);
+          if (state.video) state.video.controls = true;
+          updatePill(state);
+          applyPlayback(state);
+        }
+        function activate(state, opts) {
+          var info = state.info;
+          if (info.kind === "picture" || opensOut(info)) return;
+          if (reducedMotion() && !(opts && opts.user)) return;
+          if (state.unloadTimer) {
+            clearTimeout(state.unloadTimer);
+            state.unloadTimer = null;
+          }
+          if (opts && opts.user) state.userPlaying = true;
+          if (!state.mounted) {
+            mount(state, opts);
+          } else {
+            if (opts && opts.sound && isControllable(info)) state.sound = true;
+            updatePill(state);
+            applyPlayback(state);
+          }
+          if (state.sound) muteOthers(state);
+        }
+        function unmount(state) {
+          state.sound = false;
+          state.userPlaying = false;
+          state.userTapped = false;
+          buildFacade(state);
+        }
+        function deactivate(state) {
+          state.userPlaying = false;
+          if (!state.mounted) return;
+          if (isControllable(state.info)) {
+            applyPlayback(state);
+          } else if (isVideo(state.info)) {
+            /* Instagram/TikTok/Facebook offer no pause API here, so
+               leaving view unloads the player (after a short grace
+               for scroll jitter); scrolling back replays it. */
+            setDataset(state, "paused");
+            if (state.unloadTimer) clearTimeout(state.unloadTimer);
+            state.unloadTimer = setTimeout(function () {
+              state.unloadTimer = null;
+              if (!state.inView && !state.userPlaying && state.mounted) unmount(state);
+            }, 1200);
+          }
+        }
+        var playObserver = null;
+        var nearObserver = null;
+        if ("IntersectionObserver" in window) {
+          playObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              var state = stateFor(entry.target);
+              if (!state) return;
+              var inter = entry.intersectionRect;
+              var inView = entry.isIntersecting &&
+                (entry.intersectionRatio >= 0.5 ||
+                 (inter && inter.height >= window.innerHeight * 0.55));
+              if (inView && !state.inView) {
+                state.inView = true;
+                activate(state);
+              } else if (!inView && (state.inView || state.userPlaying)) {
+                state.inView = false;
+                deactivate(state);
+              } else {
+                state.inView = inView;
+              }
+            });
+          }, { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] });
+          nearObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              var state = stateFor(entry.target);
+              if (!state) return;
+              /* Far from the viewport: unload the player and keep only
+                 the facade, so history stays light however long the
+                 feed grows. It replays when scrolled back into view. */
+              if (!entry.isIntersecting && state.mounted && !state.inView &&
+                  isVideo(state.info)) {
+                unmount(state);
+              }
+            });
+          }, { rootMargin: "150% 0px 150% 0px", threshold: 0 });
+        }
+        function observe(container) {
+          if (playObserver && nearObserver) {
+            playObserver.observe(container);
+            nearObserver.observe(container);
+          } else {
+            var state = stateFor(container);
+            if (state) {
+              state.inView = true;
+              activate(state);
+            }
+          }
+        }
+        document.addEventListener("visibilitychange", function () {
+          states.forEach(function (state) {
+            if (!state.mounted || !isControllable(state.info)) return;
+            if (document.hidden) {
+              if (state.info.kind === "youtube") youtubeCommand(state, "pauseVideo");
+              else if (state.info.kind === "vimeo") vimeoCommand(state, "pause");
+              else if (state.video) state.video.pause();
+            } else if (shouldPlay(state)) {
+              applyPlayback(state);
+            }
+          });
+        });
+        function onReducedMotionChange() {
+          states.forEach(function (state) {
+            if (state.info.kind === "picture") return;
+            if (reducedMotion()) {
+              if (state.mounted && isVideo(state.info) && !state.userTapped) {
+                unmount(state);
+              } else if (!state.mounted) {
+                buildFacade(state);
+              }
+            } else if (!state.mounted) {
+              buildFacade(state);
+              if (state.inView) activate(state);
+            }
+          });
+        }
+        if (reducedMotionQuery) {
+          if (reducedMotionQuery.addEventListener) {
+            reducedMotionQuery.addEventListener("change", onReducedMotionChange);
+          } else if (reducedMotionQuery.addListener) {
+            reducedMotionQuery.addListener(onReducedMotionChange);
+          }
+        }
+        function refresh(state) {
+          if (state.info.kind === "picture") {
+            var img = state.container.querySelector("img.shared-picture");
+            if (img && !state.container.getAttribute("data-alt")) {
+              img.alt = T("sharedPictureAlt");
+            }
+            return;
+          }
+          if (state.mounted) {
+            updatePill(state);
+            var link = state.container.querySelector(".embed-open a");
+            if (link) link.textContent = T("openOn", { p: state.info.platform });
+          } else {
+            buildFacade(state);
+          }
+        }
+        function render(container, rawUrl) {
+          if (!container) return null;
+          var info = detect(rawUrl || container.getAttribute("data-social-embed") || "");
+          if (!info) {
+            container.innerHTML = "";
+            return null;
+          }
+          var existing = stateFor(container);
+          if (existing && existing.info.url === info.url) {
+            return info;
+          }
+          var state = {
+            container: container, info: info, mounted: false,
+            inView: false, userPlaying: false, userTapped: false,
+            sound: false, stage: null, frame: null, video: null,
+            pill: null, unloadTimer: null, watchTimer: null
+          };
+          container._jesusEmbedState = state;
+          container.setAttribute("data-social-embed", info.url);
+          states.push(state);
+          if (info.kind === "picture") {
+            /* Pictures stay displayed in the post, always. */
+            container.innerHTML = "";
+            var img = document.createElement("img");
+            img.className = "shared-picture";
+            img.src = info.url;
+            img.alt = container.getAttribute("data-alt") || T("sharedPictureAlt");
+            img.loading = "lazy";
+            img.decoding = "async";
+            container.appendChild(img);
+            state.mounted = true;
+            setDataset(state, "displayed");
+            return info;
+          }
+          buildFacade(state);
+          observe(container);
           return info;
         }
         /* Media links inside a post's words display in the post too —
@@ -3369,12 +3883,35 @@
         document.querySelectorAll("[data-social-embed]").forEach(function (el) {
           if (el.getAttribute("data-social-embed")) render(el);
         });
-        document.addEventListener("jesus-lang", function () {
-          document.querySelectorAll("[data-social-embed]").forEach(function (el) {
-            if (el.getAttribute("data-social-embed") && el.querySelector(".embed-facade")) render(el);
+        /* Posts published later (or moved into a post card) join the
+           same live autoplay without a page reload. */
+        if ("MutationObserver" in window && document.body) {
+          var postObserver = new MutationObserver(function (records) {
+            records.forEach(function (record) {
+              record.addedNodes.forEach(function (node) {
+                if (!node || node.nodeType !== 1) return;
+                var found = [];
+                if (node.hasAttribute && node.hasAttribute("data-social-embed")) found.push(node);
+                if (node.querySelectorAll) {
+                  node.querySelectorAll("[data-social-embed]").forEach(function (el) {
+                    found.push(el);
+                  });
+                }
+                found.forEach(function (el) {
+                  if (!stateFor(el) && el.getAttribute("data-social-embed")) render(el);
+                });
+              });
+            });
           });
+          postObserver.observe(document.body, { childList: true, subtree: true });
+        }
+        document.addEventListener("jesus-lang", function () {
+          states.forEach(refresh);
         });
-        window.JesusSocialEmbed = { render: render, detect: detect, enhanceLinks: enhanceLinks };
+        window.JesusSocialEmbed = {
+          render: render, detect: detect, enhanceLinks: enhanceLinks,
+          autoplayEnabled: function () { return !reducedMotion(); }
+        };
       })();
     </script>
     <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
