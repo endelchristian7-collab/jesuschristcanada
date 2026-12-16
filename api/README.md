@@ -3,8 +3,19 @@
 Backend for [jesuschristcanada.com](https://jesuschristcanada.com). The static
 frontend stays on Cloudflare Pages; this small Node.js API runs on **Railway**
 with **Railway Postgres** and is reachable at `api.jesuschristcanada.com`.
-It powers the community wall, prayer requests, church directory, and Stripe
-donations (hosted Checkout — no card details ever touch this server).
+It powers real messaging (groups, teams and DMs), publishing (words,
+pictures, reel/video links), member Christian portfolios, Like/Amen/Save
+reactions and comments, the community wall, prayer requests, the church
+directory, and Stripe donations (hosted Checkout — no card details ever
+touch this server).
+
+Identity is a **display name** (no accounts yet): visitors pick a name,
+which the frontend remembers. Groups and teams are public to read and
+anyone can join; sending to a group/team joins it. **DMs are private** —
+only the two participants can read or send, and DMs never appear in public
+lists. Four starter conversations are seeded on first startup: Prayer
+Group, Bible Study Group, Worship Team, Evangelism Team (each with one
+welcome message from "JESUS platform").
 
 ## Endpoints
 
@@ -21,7 +32,24 @@ donations (hosted Checkout — no card details ever touch this server).
 | POST | `/api/churches` | Register a church `{ name, city, province?, country?, address?, service_times?, contact_email?, website?, company }` (`company` is the honeypot — leave empty; `website` is the church's real site URL) |
 | POST | `/api/donations/checkout` | `{ tier, amount?, email? }` → `{ url }` (Stripe Checkout). Tiers: `bronze` $1.95, `gold` $9.95, `platinum` $24.95, `diamond` $49.95, `premium` $99.95 per month (USD, subscription); `onetime` with `amount` in dollars |
 | POST | `/api/donations/webhook` | Stripe webhook (signature-verified); records donations on `checkout.session.completed`, idempotent per session |
-| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`); requires header `x-admin-key` |
+| GET | `/api/conversations` | `{ groups, teams }` public lists (never DMs); `?kind=group\|team` for one list |
+| POST | `/api/conversations` | Create group/team `{ kind, name, display_name, website }` |
+| POST | `/api/conversations/dm` | Start/reopen a DM `{ display_name, other_name, website }` |
+| GET | `/api/conversations/dm?name=` | My DMs (only where `name` participates) |
+| POST | `/api/conversations/:id/join` | Join a group/team `{ display_name, website }` |
+| GET | `/api/conversations/:id/messages` | Messages, oldest first; DMs require `?name=` of a participant |
+| POST | `/api/conversations/:id/messages` | Send `{ display_name, text, website }`; DM participant check; group/team send auto-joins |
+| GET | `/api/posts` | Published posts, newest first; `?media=1` for the Media gallery |
+| POST | `/api/posts` | Publish `{ author_name?, text?, image_url?, image_data?, media_url?, website }` — at least one of text/picture/media; reel platform auto-detected |
+| GET | `/api/posts/:id/image` | Uploaded picture for a post |
+| GET | `/api/portfolios` | Member Christian portfolios, newest first |
+| POST | `/api/portfolios` | Create `{ name, bio?, picture_url?, picture_data?, instagram?, facebook?, tiktok?, youtube?, website?, blog?, featured_links? (max 3), company }` — socials accept URL or @handle; `company` is the honeypot |
+| GET | `/api/portfolios/:id/picture` | Uploaded portfolio picture |
+| GET | `/api/reactions?keys=a,b` | Like/Amen/Save + comment counts per post key (e.g. `verse-2026-12-16`, `blog-5`, `post-12`) |
+| POST | `/api/reactions` | `{ post_key, kind: like\|amen\|save, action?: add\|remove }` |
+| GET | `/api/comments?post_key=` | Comments for a post key, oldest first |
+| POST | `/api/comments` | Add comment `{ post_key, author_name?, text, website }` |
+| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`); requires header `x-admin-key` |
 
 > **Honeypot note:** every public form includes a hidden field that humans
 > leave empty and bots fill in. It is named `website` on the community,
@@ -29,9 +57,19 @@ donations (hosted Checkout — no card details ever touch this server).
 > `website` is the church's real site URL). The frontend must render these
 > hidden fields and submit them empty.
 
-Cross-cutting: CORS allowlist (site + www), JSON body limit 32 KB,
-security headers, per-IP rate limits (10 submissions / 10 min, 60 taps / min,
-20 checkouts / 10 min), HTML stripped from all text input.
+Cross-cutting: CORS allowlist (site + www), JSON body limit 32 KB
+(700 KB only on `POST /api/posts` and `POST /api/portfolios` for one small
+picture upload), security headers, per-IP rate limits (10 form submissions /
+10 min, 20 publishes / 10 min, 30 messages / min, 60 taps / min,
+20 checkouts / 10 min), HTML stripped from all text input, link fields
+restricted to http(s).
+
+**Picture uploads:** prefer `image_url` / `picture_url`. A small upload may
+instead be sent as `image_data` / `picture_data`: a jpeg/png/webp/gif data
+URI, about 400 KB decoded max. It is stored in the database and served back
+via `/api/posts/:id/image` or `/api/portfolios/:id/picture`; list responses
+carry `image_path` / `picture_path` (prefix with the API origin), never the
+raw data.
 
 If `STRIPE_SECRET_KEY` is not set, the donation endpoints return **503**
 with a clear message and everything else works normally — so the API can go
@@ -97,7 +135,7 @@ Every push to the repo's `main` branch redeploys the API automatically
 5. Enable the **Customer Portal** (Settings → Billing → Customer portal) so
    monthly partners can update cards or cancel themselves.
 
-Note: the ministry is not a CRA-registered charity, so the Give page must
+Note: the ministry is not a CRA-registered charity, so the Support page must
 state plainly that gifts are not tax-deductible and no official receipts are
 issued. Stripe still emails payment receipts.
 

@@ -16,6 +16,11 @@ const TABLES = {
   community: 'community_posts',
   prayers: 'prayer_requests',
   churches: 'churches',
+  posts: 'posts',
+  portfolios: 'portfolios',
+  comments: 'post_comments',
+  conversations: 'conversations',
+  messages: 'messages',
 };
 
 function nowIso() {
@@ -113,6 +118,68 @@ const DDL = {
        mode TEXT,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS conversations (
+       id SERIAL PRIMARY KEY,
+       kind TEXT NOT NULL,
+       name TEXT,
+       is_seed INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT NOT NULL,
+       last_message_at TEXT
+     )`,
+    `CREATE TABLE IF NOT EXISTS conversation_participants (
+       id SERIAL PRIMARY KEY,
+       conversation_id INTEGER NOT NULL,
+       display_name TEXT NOT NULL,
+       name_key TEXT NOT NULL,
+       joined_at TEXT NOT NULL,
+       UNIQUE (conversation_id, name_key)
+     )`,
+    `CREATE TABLE IF NOT EXISTS messages (
+       id SERIAL PRIMARY KEY,
+       conversation_id INTEGER NOT NULL,
+       sender_name TEXT NOT NULL,
+       text TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS posts (
+       id SERIAL PRIMARY KEY,
+       author_name TEXT,
+       text TEXT,
+       image_url TEXT,
+       image_data TEXT,
+       media_url TEXT,
+       media_platform TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS portfolios (
+       id SERIAL PRIMARY KEY,
+       name TEXT NOT NULL,
+       bio TEXT,
+       picture_url TEXT,
+       picture_data TEXT,
+       instagram TEXT,
+       facebook TEXT,
+       tiktok TEXT,
+       youtube TEXT,
+       website TEXT,
+       blog TEXT,
+       featured_links TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS post_reactions (
+       id SERIAL PRIMARY KEY,
+       post_key TEXT NOT NULL,
+       kind TEXT NOT NULL,
+       count INTEGER NOT NULL DEFAULT 0,
+       UNIQUE (post_key, kind)
+     )`,
+    `CREATE TABLE IF NOT EXISTS post_comments (
+       id SERIAL PRIMARY KEY,
+       post_key TEXT NOT NULL,
+       author_name TEXT,
+       text TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -151,6 +218,68 @@ const DDL = {
        mode TEXT,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS conversations (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       kind TEXT NOT NULL,
+       name TEXT,
+       is_seed INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT NOT NULL,
+       last_message_at TEXT
+     )`,
+    `CREATE TABLE IF NOT EXISTS conversation_participants (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       conversation_id INTEGER NOT NULL,
+       display_name TEXT NOT NULL,
+       name_key TEXT NOT NULL,
+       joined_at TEXT NOT NULL,
+       UNIQUE (conversation_id, name_key)
+     )`,
+    `CREATE TABLE IF NOT EXISTS messages (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       conversation_id INTEGER NOT NULL,
+       sender_name TEXT NOT NULL,
+       text TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS posts (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       author_name TEXT,
+       text TEXT,
+       image_url TEXT,
+       image_data TEXT,
+       media_url TEXT,
+       media_platform TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS portfolios (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       name TEXT NOT NULL,
+       bio TEXT,
+       picture_url TEXT,
+       picture_data TEXT,
+       instagram TEXT,
+       facebook TEXT,
+       tiktok TEXT,
+       youtube TEXT,
+       website TEXT,
+       blog TEXT,
+       featured_links TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS post_reactions (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       post_key TEXT NOT NULL,
+       kind TEXT NOT NULL,
+       count INTEGER NOT NULL DEFAULT 0,
+       UNIQUE (post_key, kind)
+     )`,
+    `CREATE TABLE IF NOT EXISTS post_comments (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       post_key TEXT NOT NULL,
+       author_name TEXT,
+       text TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
   ],
 };
 
@@ -160,6 +289,7 @@ function buildAdapter(kind, query, runDdl) {
 
     async init() {
       await runDdl(DDL);
+      await this.seedConversations();
     },
 
     // ---- Community wall ----
@@ -259,10 +389,306 @@ function buildAdapter(kind, query, runDdl) {
       return rows[0] || null;
     },
 
+    // ---- Conversations & messages (groups, teams, DMs) ----
+    async seedConversations() {
+      const seeds = [
+        ['group', 'Prayer Group', 'Welcome to the Prayer Group. Share prayer requests and pray for one another.'],
+        ['group', 'Bible Study Group', 'Welcome to the Bible Study Group. Read the Word together and share what God shows you.'],
+        ['team', 'Worship Team', 'Welcome to the Worship Team. Coordinate worship, music and praise here.'],
+        ['team', 'Evangelism Team', 'Welcome to the Evangelism Team. Plan outreach and share the Good News together.'],
+      ];
+      for (const [kind, name, welcome] of seeds) {
+        const existing = await query(
+          `SELECT id FROM conversations WHERE kind = ? AND name = ? AND is_seed = 1`,
+          [kind, name]
+        );
+        if (existing.length) continue;
+        const rows = await query(
+          `INSERT INTO conversations (kind, name, is_seed, created_at, last_message_at)
+           VALUES (?, ?, 1, ?, ?) RETURNING id`,
+          [kind, name, nowIso(), nowIso()]
+        );
+        const id = rows[0].id;
+        await query(
+          `INSERT INTO conversation_participants
+             (conversation_id, display_name, name_key, joined_at)
+           VALUES (?, ?, ?, ?) ON CONFLICT (conversation_id, name_key) DO NOTHING`,
+          [id, 'JESUS platform', 'jesus platform', nowIso()]
+        );
+        await query(
+          `INSERT INTO messages (conversation_id, sender_name, text, created_at)
+           VALUES (?, ?, ?, ?)`,
+          [id, 'JESUS platform', welcome, nowIso()]
+        );
+      }
+    },
+    async listConversations(kind, limit = 100) {
+      // Public list: groups and teams only. DMs are never listed here.
+      return query(
+        `SELECT c.id, c.kind, c.name, c.is_seed, c.created_at, c.last_message_at,
+                (SELECT COUNT(*) FROM conversation_participants p
+                  WHERE p.conversation_id = c.id) AS participant_count
+           FROM conversations c
+          WHERE c.kind = ?
+          ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
+          LIMIT ?`,
+        [kind, limit]
+      );
+    },
+    async getConversation(id) {
+      const rows = await query(
+        `SELECT c.id, c.kind, c.name, c.is_seed, c.created_at, c.last_message_at,
+                (SELECT COUNT(*) FROM conversation_participants p
+                  WHERE p.conversation_id = c.id) AS participant_count
+           FROM conversations c WHERE c.id = ?`,
+        [id]
+      );
+      return rows[0] || null;
+    },
+    async listParticipants(conversationId) {
+      return query(
+        `SELECT display_name, joined_at FROM conversation_participants
+          WHERE conversation_id = ? ORDER BY id ASC`,
+        [conversationId]
+      );
+    },
+    async isParticipant(conversationId, nameKey) {
+      const rows = await query(
+        `SELECT id FROM conversation_participants
+          WHERE conversation_id = ? AND name_key = ?`,
+        [conversationId, nameKey]
+      );
+      return rows.length > 0;
+    },
+    async joinConversation(conversationId, displayName, nameKey) {
+      await query(
+        `INSERT INTO conversation_participants
+           (conversation_id, display_name, name_key, joined_at)
+         VALUES (?, ?, ?, ?) ON CONFLICT (conversation_id, name_key) DO NOTHING`,
+        [conversationId, displayName, nameKey, nowIso()]
+      );
+      return this.getConversation(conversationId);
+    },
+    async createConversation({ kind, name, displayName, nameKey }) {
+      const rows = await query(
+        `INSERT INTO conversations (kind, name, is_seed, created_at, last_message_at)
+         VALUES (?, ?, 0, ?, NULL) RETURNING id`,
+        [kind, name, nowIso()]
+      );
+      const id = rows[0].id;
+      await this.joinConversation(id, displayName, nameKey);
+      return this.getConversation(id);
+    },
+    async findOrCreateDm(a, b) {
+      // a, b: { displayName, nameKey }
+      const mine = await query(
+        `SELECT c.id FROM conversations c
+           JOIN conversation_participants p ON p.conversation_id = c.id
+          WHERE c.kind = 'dm' AND p.name_key = ?`,
+        [a.nameKey]
+      );
+      for (const row of mine) {
+        if (await this.isParticipant(row.id, b.nameKey)) {
+          return this.getConversation(row.id);
+        }
+      }
+      const rows = await query(
+        `INSERT INTO conversations (kind, name, is_seed, created_at, last_message_at)
+         VALUES ('dm', NULL, 0, ?, NULL) RETURNING id`,
+        [nowIso()]
+      );
+      const id = rows[0].id;
+      await this.joinConversation(id, a.displayName, a.nameKey);
+      await this.joinConversation(id, b.displayName, b.nameKey);
+      return this.getConversation(id);
+    },
+    async listDmsFor(nameKey, limit = 100) {
+      const rows = await query(
+        `SELECT c.id, c.kind, c.name, c.is_seed, c.created_at, c.last_message_at
+           FROM conversations c
+           JOIN conversation_participants p ON p.conversation_id = c.id
+          WHERE c.kind = 'dm' AND p.name_key = ?
+          ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
+          LIMIT ?`,
+        [nameKey, limit]
+      );
+      for (const row of rows) {
+        row.participants = (await this.listParticipants(row.id)).map(
+          (p) => p.display_name
+        );
+      }
+      return rows;
+    },
+    async listMessages(conversationId, limit = 200) {
+      // Oldest first for chat display; take the most recent `limit`.
+      const rows = await query(
+        `SELECT id, conversation_id, sender_name, text, created_at
+           FROM messages WHERE conversation_id = ?
+          ORDER BY id DESC LIMIT ?`,
+        [conversationId, limit]
+      );
+      return rows.reverse();
+    },
+    async createMessage(conversationId, senderName, text) {
+      const rows = await query(
+        `INSERT INTO messages (conversation_id, sender_name, text, created_at)
+         VALUES (?, ?, ?, ?)
+         RETURNING id, conversation_id, sender_name, text, created_at`,
+        [conversationId, senderName, text, nowIso()]
+      );
+      await query(
+        `UPDATE conversations SET last_message_at = ? WHERE id = ?`,
+        [rows[0].created_at, conversationId]
+      );
+      return rows[0];
+    },
+
+    // ---- Publishing posts (words, picture, reel/video link) ----
+    async listPosts(limit = 100, mediaOnly = false) {
+      const where = mediaOnly
+        ? `WHERE image_url IS NOT NULL OR image_data IS NOT NULL OR media_url IS NOT NULL`
+        : '';
+      const rows = await query(
+        `SELECT id, author_name, text, image_url,
+                CASE WHEN image_data IS NULL THEN 0 ELSE 1 END AS has_image,
+                media_url, media_platform, created_at
+           FROM posts ${where} ORDER BY id DESC LIMIT ?`,
+        [limit]
+      );
+      return rows.map((r) => ({
+        ...r,
+        has_image: Boolean(Number(r.has_image)),
+        image_path: Number(r.has_image) ? `/api/posts/${r.id}/image` : null,
+      }));
+    },
+    async createPost(p) {
+      const rows = await query(
+        `INSERT INTO posts
+           (author_name, text, image_url, image_data, media_url, media_platform, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [p.author_name, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, nowIso()]
+      );
+      const all = await this.listPosts(1);
+      return all.find((r) => r.id === rows[0].id) || { id: rows[0].id, created_at: rows[0].created_at };
+    },
+    async getPostImage(id) {
+      const rows = await query(`SELECT image_data FROM posts WHERE id = ?`, [id]);
+      return rows[0] ? rows[0].image_data : null;
+    },
+
+    // ---- Member Christian portfolios ----
+    async listPortfolios(limit = 200) {
+      const rows = await query(
+        `SELECT id, name, bio, picture_url,
+                CASE WHEN picture_data IS NULL THEN 0 ELSE 1 END AS has_picture,
+                instagram, facebook, tiktok, youtube, website, blog,
+                featured_links, created_at
+           FROM portfolios ORDER BY id DESC LIMIT ?`,
+        [limit]
+      );
+      return rows.map((r) => ({
+        ...r,
+        has_picture: Boolean(Number(r.has_picture)),
+        picture_path: Number(r.has_picture) ? `/api/portfolios/${r.id}/picture` : null,
+        featured_links: r.featured_links ? JSON.parse(r.featured_links) : [],
+      }));
+    },
+    async createPortfolio(p) {
+      const rows = await query(
+        `INSERT INTO portfolios
+           (name, bio, picture_url, picture_data, instagram, facebook, tiktok,
+            youtube, website, blog, featured_links, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        [
+          p.name, p.bio, p.picture_url, p.picture_data, p.instagram, p.facebook,
+          p.tiktok, p.youtube, p.website, p.blog,
+          JSON.stringify(p.featured_links || []), nowIso(),
+        ]
+      );
+      const all = await this.listPortfolios(500);
+      return all.find((r) => r.id === rows[0].id) || { id: rows[0].id };
+    },
+    async getPortfolioPicture(id) {
+      const rows = await query(`SELECT picture_data FROM portfolios WHERE id = ?`, [id]);
+      return rows[0] ? rows[0].picture_data : null;
+    },
+
+    // ---- Reactions (Like / Amen / Save) and comments, keyed by post_key ----
+    async getReactions(postKeys) {
+      const out = {};
+      for (const key of postKeys) {
+        out[key] = { like: 0, amen: 0, save: 0, comments: 0 };
+      }
+      if (!postKeys.length) return out;
+      const placeholders = postKeys.map(() => '?').join(', ');
+      const rows = await query(
+        `SELECT post_key, kind, count FROM post_reactions
+          WHERE post_key IN (${placeholders})`,
+        postKeys
+      );
+      for (const r of rows) {
+        if (out[r.post_key] && r.kind in out[r.post_key]) {
+          out[r.post_key][r.kind] = Number(r.count);
+        }
+      }
+      const commentRows = await query(
+        `SELECT post_key, COUNT(*) AS n FROM post_comments
+          WHERE post_key IN (${placeholders}) GROUP BY post_key`,
+        postKeys
+      );
+      for (const r of commentRows) {
+        if (out[r.post_key]) out[r.post_key].comments = Number(r.n);
+      }
+      return out;
+    },
+    async adjustReaction(postKey, kind, delta) {
+      const rows = await query(
+        `SELECT count FROM post_reactions WHERE post_key = ? AND kind = ?`,
+        [postKey, kind]
+      );
+      const next = Math.max(0, (rows.length ? Number(rows[0].count) : 0) + delta);
+      if (rows.length) {
+        await query(
+          `UPDATE post_reactions SET count = ? WHERE post_key = ? AND kind = ?`,
+          [next, postKey, kind]
+        );
+      } else {
+        await query(
+          `INSERT INTO post_reactions (post_key, kind, count) VALUES (?, ?, ?)
+           ON CONFLICT (post_key, kind) DO NOTHING`,
+          [postKey, kind, next]
+        );
+      }
+      return next;
+    },
+    async listComments(postKey, limit = 200) {
+      return query(
+        `SELECT id, post_key, author_name, text, created_at
+           FROM post_comments WHERE post_key = ? ORDER BY id ASC LIMIT ?`,
+        [postKey, limit]
+      );
+    },
+    async createComment({ post_key, author_name, text }) {
+      const rows = await query(
+        `INSERT INTO post_comments (post_key, author_name, text, created_at)
+         VALUES (?, ?, ?, ?)
+         RETURNING id, post_key, author_name, text, created_at`,
+        [post_key, author_name, text, nowIso()]
+      );
+      return rows[0];
+    },
+
     // ---- Admin moderation ----
     async deleteResource(resource, id) {
       const table = TABLES[resource];
       if (!table) return false;
+      if (resource === 'conversations') {
+        await query(`DELETE FROM messages WHERE conversation_id = ?`, [id]);
+        await query(
+          `DELETE FROM conversation_participants WHERE conversation_id = ?`,
+          [id]
+        );
+      }
       const rows = await query(
         `DELETE FROM ${table} WHERE id = ? RETURNING id`,
         [id]

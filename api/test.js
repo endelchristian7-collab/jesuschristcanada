@@ -127,6 +127,135 @@ async function main() {
     });
     check('delete church -> 200', r.status === 200);
 
+    console.log('Messages: seeded groups and teams');
+    r = await call('GET', '/api/conversations');
+    check('seeded groups listed', r.status === 200 && r.json.groups.some((g) => g.name === 'Prayer Group') && r.json.groups.some((g) => g.name === 'Bible Study Group'));
+    check('seeded teams listed', r.json.teams.some((t) => t.name === 'Worship Team') && r.json.teams.some((t) => t.name === 'Evangelism Team'));
+    const prayerGroup = r.json.groups.find((g) => g.name === 'Prayer Group');
+    check('seed flag + participant count', prayerGroup.is_seed === true && prayerGroup.participant_count >= 1);
+
+    r = await call('GET', `/api/conversations/${prayerGroup.id}/messages`);
+    check('seed welcome message present', r.status === 200 && r.json.messages.length >= 1 && r.json.messages[0].sender_name === 'JESUS platform');
+
+    r = await call('POST', '/api/conversations', { kind: 'group', name: 'Youth Fellowship', display_name: 'Marie' });
+    check('create group -> 201', r.status === 201, JSON.stringify(r.json));
+    const groupId = r.json.conversation.id;
+
+    r = await call('POST', '/api/conversations', { kind: 'dm', name: 'Nope', display_name: 'Marie' });
+    check('create kind=dm via group route -> 400', r.status === 400);
+
+    r = await call('POST', `/api/conversations/${groupId}/join`, { display_name: 'Jean' });
+    check('join group -> participant_count 2', r.status === 200 && r.json.conversation.participant_count === 2);
+
+    r = await call('POST', `/api/conversations/${groupId}/messages`, { display_name: 'Jean', text: 'Bonjour <i>tout le monde</i>!' });
+    check('send group message -> 201, HTML stripped', r.status === 201 && r.json.message.text === 'Bonjour tout le monde!');
+
+    r = await call('POST', `/api/conversations/${groupId}/messages`, { display_name: 'New Person', text: 'Hello, joining by sending.' });
+    check('sending auto-joins group', r.status === 201);
+    r = await call('GET', `/api/conversations/${groupId}/messages`);
+    check('group messages listed oldest first', r.json.messages.length === 2 && r.json.participants === undefined || r.json.conversation.participants.length === 3);
+
+    console.log('Messages: DMs are private');
+    r = await call('POST', '/api/conversations/dm', { display_name: 'Marie', other_name: 'Jean' });
+    check('start DM -> 201', r.status === 201, JSON.stringify(r.json));
+    const dmId = r.json.conversation.id;
+    check('DM participants listed for participants', r.json.conversation.participants.includes('Marie') && r.json.conversation.participants.includes('Jean'));
+
+    r = await call('POST', '/api/conversations/dm', { display_name: 'jean', other_name: 'MARIE' });
+    check('reopening DM returns same conversation', r.status === 201 && r.json.conversation.id === dmId);
+
+    r = await call('POST', `/api/conversations/${dmId}/messages`, { display_name: 'Marie', text: 'Private hello' });
+    check('participant can send DM', r.status === 201);
+    r = await call('POST', `/api/conversations/${dmId}/messages`, { display_name: 'Stranger', text: 'Let me in' });
+    check('non-participant cannot send DM -> 403', r.status === 403);
+    r = await call('GET', `/api/conversations/${dmId}/messages?name=Stranger`);
+    check('non-participant cannot read DM -> 403', r.status === 403);
+    r = await call('GET', `/api/conversations/${dmId}/messages?name=Jean`);
+    check('participant can read DM', r.status === 200 && r.json.messages.length === 1);
+    r = await call('GET', '/api/conversations');
+    check('DMs never in public list', !JSON.stringify(r.json).includes('Private hello') && ![...(r.json.groups||[]), ...(r.json.teams||[])].some((c) => c.kind === 'dm'));
+    r = await call('GET', '/api/conversations/dm?name=Marie');
+    check('my DM list shows the DM', r.status === 200 && r.json.conversations.some((c) => c.id === dmId));
+    r = await call('GET', '/api/conversations/dm?name=Stranger');
+    check('stranger DM list is empty', r.status === 200 && r.json.conversations.length === 0);
+    r = await call('POST', `/api/conversations/${dmId}/join`, { display_name: 'Stranger' });
+    check('cannot join a DM -> 403', r.status === 403);
+
+    console.log('Publishing posts');
+    r = await call('POST', '/api/posts', { author_name: 'Marie', text: 'A word for today', media_url: 'https://www.instagram.com/reel/abc123/' });
+    check('post with reel link -> 201 + platform detected', r.status === 201 && r.json.post.media_platform === 'instagram', JSON.stringify(r.json));
+    const reelPostId = r.json.post.id;
+
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    r = await call('POST', '/api/posts', { author_name: 'Jean', text: 'Picture post', image_data: tinyPng });
+    check('post with picture upload -> 201 + image_path', r.status === 201 && r.json.post.image_path === `/api/posts/${r.json.post.id}/image` && !('image_data' in r.json.post), JSON.stringify(r.json));
+    const picPostId = r.json.post.id;
+
+    const imgRes = await fetch(`${base}/api/posts/${picPostId}/image`);
+    check('uploaded picture served as image/png', imgRes.status === 200 && (imgRes.headers.get('content-type') || '').includes('image/png'));
+
+    r = await call('POST', '/api/posts', { author_name: 'Nobody' });
+    check('empty post -> 400', r.status === 400);
+    r = await call('POST', '/api/posts', { text: 'bad link', media_url: 'javascript:alert(1)' });
+    check('non-http media_url -> 400', r.status === 400);
+    r = await call('POST', '/api/posts', { text: 'spam', website: 'http://spam.example' });
+    check('post honeypot -> 400', r.status === 400);
+
+    r = await call('GET', '/api/posts?media=1');
+    check('media gallery lists media posts', r.status === 200 && r.json.posts.length === 2);
+    r = await call('GET', '/api/posts');
+    check('posts listed newest first', r.json.posts[0].id === picPostId);
+
+    console.log('Portfolios');
+    r = await call('POST', '/api/portfolios', {
+      name: 'Marie Grace',
+      bio: 'Worship leader',
+      instagram: '@mariegrace',
+      tiktok: 'mariegrace',
+      youtube: 'https://youtube.com/@mariegrace',
+      website: 'https://example.org',
+      blog: 'https://example.org/blog',
+      featured_links: ['https://www.tiktok.com/@mariegrace/video/123'],
+    });
+    check('create portfolio -> 201, handles expanded', r.status === 201 && r.json.portfolio.instagram === 'https://www.instagram.com/mariegrace' && r.json.portfolio.tiktok === 'https://www.tiktok.com/@mariegrace', JSON.stringify(r.json));
+    check('featured link platform detected', r.json.portfolio.featured_links[0].platform === 'tiktok');
+    const portfolioId = r.json.portfolio.id;
+
+    r = await call('POST', '/api/portfolios', { name: 'Spam', company: 'filled' });
+    check('portfolio honeypot (company) -> 400', r.status === 400);
+    r = await call('GET', '/api/portfolios');
+    check('portfolios listed', r.status === 200 && r.json.portfolios.length === 1);
+
+    console.log('Reactions and comments');
+    r = await call('POST', '/api/reactions', { post_key: `post-${reelPostId}`, kind: 'like' });
+    check('like -> count 1', r.status === 200 && r.json.count === 1);
+    r = await call('POST', '/api/reactions', { post_key: `post-${reelPostId}`, kind: 'amen' });
+    check('amen -> count 1', r.status === 200 && r.json.count === 1);
+    r = await call('POST', '/api/reactions', { post_key: `post-${reelPostId}`, kind: 'like', action: 'remove' });
+    check('unlike -> count 0', r.status === 200 && r.json.count === 0);
+    r = await call('POST', '/api/reactions', { post_key: 'bad key!', kind: 'like' });
+    check('invalid post_key -> 400', r.status === 400);
+
+    r = await call('POST', '/api/comments', { post_key: `post-${reelPostId}`, author_name: 'Jean', text: 'Amen! <b>Glory</b>' });
+    check('comment -> 201, HTML stripped', r.status === 201 && r.json.comment.text === 'Amen! Glory');
+    const commentId = r.json.comment.id;
+    r = await call('GET', `/api/comments?post_key=post-${reelPostId}`);
+    check('comments listed', r.status === 200 && r.json.comments.length === 1);
+    r = await call('GET', `/api/reactions?keys=post-${reelPostId},verse-2026-12-16`);
+    check('reaction summary incl. comment count + zeros', r.json.reactions[`post-${reelPostId}`].amen === 1 && r.json.reactions[`post-${reelPostId}`].comments === 1 && r.json.reactions['verse-2026-12-16'].like === 0);
+
+    console.log('Admin moderation (new resources)');
+    r = await call('DELETE', `/api/admin/comments/${commentId}`, undefined, { 'x-admin-key': 'test-admin-key' });
+    check('delete comment -> 200', r.status === 200);
+    r = await call('DELETE', `/api/admin/posts/${picPostId}`, undefined, { 'x-admin-key': 'test-admin-key' });
+    check('delete post -> 200', r.status === 200);
+    r = await call('DELETE', `/api/admin/portfolios/${portfolioId}`, undefined, { 'x-admin-key': 'test-admin-key' });
+    check('delete portfolio -> 200', r.status === 200);
+    r = await call('DELETE', `/api/admin/conversations/${groupId}`, undefined, { 'x-admin-key': 'test-admin-key' });
+    check('delete conversation (cascades) -> 200', r.status === 200);
+    r = await call('GET', `/api/conversations/${groupId}/messages`);
+    check('deleted conversation is gone', r.status === 404);
+
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
       headers: { Origin: 'https://jesuschristcanada.com' },

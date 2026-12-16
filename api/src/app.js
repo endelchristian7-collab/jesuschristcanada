@@ -29,6 +29,87 @@ function optionalText(value, maxLen) {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const POST_KEY_RE = /^[a-z0-9][a-z0-9:_-]{0,79}$/i;
+
+// Display-name identity (no accounts yet): compare names case-insensitively.
+function nameKeyOf(displayName) {
+  return String(displayName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// Only http(s) URLs are accepted for links/media. Returns cleaned URL or null;
+// returns undefined when a non-empty value is invalid.
+function cleanUrl(value, maxLen = 500) {
+  const text = cleanText(value);
+  if (!text) return null;
+  if (text.length > maxLen) return undefined;
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+  return url.toString();
+}
+
+// Social link: full URL, or a bare handle/@handle expanded to the platform URL.
+function cleanSocial(value, baseUrl) {
+  const text = cleanText(value);
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) return cleanUrl(text);
+  const handle = text.replace(/^@/, '');
+  if (!/^[A-Za-z0-9._-]{1,60}$/.test(handle)) return undefined;
+  return baseUrl + handle;
+}
+
+function detectMediaPlatform(url) {
+  if (!url) return null;
+  let host = '';
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (host.includes('youtube.com') || host.includes('youtu.be')) return 'youtube';
+  if (host.includes('instagram.com')) return 'instagram';
+  if (host.includes('facebook.com') || host.includes('fb.watch')) return 'facebook';
+  if (host.includes('tiktok.com')) return 'tiktok';
+  return 'link';
+}
+
+// Small picture upload as a data URI (jpeg/png/webp/gif, ~400 KB decoded max).
+// Preferred route is image_url; uploads are capped and served back through
+// GET /api/posts/:id/image (or the portfolio picture route), never in lists.
+const IMAGE_DATA_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+function cleanImageData(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') return undefined;
+  if (value.length > 550000 || !IMAGE_DATA_RE.test(value)) return undefined;
+  return value;
+}
+
+function parseId(value) {
+  const id = Number.parseInt(value, 10);
+  return Number.isInteger(id) && id >= 1 ? id : null;
+}
+
+// Serialize a conversation row (pg returns COUNT as a string).
+function publicConversation(row, participants) {
+  if (!row) return null;
+  const out = {
+    id: row.id,
+    kind: row.kind,
+    name: row.name,
+    is_seed: Boolean(Number(row.is_seed)),
+    participant_count:
+      row.participant_count === undefined ? undefined : Number(row.participant_count),
+    created_at: row.created_at,
+    last_message_at: row.last_message_at,
+  };
+  if (participants) out.participants = participants;
+  return out;
+}
+
 
 // Simple in-memory per-IP rate limiter (fixed window buckets).
 function rateLimit({ windowMs, max, message }) {
@@ -157,6 +238,9 @@ function createApp(db) {
     })
   );
 
+  // Publishing/portfolio forms may carry one small picture upload (capped in
+  // cleanImageData); every other endpoint keeps the tight 32 KB limit.
+  app.use(['/api/posts', '/api/portfolios'], express.json({ limit: '700kb' }));
   app.use(express.json({ limit: '32kb' }));
 
   const createLimit = rateLimit({
@@ -166,6 +250,16 @@ function createApp(db) {
   });
   const tapLimit = rateLimit({ windowMs: 60 * 1000, max: 60 });
   const checkoutLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 20 });
+  const messageLimit = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    message: 'Too many messages. Please slow down a little.',
+  });
+  const publishLimit = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+    message: 'Too many submissions. Please wait a few minutes and try again.',
+  });
 
   // Honeypot: real visitors never fill the hidden field. Default field is
   // "website"; the church form uses "company" because "website" there is the
@@ -307,6 +401,404 @@ function createApp(db) {
     })
   );
 
+  // ---- Messages: groups, teams, DMs ----
+  // Identity is a display name (no accounts yet). Groups/teams are public to
+  // read; DMs are only readable/sendable by their two participants and never
+  // appear in public lists.
+  function requireDisplayName(req, res, field = 'display_name') {
+    const displayName = optionalText(req.body && req.body[field], 60);
+    if (!displayName) {
+      res.status(400).json({ error: 'Your display name is required (max 60 characters).' });
+      return null;
+    }
+    return displayName;
+  }
+
+  app.get(
+    '/api/conversations',
+    wrap(async (req, res) => {
+      const kind = cleanText(req.query.kind).toLowerCase();
+      if (kind && !['group', 'team'].includes(kind)) {
+        return res.status(400).json({ error: 'kind must be group or team.' });
+      }
+      if (kind) {
+        const rows = await db.listConversations(kind, 100);
+        return res.json({ conversations: rows.map((r) => publicConversation(r)) });
+      }
+      const [groups, teams] = await Promise.all([
+        db.listConversations('group', 100),
+        db.listConversations('team', 100),
+      ]);
+      res.json({
+        groups: groups.map((r) => publicConversation(r)),
+        teams: teams.map((r) => publicConversation(r)),
+      });
+    })
+  );
+
+  app.post(
+    '/api/conversations',
+    createLimit,
+    honeypot(),
+    wrap(async (req, res) => {
+      const kind = cleanText(req.body && req.body.kind).toLowerCase();
+      if (!['group', 'team'].includes(kind)) {
+        return res.status(400).json({ error: 'kind must be group or team.' });
+      }
+      const name = cleanText(req.body.name);
+      if (name.length < 2 || name.length > 80) {
+        return res.status(400).json({ error: 'Name is required (2-80 characters).' });
+      }
+      const displayName = requireDisplayName(req, res);
+      if (!displayName) return;
+      const conversation = await db.createConversation({
+        kind,
+        name,
+        displayName,
+        nameKey: nameKeyOf(displayName),
+      });
+      res.status(201).json({ conversation: publicConversation(conversation) });
+    })
+  );
+
+  // Start (or reopen) a DM between two display names.
+  app.post(
+    '/api/conversations/dm',
+    publishLimit,
+    honeypot(),
+    wrap(async (req, res) => {
+      const displayName = requireDisplayName(req, res);
+      if (!displayName) return;
+      const otherName = optionalText(req.body.other_name, 60);
+      if (!otherName) {
+        return res.status(400).json({ error: 'other_name is required (max 60 characters).' });
+      }
+      if (nameKeyOf(displayName) === nameKeyOf(otherName)) {
+        return res.status(400).json({ error: 'You cannot DM yourself.' });
+      }
+      const conversation = await db.findOrCreateDm(
+        { displayName, nameKey: nameKeyOf(displayName) },
+        { displayName: otherName, nameKey: nameKeyOf(otherName) }
+      );
+      const participants = (await db.listParticipants(conversation.id)).map(
+        (p) => p.display_name
+      );
+      res.status(201).json({ conversation: publicConversation(conversation, participants) });
+    })
+  );
+
+  // My DMs (only conversations where this display name participates).
+  app.get(
+    '/api/conversations/dm',
+    wrap(async (req, res) => {
+      const name = optionalText(req.query.name, 60);
+      if (!name) return res.status(400).json({ error: 'name query parameter is required.' });
+      const rows = await db.listDmsFor(nameKeyOf(name), 100);
+      res.json({
+        conversations: rows.map((r) => publicConversation(r, r.participants)),
+      });
+    })
+  );
+
+  app.post(
+    '/api/conversations/:id/join',
+    publishLimit,
+    honeypot(),
+    wrap(async (req, res) => {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'Invalid conversation id.' });
+      const conversation = await db.getConversation(id);
+      if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+      if (conversation.kind === 'dm') {
+        return res.status(403).json({ error: 'Direct messages are private.' });
+      }
+      const displayName = requireDisplayName(req, res);
+      if (!displayName) return;
+      const joined = await db.joinConversation(id, displayName, nameKeyOf(displayName));
+      res.json({ conversation: publicConversation(joined) });
+    })
+  );
+
+  app.get(
+    '/api/conversations/:id/messages',
+    wrap(async (req, res) => {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'Invalid conversation id.' });
+      const conversation = await db.getConversation(id);
+      if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+      if (conversation.kind === 'dm') {
+        const name = optionalText(req.query.name, 60);
+        if (!name || !(await db.isParticipant(id, nameKeyOf(name)))) {
+          return res.status(403).json({ error: 'Direct messages are private.' });
+        }
+      }
+      const participants = (await db.listParticipants(id)).map((p) => p.display_name);
+      res.json({
+        conversation: publicConversation(conversation, participants),
+        messages: await db.listMessages(id, 200),
+      });
+    })
+  );
+
+  app.post(
+    '/api/conversations/:id/messages',
+    messageLimit,
+    honeypot(),
+    wrap(async (req, res) => {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'Invalid conversation id.' });
+      const conversation = await db.getConversation(id);
+      if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+      const displayName =
+        optionalText(req.body && (req.body.display_name || req.body.sender_name), 60);
+      if (!displayName) {
+        return res.status(400).json({ error: 'Your display name is required (max 60 characters).' });
+      }
+      const text = cleanText(req.body.text || req.body.message);
+      if (text.length < 1 || text.length > 2000) {
+        return res.status(400).json({ error: 'Message is required (1-2000 characters).' });
+      }
+      if (conversation.kind === 'dm') {
+        if (!(await db.isParticipant(id, nameKeyOf(displayName)))) {
+          return res.status(403).json({ error: 'Direct messages are private.' });
+        }
+      } else {
+        // Sending to a group/team joins it.
+        await db.joinConversation(id, displayName, nameKeyOf(displayName));
+      }
+      const message = await db.createMessage(id, displayName, text);
+      res.status(201).json({ message });
+    })
+  );
+
+  // ---- Publishing: posts with words, picture, reel/video link ----
+  app.get(
+    '/api/posts',
+    wrap(async (req, res) => {
+      const mediaOnly = ['1', 'true'].includes(cleanText(req.query.media).toLowerCase());
+      res.json({ posts: await db.listPosts(100, mediaOnly) });
+    })
+  );
+
+  app.post(
+    '/api/posts',
+    publishLimit,
+    honeypot(),
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const text = optionalText(body.text || body.message, 2000);
+      const imageUrl = cleanUrl(body.image_url);
+      if (imageUrl === undefined) {
+        return res.status(400).json({ error: 'image_url must be a valid http(s) URL.' });
+      }
+      const imageData = cleanImageData(body.image_data);
+      if (imageData === undefined) {
+        return res.status(400).json({
+          error: 'image_data must be a jpeg/png/webp/gif data URI under about 400 KB. Prefer image_url for larger pictures.',
+        });
+      }
+      const mediaUrl = cleanUrl(body.media_url || body.video_url);
+      if (mediaUrl === undefined) {
+        return res.status(400).json({ error: 'media_url must be a valid http(s) URL.' });
+      }
+      if (!text && !imageUrl && !imageData && !mediaUrl) {
+        return res.status(400).json({
+          error: 'Share at least one of: text, image_url/image_data, media_url (reel/video link).',
+        });
+      }
+      const post = await db.createPost({
+        author_name: optionalText(body.author_name || body.name, 60),
+        text,
+        image_url: imageUrl,
+        image_data: imageData,
+        media_url: mediaUrl,
+        media_platform: detectMediaPlatform(mediaUrl),
+      });
+      res.status(201).json({ post });
+    })
+  );
+
+  app.get(
+    '/api/posts/:id/image',
+    wrap(async (req, res) => {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'Invalid post id.' });
+      const data = await db.getPostImage(id);
+      if (!data) return res.status(404).json({ error: 'No uploaded image for this post.' });
+      const match = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(data);
+      if (!match) return res.status(404).json({ error: 'No uploaded image for this post.' });
+      res.set({
+        'Content-Type': match[1],
+        'Cache-Control': 'public, max-age=86400',
+      });
+      res.send(Buffer.from(match[2], 'base64'));
+    })
+  );
+
+  // ---- Member Christian portfolios ----
+  // Honeypot is "company": "website" is the member's real site URL here.
+  app.get(
+    '/api/portfolios',
+    wrap(async (req, res) => {
+      res.json({ portfolios: await db.listPortfolios(200) });
+    })
+  );
+
+  app.post(
+    '/api/portfolios',
+    publishLimit,
+    honeypot('company'),
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const name = cleanText(body.name);
+      if (name.length < 1 || name.length > 80) {
+        return res.status(400).json({ error: 'Name is required (max 80 characters).' });
+      }
+      const pictureUrl = cleanUrl(body.picture_url);
+      if (pictureUrl === undefined) {
+        return res.status(400).json({ error: 'picture_url must be a valid http(s) URL.' });
+      }
+      const pictureData = cleanImageData(body.picture_data);
+      if (pictureData === undefined) {
+        return res.status(400).json({
+          error: 'picture_data must be a jpeg/png/webp/gif data URI under about 400 KB. Prefer picture_url.',
+        });
+      }
+      const socials = {
+        instagram: cleanSocial(body.instagram, 'https://www.instagram.com/'),
+        facebook: cleanSocial(body.facebook, 'https://www.facebook.com/'),
+        tiktok: cleanSocial(body.tiktok, 'https://www.tiktok.com/@'),
+        youtube: cleanSocial(body.youtube, 'https://www.youtube.com/@'),
+      };
+      for (const [field, value] of Object.entries(socials)) {
+        if (value === undefined) {
+          return res.status(400).json({ error: `${field} must be a valid URL or handle.` });
+        }
+      }
+      const website = cleanUrl(body.website);
+      if (website === undefined) {
+        return res.status(400).json({ error: 'website must be a valid http(s) URL.' });
+      }
+      const blog = cleanUrl(body.blog);
+      if (blog === undefined) {
+        return res.status(400).json({ error: 'blog must be a valid http(s) URL.' });
+      }
+      let featured = [];
+      if (body.featured_links !== undefined) {
+        if (!Array.isArray(body.featured_links) || body.featured_links.length > 3) {
+          return res.status(400).json({ error: 'featured_links must be an array of up to 3 URLs.' });
+        }
+        for (const link of body.featured_links) {
+          const cleaned = cleanUrl(link);
+          if (!cleaned) {
+            return res.status(400).json({ error: 'featured_links must be valid http(s) URLs.' });
+          }
+          featured.push({ url: cleaned, platform: detectMediaPlatform(cleaned) });
+        }
+      }
+      const portfolio = await db.createPortfolio({
+        name,
+        bio: optionalText(body.bio, 1000),
+        picture_url: pictureUrl,
+        picture_data: pictureData,
+        ...socials,
+        website,
+        blog,
+        featured_links: featured,
+      });
+      res.status(201).json({ portfolio });
+    })
+  );
+
+  app.get(
+    '/api/portfolios/:id/picture',
+    wrap(async (req, res) => {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'Invalid portfolio id.' });
+      const data = await db.getPortfolioPicture(id);
+      const match = data && /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(data);
+      if (!match) return res.status(404).json({ error: 'No uploaded picture for this portfolio.' });
+      res.set({
+        'Content-Type': match[1],
+        'Cache-Control': 'public, max-age=86400',
+      });
+      res.send(Buffer.from(match[2], 'base64'));
+    })
+  );
+
+  // ---- Reactions (Like / Amen / Save) and comments, keyed by post_key ----
+  // post_key examples: "verse-2026-12-16", "blog-5", "post-12".
+  app.get(
+    '/api/reactions',
+    wrap(async (req, res) => {
+      const keys = cleanText(req.query.keys)
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean)
+        .slice(0, 100);
+      if (!keys.length || keys.some((k) => !POST_KEY_RE.test(k))) {
+        return res.status(400).json({ error: 'keys must be a comma-separated list of post keys.' });
+      }
+      res.json({ reactions: await db.getReactions(keys) });
+    })
+  );
+
+  app.post(
+    '/api/reactions',
+    tapLimit,
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const postKey = cleanText(body.post_key);
+      const kind = cleanText(body.kind).toLowerCase();
+      const action = cleanText(body.action || 'add').toLowerCase();
+      if (!POST_KEY_RE.test(postKey)) {
+        return res.status(400).json({ error: 'Invalid post_key.' });
+      }
+      if (!['like', 'amen', 'save'].includes(kind)) {
+        return res.status(400).json({ error: 'kind must be like, amen or save.' });
+      }
+      if (!['add', 'remove'].includes(action)) {
+        return res.status(400).json({ error: 'action must be add or remove.' });
+      }
+      const count = await db.adjustReaction(postKey, kind, action === 'add' ? 1 : -1);
+      res.json({ post_key: postKey, kind, count });
+    })
+  );
+
+  app.get(
+    '/api/comments',
+    wrap(async (req, res) => {
+      const postKey = cleanText(req.query.post_key);
+      if (!POST_KEY_RE.test(postKey)) {
+        return res.status(400).json({ error: 'Invalid post_key.' });
+      }
+      res.json({ comments: await db.listComments(postKey, 200) });
+    })
+  );
+
+  app.post(
+    '/api/comments',
+    publishLimit,
+    honeypot(),
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const postKey = cleanText(body.post_key);
+      if (!POST_KEY_RE.test(postKey)) {
+        return res.status(400).json({ error: 'Invalid post_key.' });
+      }
+      const text = cleanText(body.text || body.message);
+      if (text.length < 1 || text.length > 1000) {
+        return res.status(400).json({ error: 'Comment is required (1-1000 characters).' });
+      }
+      const comment = await db.createComment({
+        post_key: postKey,
+        author_name: optionalText(body.author_name || body.name, 60),
+        text,
+      });
+      res.status(201).json({ comment });
+    })
+  );
+
   // ---- Donations (Stripe Checkout, hosted) ----
   app.post(
     '/api/donations/checkout',
@@ -387,7 +879,7 @@ function createApp(db) {
         return res.status(401).json({ error: 'Unauthorized.' });
       }
       const { resource } = req.params;
-      if (!['community', 'prayers', 'churches'].includes(resource)) {
+      if (!['community', 'prayers', 'churches', 'posts', 'portfolios', 'comments', 'conversations', 'messages'].includes(resource)) {
         return res.status(400).json({ error: 'Unknown resource.' });
       }
       const id = Number.parseInt(req.params.id, 10);
