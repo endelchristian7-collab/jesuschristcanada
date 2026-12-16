@@ -344,12 +344,16 @@ async function main() {
         await db.upsertDiscoverySource({ ...src, enabled: false });
       }
     }
+    // Spotify rotation: each media run reserves 1 of cap 2 for the
+    // next unposted pool item, so 1 video + 1 Spotify song/playlist.
     let summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
-    check('discovery run adds 2 posts (cap 1/source, 2/run)', summary.added === 2 && summary.cap_total === 2 && summary.cap_per_source === 1, JSON.stringify(summary));
+    check('discovery run adds 2 posts (cap 2 = 1 video + 1 Spotify)', summary.added === 2 && summary.youtube_added === 1 && summary.spotify_added === 1 && summary.spotify_items[0].title === 'WorshipNow' && summary.cap_total === 2 && summary.cap_per_source === 1, JSON.stringify(summary));
     summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
-    check('discovery: next 10-min run adds next older per source', summary.added === 2, JSON.stringify(summary));
+    check('discovery: next 10-min run adds next video + next Spotify', summary.added === 2 && summary.spotify_items[0].title === 'Praise and Worship', JSON.stringify(summary));
     summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
-    check('discovery dedupe: exhausted run adds 0', summary.added === 0 && summary.skipped >= 2, JSON.stringify(summary));
+    check('discovery: third run rotates Spotify pool in order', summary.added === 2 && summary.spotify_items[0].title === 'This Is Elevation Worship', JSON.stringify(summary));
+    summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
+    check('discovery: fourth run shares last fixture video + Spotify', summary.added === 2 && summary.youtube_added === 1 && summary.spotify_added === 1, JSON.stringify(summary));
     // Standing content rule purge: seed a blocked discovery post +
     // a user post with the same words; purge removes only discovery.
     await db.createDiscoveryPost({ platform: 'youtube', external_id: 'vidBlocked1', url: 'https://www.youtube.com/watch?v=vidBlocked1', title: "Jacob's Tears | Short Official Trailer | Holocaust, Faith & Antisemitism", author_name: 'Vision Video', image_url: null, source_id: null, category: 'movies' });
@@ -364,10 +368,11 @@ async function main() {
     check('content rule: Vision Video source disabled', srcAfter.find((x) => x.handle === '@visionvideo').enabled === false);
     r = await call('GET', '/api/posts?media=1');
     const discovered = r.json.posts.filter((x) => x.source === 'discovery' && x.media_platform === 'youtube');
-    check('discovered posts in media list (2 runs x 2)', discovered.length === 4 && discovered.some((x) => x.media_url.includes('vidNewest01') && x.author_name === 'Test Worship'), JSON.stringify(discovered.map((x) => x.media_url)));
+    check('discovered posts in media list (4 runs x 1 video)', discovered.length === 4 && discovered.some((x) => x.media_url.includes('vidNewest01') && x.author_name === 'Test Worship'), JSON.stringify(discovered.map((x) => x.media_url)));
     check('discovered worship post categorized worship', discovered.find((x) => x.media_url.includes('vidNewest01')).category === 'worship');
     const spotifySeeds = r.json.posts.filter((x) => x.media_platform === 'spotify');
-    check('spotify seeds shared once (playlists + podcast)', spotifySeeds.length === discovery.SEED_SPOTIFY_ITEMS.length && spotifySeeds.some((x) => x.category === 'podcast') && spotifySeeds.some((x) => x.category === 'worship'), JSON.stringify(spotifySeeds.map((x) => x.text)));
+    check('spotify pool rotating (4 shared, worship, deduped ids)', spotifySeeds.length === 4 && spotifySeeds.every((x) => x.category === 'worship') && new Set(spotifySeeds.map((x) => x.media_url)).size === 4, JSON.stringify(spotifySeeds.map((x) => x.text)));
+    check('spotify pool: verified songs/playlists, unique type:id', discovery.SPOTIFY_POOL.length === 19 && discovery.SPOTIFY_POOL.some((x) => x.type === 'track' && x.title === 'The Blessing (Live)') && discovery.SPOTIFY_POOL.some((x) => x.type === 'track' && x.title === 'Holy Forever') && new Set(discovery.SPOTIFY_POOL.map((x) => `${x.type}:${x.id}`)).size === discovery.SPOTIFY_POOL.length && discovery.SPOTIFY_POOL.every((x) => /^[A-Za-z0-9]{22}$/.test(x.id) && !discovery.isBlockedContent({ title: x.title, author_name: x.author_name })));
 
     r = await call('POST', '/api/discovery/run', {});
     check('discovery run without admin key -> 401', r.status === 401);
@@ -436,11 +441,11 @@ async function main() {
         .replaceAll('vidNewest01', 'vidMovie001').replace('Praise &amp; Worship Live', 'Jesus Full Christian Movie')
         .replaceAll('vidOlder002', 'vidFeed0001').replace('Morning Prayer', 'Hope and Faith in Jesus');
       summary = await discovery.runDiscovery(db, { mode: 'feed', fetchImpl: async () => ({ ok: true, text: async () => feedFixture }) });
-      check('feed run: adds inspiring post, skips movie (media cadence)', summary.mode === 'feed' && summary.added === 1, JSON.stringify(summary));
+      check('feed run: inspiring post + 1 Spotify in cap 4, skips movie', summary.mode === 'feed' && summary.added === 2 && summary.youtube_added === 1 && summary.spotify_added === 1, JSON.stringify(summary));
       const feedPosts = await db.listPosts(100);
       check('feed run: movie not shared hourly, faith post shared', !feedPosts.some((x) => (x.media_url || '').includes('vidMovie001')) && feedPosts.some((x) => (x.media_url || '').includes('vidFeed0001')));
       summary = await discovery.runDiscovery(db, { mode: 'feed', fetchImpl: async () => ({ ok: true, text: async () => feedFixture }) });
-      check('feed run: dedupe, second hourly run adds 0', summary.added === 0, JSON.stringify(summary));
+      check('feed run: video dedupe, Spotify still rotates (no dup)', summary.added === 1 && summary.youtube_added === 0 && summary.spotify_added === 1, JSON.stringify(summary));
     }
     r = await call('GET', '/api/discovery/sources');
     check('sources response carries feed/media schedule', r.json.schedule && r.json.schedule.feed_hours === 1 && r.json.schedule.media_minutes === 10 && r.json.schedule.media_hours === 0.1667 && r.json.schedule.media_cap_total === 2, JSON.stringify(r.json.schedule));
@@ -527,6 +532,19 @@ async function main() {
     const fakeOembed = async () => ({ ok: true, json: async () => ({ title: 'WorshipNow', thumbnail_url: 'https://i.scdn.co/image/x' }) });
     const spotifyValidated = await discovery.validateSocialLink(spotifyLink, { fetchImpl: fakeOembed });
     check('Spotify oEmbed validation', spotifyValidated.ok && spotifyValidated.validation === 'oembed' && spotifyValidated.title === 'WorshipNow');
+    const spotifyTrackLink = discovery.detectSocialLink('https://open.spotify.com/track/5O306r2a9Nl7rm5ZlaTqka');
+    check('detect Spotify track + playable embed URL', spotifyTrackLink.embed_url === 'https://open.spotify.com/embed/track/5O306r2a9Nl7rm5ZlaTqka' && discovery.spotifyEmbedUrl(discovery.SPOTIFY_POOL.find((x) => x.type === 'track')) === spotifyTrackLink.embed_url);
+    {
+      // Exhaustion: share the rest of the pool, then rotation adds
+      // nothing and never duplicates; Music keeps every item.
+      const before = (await db.listPosts(500)).filter((x) => x.media_platform === 'spotify').length;
+      const sharedRest = await discovery.rotateSpotifyPool(db, 100);
+      const afterPosts = (await db.listPosts(500)).filter((x) => x.media_platform === 'spotify');
+      check('spotify pool exhaustion: all shared once, no duplicates', before + sharedRest.length === discovery.SPOTIFY_POOL.length && afterPosts.length === discovery.SPOTIFY_POOL.length && new Set(afterPosts.map((x) => x.media_url)).size === discovery.SPOTIFY_POOL.length && afterPosts.some((x) => x.category === 'podcast') && afterPosts.filter((x) => x.category === 'worship').length === discovery.SPOTIFY_POOL.length - 1, JSON.stringify({ before, shared: sharedRest.length, after: afterPosts.length }));
+      check('spotify pool exhausted: next is null, rotate adds 0', (await discovery.nextSpotifyPoolItem(db)) === null && (await discovery.rotateSpotifyPool(db, 1)).length === 0 && (await discovery.seedSpotifyItems(db)) === 0);
+      summary = await discovery.runDiscovery(db, { mode: 'media', fetchImpl: async () => ({ ok: true, text: async () => '<feed></feed>' }) });
+      check('spotify exhausted: media run honest, cap returns to videos', summary.spotify_added === 0 && summary.spotify_pool_exhausted === true && summary.added === 0, JSON.stringify(summary));
+    }
     const amazonLink = discovery.detectSocialLink('https://music.amazon.ca/albums/B0ABC12345?ref=1');
     check('detect Amazon Music album link card', amazonLink.platform === 'amazon-music' && amazonLink.url === 'https://music.amazon.ca/albums/B0ABC12345' && amazonLink.embed_url === null);
     const amazonValidated = await discovery.validateSocialLink(amazonLink);

@@ -126,10 +126,22 @@ platform content — never
 deleted by syncs; remove one only via admin moderation.
 
 **Spotify** intake uses the official oEmbed endpoint for validation
-and `open.spotify.com/embed/{type}/{id}` embeds; verified Christian
-worship playlists (WorshipNow, Praise and Worship, This Is Elevation
-Worship, Hillsong Worship – Best Of Everything, Top Christian &
-Gospel) and a Bible Recap podcast episode are seeded once, deduped.
+and `open.spotify.com/embed/{type}/{id}` embeds. A curated pool of
+19 oEmbed-verified Christian items (verified live 2026-12-16:
+WorshipNow, Praise and Worship, This Is Elevation Worship, Hillsong
+Worship – Best Of Everything, Top Christian & Gospel, a Bible Recap
+podcast episode, the songs The Blessing (Live), What A Beautiful
+Name, Goodness of God and Holy Forever, This Is Maverick City
+Music / CeCe Winans / Praise Worship Songs, Top Worship, Top 100
+Worship Songs of All Time, Pray & Worship, Maverick City Music Mix,
+Anthem Lights Mix, and the Old Church Basement album) rotates onto
+the platform: every 10-minute media run reserves 1 of its cap of 2
+and every hourly Feed run 1 of its cap of 4 for the next unposted
+pool item (category `worship`, podcast episode `podcast`; Music
+alias includes all Spotify posts). Dedupe by `type:id` and media
+URL — never duplicated; when the pool is exhausted the slot returns
+to videos and Music keeps every shared song/playlist. The pool is
+listed in `GET /api/discovery/sources` (`spotify_pool`).
 **Amazon Music** has no public oEmbed endpoint (probed 2026-12-16), so
 `music.amazon.*` album/track/playlist links are pattern-validated and
 shared as link cards, reported honestly as `validation: "pattern"`.

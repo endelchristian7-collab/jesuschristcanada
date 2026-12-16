@@ -6,8 +6,9 @@
  * Lawful sources only:
  * - YouTube: public channel RSS feeds (no API key, no scraping) for
  *   verified ministry / worship / rights-holder channels.
- * - Spotify: official oEmbed validation + embed intake, plus seeded
- *   verified Christian playlists and a podcast episode.
+ * - Spotify: official oEmbed validation + embed intake, plus a
+ *   curated pool of verified Christian songs/playlists/albums (and
+ *   one Bible Recap podcast episode) rotating into the platform.
  * - Amazon Music: no public oEmbed endpoint exists (probed 2026-12-16,
  *   404), so links are pattern-validated and shared as link cards.
  * - Instagram/Facebook/TikTok: no open search API exists, so discovery
@@ -26,7 +27,7 @@
  * 1 hour with a small run (up to 4 new inspiring posts), and the
  * Media library grows steadily every 10 minutes with a tiny run
  * (up to 2 new posts, at most 1 per source, all categories incl.
- * podcast/movies/documentaries, Spotify seeds; books rotate on the
+ * podcast/movies/documentaries; books rotate on the
  * same 10-minute bucket in books.js). Media runs rotate through the
  * sources (Endel's channel plus a rotating window of the others, so
  * every source is checked roughly every 50 minutes) and prefer
@@ -49,9 +50,16 @@ const DEFAULT_MEDIA_INTERVAL_HOURS = DEFAULT_MEDIA_INTERVAL_MINUTES / 60;
 // 10 minutes: at most 2 new posts, 1 per source, rotating sources.
 const FEED_CATEGORIES = ['faith', 'encouragement', 'prophetic', 'worship'];
 const MEDIA_SOURCE_WINDOW = 6; // owner + 5 rotating others per run
+// Spotify rotation (Endel, 2026-12-16: always put Spotify Christian
+// songs on the platform): every run reserves 1 slot of its cap for
+// the next unposted item from SPOTIFY_POOL — media every 10 minutes
+// (1 Spotify + up to 1 video = cap 2) and the hourly Feed (1 Spotify
+// + up to 3 videos = cap 4). When the pool is exhausted the slot
+// returns to videos and no Spotify item is ever duplicated; the
+// Music section keeps every pooled song/playlist already shared.
 const RUN_MODES = {
-  feed: { capPerSource: 1, capTotal: 4, categories: FEED_CATEGORIES, seedSpotify: false, rotateSources: false },
-  media: { capPerSource: 1, capTotal: 2, categories: null, seedSpotify: true, rotateSources: true, sourceWindow: MEDIA_SOURCE_WINDOW },
+  feed: { capPerSource: 1, capTotal: 4, categories: FEED_CATEGORIES, spotifyPerRun: 1, rotateSources: false },
+  media: { capPerSource: 1, capTotal: 2, categories: null, spotifyPerRun: 1, rotateSources: true, sourceWindow: MEDIA_SOURCE_WINDOW },
 };
 
 function positiveNumber(value) {
@@ -225,17 +233,45 @@ const SEED_SOURCES = [
   { platform: 'facebook', handle: 'Endel Achelus', name: 'Endel Achelus (Facebook)', external_id: null, url: null, trust: 'owner', category: 'faith' },
 ];
 
-// Spotify seeds, each verified live via the official oEmbed endpoint
-// on 2026-12-16 (title below is the oEmbed title). Seeded once as
-// discovery posts, deduped like everything else; never re-shared.
-const SEED_SPOTIFY_ITEMS = [
+// Curated Spotify pool (Endel, 2026-12-16: always put Spotify
+// Christian songs on the platform). Every item below was verified
+// live on 2026-12-16 via the official oEmbed endpoint
+// (https://open.spotify.com/oembed?url=... returned HTTP 200; the
+// title and image_url are the oEmbed title/thumbnail, author_name
+// is the artist/playlist owner from the Spotify listing). IDs came
+// from the previous seed list or from Spotify search results fetched
+// that day — never guessed. Rotation shares the next unposted item
+// (pool order interleaves songs, playlists and an album for
+// variety), deduped by (spotify, type:id) and by media_url, so an
+// item is never shared twice; when the pool is exhausted rotation
+// simply stops adding Spotify posts (the Music section, category
+// alias music=worship/spotify/amazon-music, keeps them all).
+// All items are worship except the Bible Recap podcast episode.
+// SEED_SPOTIFY_ITEMS is kept as an alias for the assistant/search
+// cards that already read it.
+const SPOTIFY_POOL = [
   { type: 'playlist', id: '37i9dQZF1DWVYgpMbMPJMz', title: 'WorshipNow', author_name: 'Spotify', category: 'worship', image_url: 'https://i.scdn.co/image/ab67706f000000024a48993fb0a0d708f4e7cb73' },
   { type: 'playlist', id: '37i9dQZF1DX8091X7wyurB', title: 'Praise and Worship', author_name: 'Spotify', category: 'worship', image_url: 'https://i.scdn.co/image/ab67706f0000000202795aa9ef3e7a05105b7ee0' },
-  { type: 'playlist', id: '37i9dQZF1DZ06evO2jUWJ2', title: 'This Is Elevation Worship', author_name: 'Spotify', category: 'worship', image_url: null },
-  { type: 'playlist', id: '5jY2omMq3HahObUDeuR4N0', title: 'Hillsong Worship - Best Of Everything', author_name: 'Spotify Worship', category: 'worship', image_url: null },
+  { type: 'playlist', id: '37i9dQZF1DZ06evO2jUWJ2', title: 'This Is Elevation Worship', author_name: 'Spotify', category: 'worship', image_url: 'https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/thisisv3/3YCKuqpv9nCsIhJ2v8SMix/en' },
+  { type: 'playlist', id: '5jY2omMq3HahObUDeuR4N0', title: 'Hillsong Worship - Best Of Everything', author_name: 'Spotify Worship', category: 'worship', image_url: 'https://mosaic.scdn.co/300/ab67616d00001e0204363e1a8905233eff71765eab67616d00001e024b745d1e1ab372b5639178d6ab67616d00001e02a8a117e06caf354752027c71ab67616d00001e02df973e4769b0fc2cddec69e3' },
   { type: 'playlist', id: '37i9dQZF1DXcb6CQIjdqKy', title: 'Top Christian & Gospel', author_name: 'Spotify', category: 'worship', image_url: 'https://i.scdn.co/image/ab67706f00000002226226d00015c1e14a25b081' },
-  { type: 'episode', id: '7wSLC4fLbXzULwiIPikaq2', title: 'The Bible Recap — Day 349 (Colossians 1-4, Philemon 1)', author_name: 'The Bible Recap', category: 'podcast', image_url: 'https://image-cdn-fa.spotifycdn.com/image/ab67656300005f1f0dd23ff0a3e304cf357f7563' },
+  { type: 'episode', id: '7wSLC4fLbXzULwiIPikaq2', title: 'Day 349 (Colossians 1-4, Philemon 1) - Year 8', author_name: 'The Bible Recap', category: 'podcast', image_url: 'https://image-cdn-fa.spotifycdn.com/image/ab67656300005f1f0dd23ff0a3e304cf357f7563' },
+  // Songs (tracks) and playlists added 2026-12-16, oEmbed-verified.
+  { type: 'track', id: '5O306r2a9Nl7rm5ZlaTqka', title: 'The Blessing (Live)', author_name: 'Elevation Worship, Kari Jobe Carnes, Cody Carnes', category: 'worship', image_url: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02a77e3a79960fdd90ca36e555' },
+  { type: 'playlist', id: '37i9dQZF1DZ06evO3186ek', title: 'This Is Maverick City Music', author_name: 'Spotify', category: 'worship', image_url: 'https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/thisisv3/58r1rB5t3VF5X6yXGPequV/en' },
+  { type: 'track', id: '3hcyWUdjYoBiKHn6Ou6cYT', title: 'What A Beautiful Name', author_name: 'Hillsong Worship', category: 'worship', image_url: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e022bc96eca5ee311ce86679324' },
+  { type: 'playlist', id: '37i9dQZF1DZ06evO1ZeHVf', title: 'This Is CeCe Winans', author_name: 'Spotify', category: 'worship', image_url: 'https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/thisisv3/3qfrrrSO7utFdJkM2tvMRb/en' },
+  { type: 'track', id: '1hDgFA6aEFjbSxab5krJOx', title: 'Goodness of God', author_name: 'Bethel Music, Jenn Johnson', category: 'worship', image_url: 'https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e02ed86aa2442bed2322eac788d' },
+  { type: 'playlist', id: '2Ju86S6pA5XgmH8xsX5eud', title: 'Top Worship', author_name: 'Essential Worship', category: 'worship', image_url: 'https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da843a8ffbe915dd940a5c665854' },
+  { type: 'track', id: '1bfRXeYRGJF8aCxUpQ4yOq', title: 'Holy Forever', author_name: 'Chris Tomlin', category: 'worship', image_url: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02c47cb1224844024ae1787c31' },
+  { type: 'playlist', id: '37i9dQZF1DZ06evO2EeUOR', title: 'This Is Praise Worship Songs', author_name: 'Spotify', category: 'worship', image_url: 'https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/thisisv3/4woMc7PGqrMy2jziv45YV8/en' },
+  { type: 'album', id: '1lsf7hKaOd3r214nvwmtwg', title: 'Old Church Basement', author_name: 'Elevation Worship, Maverick City Music', category: 'worship', image_url: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02a996b44f11f30c8bf37cf53e' },
+  { type: 'playlist', id: '23f0nEON2rmMQTCsYPZ8sc', title: 'Top 100 Worship Songs of All Time', author_name: 'PraiseCharts', category: 'worship', image_url: 'https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da84ecd2967ef1b27318767fb0f8' },
+  { type: 'playlist', id: '37i9dQZF1EIULx7CkXn5cW', title: 'Maverick City Music Mix', author_name: 'Spotify', category: 'worship', image_url: 'https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/artistmix/58r1rB5t3VF5X6yXGPequV/en' },
+  { type: 'playlist', id: '5nUlMUZmMw76QGEHWvcq9f', title: 'Pray & Worship', author_name: 'thir.st', category: 'worship', image_url: 'https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da8441b69f4426627584ed511a86' },
+  { type: 'playlist', id: '37i9dQZF1EIUOW9KjXkOiL', title: 'Anthem Lights Mix', author_name: 'Spotify', category: 'worship', image_url: 'https://pickasso.spotifycdn.com/image/ab67c0de0000deef/dt/v1/img/artistmix/7kwEvDE8e7EBGKh5bLczqQ/en' },
 ];
+const SEED_SPOTIFY_ITEMS = SPOTIFY_POOL;
 
 // Christian relevance keywords (EN/FR/ES/PT). Matched case-insensitively
 // against title + description, accent-insensitive.
@@ -596,27 +632,67 @@ async function backfillCategories(db) {
   return updated;
 }
 
-// Seed the verified Spotify playlists/podcast once (deduped).
-async function seedSpotifyItems(db) {
-  let added = 0;
-  for (const item of SEED_SPOTIFY_ITEMS) {
-    const externalId = `${item.type}:${item.id}`;
-    const url = `https://open.spotify.com/${item.type}/${item.id}`;
-    if (await db.findDiscoveryItem('spotify', externalId)) continue;
-    if (await db.findPostByMediaUrl(url)) continue;
-    await db.createDiscoveryPost({
-      platform: 'spotify',
-      external_id: externalId,
-      url,
-      title: item.title,
-      author_name: item.author_name,
-      image_url: item.image_url,
-      source_id: null,
-      category: item.category,
-    });
-    added += 1;
+function spotifyPoolUrl(item) {
+  return `https://open.spotify.com/${item.type}/${item.id}`;
+}
+function spotifyEmbedUrl(item) {
+  return `https://open.spotify.com/embed/${item.type}/${item.id}`;
+}
+
+/**
+ * Next unposted pool item in rotation order, or null when the pool
+ * is exhausted. An item counts as posted when a discovery_items row
+ * exists for (spotify, type:id) or any post already carries its
+ * media_url (e.g. a member shared it first) — either way it is
+ * never duplicated. Blocked titles (standing content rule) are
+ * skipped forever; the curated pool is trusted worship, so song
+ * titles without a keyword (e.g. "Holy Forever") still pass.
+ */
+async function nextSpotifyPoolItem(db, pool = SPOTIFY_POOL) {
+  for (const item of pool) {
+    if (isBlockedContent({ title: item.title, author_name: item.author_name })) continue;
+    if (await db.findDiscoveryItem('spotify', `${item.type}:${item.id}`)) continue;
+    if (await db.findPostByMediaUrl(spotifyPoolUrl(item))) continue;
+    return item;
   }
-  return added;
+  return null;
+}
+
+/** Share one pool item as a discovery post (embed via media_url). */
+async function shareSpotifyPoolItem(db, item) {
+  return db.createDiscoveryPost({
+    platform: 'spotify',
+    external_id: `${item.type}:${item.id}`,
+    url: spotifyPoolUrl(item),
+    title: item.title,
+    author_name: item.author_name,
+    image_url: item.image_url,
+    source_id: null,
+    category: item.category,
+  });
+}
+
+/**
+ * Rotate up to `limit` next unposted Spotify pool items onto the
+ * platform. Returns the shared items (empty when pool exhausted —
+ * honest no-duplicate behaviour; Music keeps everything shared).
+ */
+async function rotateSpotifyPool(db, limit = 1, pool = SPOTIFY_POOL) {
+  const shared = [];
+  while (shared.length < limit) {
+    const item = await nextSpotifyPoolItem(db, pool);
+    if (!item) break;
+    await shareSpotifyPoolItem(db, item);
+    shared.push(item);
+  }
+  return shared;
+}
+
+// Back-compat name: previously seeded every item at once; now it
+// rotates the next `limit` (default 1) unposted pool items and
+// returns how many were shared.
+async function seedSpotifyItems(db, limit = 1) {
+  return (await rotateSpotifyPool(db, limit)).length;
 }
 
 /**
@@ -679,7 +755,7 @@ async function runDiscovery(db, options = {}) {
     return {
       mode, already_running: true, cap_total: RUN_MODES[mode].capTotal,
       sources: 0, sources_total: 0, sources_checked: [], rotation_index: null,
-      checked: 0, added: 0, skipped: 0, spotify_seeded: 0, purged: 0,
+      checked: 0, added: 0, youtube_added: 0, skipped: 0, spotify_seeded: 0, spotify_added: 0, spotify_items: [], spotify_pool_total: SPOTIFY_POOL.length, purged: 0,
       purged_titles: [], errors: [],
     };
   }
@@ -703,7 +779,14 @@ async function runDiscoveryInner(db, options, mode) {
   }
   const purge = await purgeBlockedDiscoveryPosts(db).catch(() => ({ purged: 0, titles: [] }));
   await backfillCategories(db).catch(() => 0);
-  const spotifySeeded = preset.seedSpotify ? await seedSpotifyItems(db).catch(() => 0) : 0;
+  // Reserve this run's Spotify slot only when an unposted pool item
+  // exists; an exhausted pool returns the full cap to videos.
+  const spotifyPerRun = Math.max(0, options.spotifyPerRun ?? preset.spotifyPerRun ?? 0);
+  const spotifyNext = spotifyPerRun > 0 && capTotal > 0
+    ? await nextSpotifyPoolItem(db).catch(() => null)
+    : null;
+  const spotifySlots = spotifyNext ? Math.min(spotifyPerRun, capTotal) : 0;
+  const youtubeCap = Math.max(0, capTotal - spotifySlots);
   const allSources = (await db.listDiscoverySources()).filter(
     (src) => src.platform === 'youtube' && src.enabled && src.external_id
   );
@@ -720,7 +803,10 @@ async function runDiscoveryInner(db, options, mode) {
     sources: sources.length, sources_total: allSources.length,
     sources_checked: sources.map((src) => src.handle),
     rotation_index: rotate ? rotationIndex : null,
-    checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded,
+    checked: 0, added: 0, youtube_added: 0, skipped: 0,
+    spotify_seeded: 0, spotify_added: 0, spotify_items: [],
+    spotify_pool_total: SPOTIFY_POOL.length,
+    spotify_pool_exhausted: spotifyPerRun > 0 && !spotifyNext,
     purged: purge.purged, purged_titles: purge.titles, errors: [],
   };
 
@@ -778,7 +864,7 @@ async function runDiscoveryInner(db, options, mode) {
   }
   // Newest first with category diversity, capped; insert oldest
   // first so the newest discovered video lands on top of the Feed.
-  for (const { entry, source, category } of selectCandidates(candidates, capTotal).reverse()) {
+  for (const { entry, source, category } of selectCandidates(candidates, youtubeCap).reverse()) {
     await db.createDiscoveryPost({
       platform: 'youtube',
       external_id: entry.external_id,
@@ -790,6 +876,20 @@ async function runDiscoveryInner(db, options, mode) {
       category,
     });
     summary.added += 1;
+    summary.youtube_added += 1;
+  }
+  // Spotify rotation last, so the song/playlist lands on top of the
+  // Feed/Media for this run. Counts inside capTotal (see RUN_MODES).
+  if (spotifySlots > 0) {
+    const shared = await rotateSpotifyPool(db, spotifySlots).catch(() => []);
+    summary.spotify_items = shared.map((item) => ({
+      type: item.type, id: item.id, title: item.title,
+      author_name: item.author_name, category: item.category,
+      url: spotifyPoolUrl(item), embed_url: spotifyEmbedUrl(item),
+    }));
+    summary.spotify_added = shared.length;
+    summary.spotify_seeded = shared.length;
+    summary.added += shared.length;
   }
   return summary;
 }
@@ -1035,6 +1135,11 @@ module.exports = {
   CATEGORY_KEYWORDS,
   SEED_SOURCES,
   SEED_SPOTIFY_ITEMS,
+  SPOTIFY_POOL,
+  spotifyPoolUrl,
+  spotifyEmbedUrl,
+  nextSpotifyPoolItem,
+  rotateSpotifyPool,
   KEYWORDS,
   BLOCKLIST,
   POSITIVE_KEYWORDS,

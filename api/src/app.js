@@ -1100,7 +1100,15 @@ function createApp(db, options = {}) {
           media_cap_total: discovery.RUN_MODES.media.capTotal,
           media_cap_per_source: discovery.RUN_MODES.media.capPerSource,
           media_source_window: discovery.MEDIA_SOURCE_WINDOW,
+          spotify_per_media_run: discovery.RUN_MODES.media.spotifyPerRun,
+          spotify_per_feed_run: discovery.RUN_MODES.feed.spotifyPerRun,
         },
+        spotify_pool: discovery.SPOTIFY_POOL.map((item) => ({
+          type: item.type, id: item.id, title: item.title,
+          author_name: item.author_name, category: item.category,
+          url: discovery.spotifyPoolUrl(item),
+          embed_url: discovery.spotifyEmbedUrl(item),
+        })),
         categories: discovery.LIBRARY_CATEGORIES,
       });
     })
