@@ -7171,5 +7171,433 @@
         loadDms();
       })();
     </script>
-  </body>
+  <!-- jesus-media-plus 2026-12-16: vertical 9:16 reels, fullscreen, media categories
+     (faith/encouragement/prophetic/worship/podcast/movies/documentaries),
+     Spotify + Amazon Music, Christian Books. Defensive layer: works before
+     the API redeploy (fallback books, inferred filter categories) and
+     consumes category / media_platform / GET /api/books when present. -->
+<style id="jesus-media-plus-style">
+  .social-embed{position:relative}
+  /* Vertical reels 9:16 — IG/FB/TikTok/shorts/shared & discovery videos */
+  .social-embed.jesus-reel .embed-stage,
+  .social-embed.jesus-reel>.embed-facade{
+    width:min(420px,100%,calc(78vh * 9 / 16));aspect-ratio:9/16;max-height:78vh;
+    margin-inline:auto;position:relative;overflow:hidden;background:#000;border-radius:16px}
+  .social-embed.jesus-reel .embed-stage iframe,
+  .social-embed.jesus-reel .embed-stage video,
+  .social-embed.jesus-reel .embed-frame{
+    width:100%!important;height:100%!important;max-width:none!important;
+    aspect-ratio:auto!important;object-fit:cover;border:0}
+  .social-embed.jesus-reel .embed-thumb,
+  .social-embed.jesus-reel .embed-poster-card img{object-fit:cover;width:100%;height:100%}
+  .social-embed.jesus-reel .instagram-media,
+  .social-embed.jesus-reel .tiktok-embed{width:100%!important;max-width:none!important;margin:0!important}
+  /* Landscape 16:9 — Christian movies, documentaries, long podcast video */
+  .social-embed.jesus-landscape .embed-stage,
+  .social-embed.jesus-landscape>.embed-facade{
+    width:100%;aspect-ratio:16/9;max-height:78vh;margin-inline:auto;
+    position:relative;overflow:hidden;background:#000;border-radius:16px}
+  .social-embed.jesus-landscape .embed-stage iframe,
+  .social-embed.jesus-landscape .embed-stage video,
+  .social-embed.jesus-landscape .embed-frame{
+    width:100%!important;height:100%!important;max-width:none!important;
+    aspect-ratio:auto!important;object-fit:contain;border:0}
+  .social-embed:fullscreen{background:#000;display:flex;flex-direction:column;justify-content:center}
+  .social-embed:fullscreen .embed-stage{width:min(100vw,calc(100vh * 9 / 16));max-height:100vh}
+  .social-embed.jesus-landscape:fullscreen .embed-stage{width:100vw}
+  .jesus-fs-btn{position:absolute;top:.6rem;right:.6rem;z-index:30;width:2.6rem;height:2.6rem;
+    display:grid;place-items:center;border:0;border-radius:999px;cursor:pointer;
+    background:rgba(0,0,0,.55);color:#fff;backdrop-filter:blur(4px)}
+  .jesus-fs-btn:hover,.jesus-fs-btn:focus-visible{background:rgba(0,0,0,.8);outline:2px solid #fff}
+  .jesus-cat-chip{display:inline-block;margin:.4rem 0 0;padding:.28rem .7rem;border-radius:999px;
+    font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--red,#9E0A1F);border:1px solid var(--border,#ddd);background:var(--surface-alt,transparent)}
+  .jesus-filter-row{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 .4rem}
+  .jesus-filter-chip{padding:.5rem 1rem;border-radius:999px;cursor:pointer;font-weight:700;
+    border:1px solid var(--border,#ddd);background:var(--surface,#fff);color:var(--text,#111)}
+  .jesus-filter-chip[aria-pressed="true"]{background:var(--red,#9E0A1F);border-color:var(--red,#9E0A1F);color:#fff}
+  .jesus-discovery-note{color:var(--dim,#666);font-size:.95rem;margin:.3rem 0 0}
+  .jesus-audio-card{border-radius:16px;padding:1rem;background:var(--surface-alt,#f4f4f4);
+    border:1px solid var(--border,#ddd);text-align:left}
+  .jesus-audio-card iframe{width:100%;border:0;border-radius:12px}
+  .jesus-amazon-card{display:flex;gap:1rem;align-items:center;text-decoration:none;color:inherit}
+  .jesus-amazon-play{flex:0 0 auto;width:3.4rem;height:3.4rem;border-radius:999px;display:grid;
+    place-items:center;background:#00a8e1;color:#fff;font-size:1.3rem}
+  .jesus-books-grid{display:grid;gap:1.25rem;margin-top:1.25rem;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+  .jesus-book-card{display:flex;flex-direction:column;gap:.5rem}
+  .jesus-book-cover{aspect-ratio:2/3;max-height:19rem;border-radius:8px 14px 14px 8px;
+    display:flex;flex-direction:column;justify-content:center;gap:.6rem;padding:1.4rem;
+    text-align:center;color:#fff;background:linear-gradient(160deg,#9E0A1F,#5d0613);
+    box-shadow:inset 6px 0 0 rgba(255,255,255,.25)}
+  .jesus-book-cover .jesus-book-cover-title{font-family:var(--font-display,serif);
+    font-size:1.35rem;font-weight:800;line-height:1.25}
+  .jesus-book-cover .jesus-book-cover-author{font-size:.9rem;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+  .jesus-books-grid .media-item{margin:0}
+  @media (prefers-reduced-motion:reduce){.jesus-fs-btn{backdrop-filter:none}}
+</style>
+<script id="jesus-media-plus">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+var CATS=["faith","encouragement","prophetic","worship","podcast","movies","documentaries"];
+var L={
+ en:{all:"All",faith:"Faith",encouragement:"Word of Encouragement",prophetic:"Prophetic Christian Words",worship:"Worship Songs",podcast:"Podcast",movies:"Christian Movies",documentaries:"Documentaries",
+  chipFaith:"Faith",chipEncouragement:"Encouragement",chipProphetic:"Prophetic",chipWorship:"Worship",chipPodcast:"Podcast",chipMovies:"Christian Movies",chipDocumentaries:"Documentaries",
+  fullscreen:"Fullscreen",filterLabel:"Filter Christian media by category",
+  discoveryNote:"New Christian media is discovered and shared here every 4 hours.",
+  emptyFilter:"No media in this category yet — new discoveries arrive every 4 hours.",
+  books:"Christian Books",booksLede:"Books to edify and perfect your faith — read free, right here.",
+  read:"Read",open:"Open",by:"by",featuredBook:"Featured Book",classic:"Christian Classic",
+  spotify:"Listen on Spotify",amazon:"Listen on Amazon Music",amazonSub:"Tap to play this music on Amazon Music.",
+  composerLabel:"Video / reel / music link",
+  composerPh:"Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music link…",
+  composerHelp:"Paste a reel, short or video link from Instagram, Facebook, TikTok or YouTube, or a song, album or podcast link from Spotify or Amazon Music — it will play embedded in your post. Facebook and Instagram embeds play only for public posts."},
+ fr:{all:"Tout",faith:"Foi",encouragement:"Parole d'encouragement",prophetic:"Paroles chrétiennes prophétiques",worship:"Chants d'adoration",podcast:"Podcast",movies:"Films chrétiens",documentaries:"Documentaires",
+  chipFaith:"Foi",chipEncouragement:"Encouragement",chipProphetic:"Prophétique",chipWorship:"Adoration",chipPodcast:"Podcast",chipMovies:"Films chrétiens",chipDocumentaries:"Documentaires",
+  fullscreen:"Plein écran",filterLabel:"Filtrer les médias chrétiens par catégorie",
+  discoveryNote:"De nouveaux médias chrétiens sont découverts et partagés ici toutes les 4 heures.",
+  emptyFilter:"Aucun média dans cette catégorie pour l'instant — de nouvelles découvertes arrivent toutes les 4 heures.",
+  books:"Livres chrétiens",booksLede:"Des livres pour édifier et perfectionner votre foi — à lire gratuitement, ici même.",
+  read:"Lire",open:"Ouvrir",by:"par",featuredBook:"Livre à l'honneur",classic:"Classique chrétien",
+  spotify:"Écouter sur Spotify",amazon:"Écouter sur Amazon Music",amazonSub:"Touchez pour écouter cette musique sur Amazon Music.",
+  composerLabel:"Lien vidéo / reel / musique",
+  composerPh:"Lien Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…",
+  composerHelp:"Collez un lien de reel, de short ou de vidéo d'Instagram, Facebook, TikTok ou YouTube, ou un lien de chant, d'album ou de podcast de Spotify ou d'Amazon Music — il jouera intégré à votre publication. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques."},
+ es:{all:"Todo",faith:"Fe",encouragement:"Palabra de ánimo",prophetic:"Palabras cristianas proféticas",worship:"Cantos de adoración",podcast:"Pódcast",movies:"Películas cristianas",documentaries:"Documentales",
+  chipFaith:"Fe",chipEncouragement:"Ánimo",chipProphetic:"Profético",chipWorship:"Adoración",chipPodcast:"Pódcast",chipMovies:"Películas cristianas",chipDocumentaries:"Documentales",
+  fullscreen:"Pantalla completa",filterLabel:"Filtrar los medios cristianos por categoría",
+  discoveryNote:"Cada 4 horas se descubren y comparten aquí nuevos medios cristianos.",
+  emptyFilter:"Aún no hay medios en esta categoría: cada 4 horas llegan nuevos descubrimientos.",
+  books:"Libros cristianos",booksLede:"Libros para edificar y perfeccionar tu fe: léelos gratis, aquí mismo.",
+  read:"Leer",open:"Abrir",by:"por",featuredBook:"Libro destacado",classic:"Clásico cristiano",
+  spotify:"Escuchar en Spotify",amazon:"Escuchar en Amazon Music",amazonSub:"Toca para reproducir esta música en Amazon Music.",
+  composerLabel:"Enlace de video / reel / música",
+  composerPh:"Enlace de Instagram, Facebook, TikTok, YouTube, Spotify o Amazon Music…",
+  composerHelp:"Pega un enlace de reel, short o video de Instagram, Facebook, TikTok o YouTube, o un enlace de canción, álbum o pódcast de Spotify o Amazon Music: se reproducirá integrado en tu publicación. Las integraciones de Facebook e Instagram solo se reproducen en publicaciones públicas."},
+ pt:{all:"Tudo",faith:"Fé",encouragement:"Palavra de encorajamento",prophetic:"Palavras cristãs proféticas",worship:"Cânticos de adoração",podcast:"Podcast",movies:"Filmes cristãos",documentaries:"Documentários",
+  chipFaith:"Fé",chipEncouragement:"Encorajamento",chipProphetic:"Profético",chipWorship:"Adoração",chipPodcast:"Podcast",chipMovies:"Filmes cristãos",chipDocumentaries:"Documentários",
+  fullscreen:"Tela cheia",filterLabel:"Filtrar a mídia cristã por categoria",
+  discoveryNote:"Novas mídias cristãs são descobertas e compartilhadas aqui a cada 4 horas.",
+  emptyFilter:"Ainda não há mídia nesta categoria — novas descobertas chegam a cada 4 horas.",
+  books:"Livros cristãos",booksLede:"Livros para edificar e aperfeiçoar a sua fé — leia grátis, aqui mesmo.",
+  read:"Ler",open:"Abrir",by:"por",featuredBook:"Livro em destaque",classic:"Clássico cristão",
+  spotify:"Ouvir no Spotify",amazon:"Ouvir no Amazon Music",amazonSub:"Toque para tocar esta música no Amazon Music.",
+  composerLabel:"Link de vídeo / reel / música",
+  composerPh:"Link do Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…",
+  composerHelp:"Cole um link de reel, short ou vídeo do Instagram, Facebook, TikTok ou YouTube, ou um link de música, álbum ou podcast do Spotify ou Amazon Music — ele tocará incorporado à sua publicação. As incorporações do Facebook e do Instagram só tocam em publicações públicas."}
+};
+function lang(){var l=window.JesusI18n&&window.JesusI18n.lang?window.JesusI18n.lang():"en";return L[l]?l:"en";}
+function t(k){return L[lang()][k]||L.en[k]||k;}
+function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+function normCat(c){c=String(c||"").toLowerCase().trim();
+  var map={faith:"faith",encouragement:"encouragement",encourage:"encouragement",prophetic:"prophetic",prophecy:"prophetic",
+   worship:"worship",podcast:"podcast",podcasts:"podcast",movies:"movies",movie:"movies","christian-movies":"movies",
+   "christian_movies":"movies",film:"movies",films:"movies",documentaries:"documentaries",documentary:"documentaries",docs:"documentaries"};
+  return map[c]||"";}
+
+/* ---------- Spotify / Amazon Music ---------- */
+function spotifyInfo(url){var m=String(url||"").match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/)
+  ||String(url||"").match(/spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/);
+  return m?{type:m[1],id:m[2]}:null;}
+function isAmazon(url){return /(?:music\.amazon\.[a-z.]+|amazon\.[a-z.]+\/(?:music|gp\/product|dp)\b|music\.amazon\.com)/i.test(String(url||""));}
+function audioKind(url){if(spotifyInfo(url))return "spotify";if(isAmazon(url))return "amazon-music";return "";}
+function renderAudio(container,url){
+  var kind=audioKind(url);if(!kind)return false;
+  if(container.getAttribute("data-jesus-audio")===kind&&container.querySelector(".jesus-audio-card"))return true;
+  container.setAttribute("data-jesus-audio",kind);
+  container.classList.remove("jesus-reel","jesus-landscape");container.classList.add("jesus-audio");
+  container.innerHTML="";
+  var card=el("div","jesus-audio-card");
+  if(kind==="spotify"){var info=spotifyInfo(url);
+    var frame=document.createElement("iframe");
+    frame.src="https://open.spotify.com/embed/"+info.type+"/"+info.id+"?utm_source=generator";
+    frame.height=(info.type==="episode"||info.type==="show")?"232":"152";
+    frame.loading="lazy";frame.allowFullscreen=true;
+    frame.setAttribute("allow","autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture");
+    frame.title=t("spotify");card.appendChild(frame);
+    var p=el("p","embed-open");var a=el("a",null,t("spotify")+" ↗");
+    a.href=url;a.target="_blank";a.rel="noreferrer";p.appendChild(a);card.appendChild(p);
+  }else{
+    var link=el("a","jesus-amazon-card");link.href=url;link.target="_blank";link.rel="noreferrer";
+    link.setAttribute("aria-label",t("amazon"));
+    link.appendChild(el("span","jesus-amazon-play","▶"));
+    var txt=el("span");txt.appendChild(el("strong",null,t("amazon")));
+    txt.appendChild(el("span","embed-facade-sub",t("amazonSub")));link.appendChild(txt);
+    card.appendChild(link);
+  }
+  container.appendChild(card);return true;
+}
+
+/* ---------- Category inference (filter fallback only; labels need API) ---------- */
+function inferCat(post,url){
+  var sp=spotifyInfo(url);
+  if(sp)return (sp.type==="episode"||sp.type==="show")?"podcast":"worship";
+  if(isAmazon(url))return "worship";
+  var s=((post&&post.author_name||"")+" "+(post&&post.text||"")+" "+(url||"")).toLowerCase();
+  if(/documentar/.test(s))return "documentaries";
+  if(/\b(movie|film|película|filme)\b/.test(s))return "movies";
+  if(/podcast|pódcast/.test(s))return "podcast";
+  if(/prophe|profet|profét/.test(s))return "prophetic";
+  if(/worship|praise|song|music|hillsong|bethel|adoration|louange|alabanza|adoração|hymn/.test(s))return "worship";
+  if(/encourag|ánimo|encoraj|hope|strength|comfort/.test(s))return "encouragement";
+  return "faith";
+}
+var postMap={}; /* id -> post (category/media_platform when API provides) */
+function mergePosts(list){(list||[]).forEach(function(p){if(p&&p.id!=null)postMap[String(p.id)]=p;});}
+function fetchJson(path){return fetch(API+path,{headers:{"Accept":"application/json"}})
+  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
+function loadCategories(){
+  return Promise.allSettled([fetchJson("/api/posts"),fetchJson("/api/posts?media=1")])
+   .then(function(res){res.forEach(function(r){if(r.status==="fulfilled")mergePosts(r.value&&r.value.posts);});
+     annotateAll();});
+}
+
+/* ---------- Aspect + fullscreen ---------- */
+function isVideoUrl(url){return /instagram\.com|tiktok\.com|facebook\.com|fb\.watch|youtube\.com|youtu\.be|vimeo\.com|\.(mp4|webm|mov|m4v|ogv)(\?|$)/i.test(String(url||""));}
+function classify(container){
+  var url=container.getAttribute("data-social-embed")||"";
+  if(audioKind(url)){renderAudio(container,url);return;}
+  if(!isVideoUrl(url))return;
+  var article=container.closest?container.closest("article,[data-api-post-id],[data-shared-post]"):null;
+  var cat=article?(article.getAttribute("data-category")||""):"";
+  var landscape=(cat==="movies"||cat==="documentaries"||cat==="podcast");
+  container.classList.toggle("jesus-landscape",landscape);
+  container.classList.toggle("jesus-reel",!landscape);
+  var asp=landscape?"16/9":"9/16";
+  if(container.getAttribute("data-aspect")!==asp)container.setAttribute("data-aspect",asp);
+  ensureFsButton(container);
+  container.querySelectorAll("iframe").forEach(function(f){
+    f.allowFullscreen=true;f.setAttribute("allowfullscreen","");
+    var allow=f.getAttribute("allow")||"";
+    if(allow.indexOf("fullscreen")<0)f.setAttribute("allow",(allow?allow+"; ":"")+"fullscreen");
+  });
+}
+function goFullscreen(container){
+  var video=container.querySelector("video");
+  var stage=container.querySelector(".embed-stage")||container;
+  var target=stage;
+  function fallback(){if(video&&video.webkitEnterFullscreen){try{video.webkitEnterFullscreen();return;}catch(e){}}
+    var url=container.getAttribute("data-social-embed");if(url)window.open(url,"_blank","noopener,noreferrer");}
+  try{
+    if(target.requestFullscreen){var p=target.requestFullscreen();if(p&&p.catch)p.catch(fallback);}
+    else if(target.webkitRequestFullscreen)target.webkitRequestFullscreen();
+    else fallback();
+  }catch(e){fallback();}
+}
+function ensureFsButton(container){
+  var host=container.querySelector(".embed-stage")||container;
+  if(host.querySelector(":scope > .jesus-fs-btn"))return;
+  container.querySelectorAll(".jesus-fs-btn").forEach(function(b){b.remove();});
+  var btn=el("button","jesus-fs-btn");btn.type="button";
+  btn.setAttribute("aria-label",t("fullscreen"));btn.title=t("fullscreen");
+  btn.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  btn.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();goFullscreen(container);});
+  host.appendChild(btn);
+}
+
+/* ---------- Annotate posts with category chip (API category only) ---------- */
+function annotateArticle(article){
+  var id=article.getAttribute("data-api-post-id");
+  var post=id?postMap[String(id)]:null;
+  var embed=article.querySelector("[data-social-embed]");
+  var url=(post&&(post.media_url||post.video_url))||(embed&&embed.getAttribute("data-social-embed"))||article.getAttribute("data-media-url")||"";
+  var apiCat=post?normCat(post.category):"";
+  var cat=apiCat||inferCat(post||{text:article.textContent},url);
+  if(article.getAttribute("data-category")!==cat)article.setAttribute("data-category",cat);
+  var src=apiCat?"api":"inferred";
+  if(article.getAttribute("data-category-source")!==src)article.setAttribute("data-category-source",src);
+  var chip=article.querySelector(":scope .jesus-cat-chip");
+  if(apiCat){
+    if(!chip){chip=el("span","jesus-cat-chip");
+      var legend=article.querySelector(".legend");
+      if(legend)legend.insertBefore(chip,legend.firstChild);else article.appendChild(chip);}
+    if(chip.textContent!==t(apiCat))chip.textContent=t(apiCat);
+    if(chip.getAttribute("data-cat")!==apiCat)chip.setAttribute("data-cat",apiCat);
+  }else if(chip){chip.remove();}
+  article.querySelectorAll("[data-social-embed]").forEach(classify);
+  /* Spotify/Amazon links written inside the post words display too. */
+  var text=article.textContent||"";
+  (text.match(/https?:\/\/[^\s<>\"']+/g)||[]).forEach(function(raw){
+    raw=raw.replace(/[)\].,;!?]+$/,"");
+    if(!audioKind(raw))return;
+    var shown=false;
+    article.querySelectorAll("[data-social-embed]").forEach(function(n){
+      if(n.getAttribute("data-social-embed")===raw)shown=true;});
+    if(shown)return;
+    var holder=el("div","social-embed inline-shared-media");
+    holder.setAttribute("data-social-embed",raw);
+    var legend=article.querySelector(".legend");(legend||article).appendChild(holder);
+    renderAudio(holder,raw);
+  });
+}
+function annotateAll(){
+  document.querySelectorAll("[data-api-post-id],[data-shared-post]").forEach(annotateArticle);
+  document.querySelectorAll("[data-social-embed]").forEach(classify);
+  applyFilter();
+}
+
+/* ---------- Media filter chips ---------- */
+var activeFilter="all",filterRow=null,emptyNote=null;
+function buildFilter(){
+  var gallery=document.getElementById("media-shared-gallery");
+  if(!gallery||document.getElementById("jesus-media-filter"))return;
+  filterRow=el("div","jesus-filter-row");filterRow.id="jesus-media-filter";
+  filterRow.setAttribute("role","group");filterRow.setAttribute("aria-label",t("filterLabel"));
+  ["all"].concat(CATS).forEach(function(cat){
+    var chip=el("button","jesus-filter-chip");chip.type="button";
+    chip.setAttribute("data-filter",cat);
+    chip.setAttribute("aria-pressed",cat===activeFilter?"true":"false");
+    chip.textContent=cat==="all"?t("all"):t("chip"+cat.charAt(0).toUpperCase()+cat.slice(1));
+    chip.addEventListener("click",function(){setFilter(cat);});
+    filterRow.appendChild(chip);
+  });
+  var note=el("p","jesus-discovery-note",t("discoveryNote"));note.id="jesus-discovery-note";
+  emptyNote=el("p","jesus-discovery-note",t("emptyFilter"));emptyNote.id="jesus-filter-empty";emptyNote.hidden=true;
+  gallery.parentNode.insertBefore(filterRow,gallery);
+  gallery.parentNode.insertBefore(note,gallery);
+  gallery.parentNode.insertBefore(emptyNote,gallery.nextSibling);
+}
+function setFilter(cat){
+  activeFilter=cat;
+  if(filterRow)filterRow.querySelectorAll("[data-filter]").forEach(function(chip){
+    chip.setAttribute("aria-pressed",chip.getAttribute("data-filter")===cat?"true":"false");});
+  applyFilter();
+  if(cat!=="all"){ /* use ?category= when the API supports it; client filter stands either way */
+    fetchJson("/api/posts?media=1&category="+encodeURIComponent(cat))
+      .then(function(d){mergePosts(d&&d.posts);annotateAll();}).catch(function(){});
+  }
+}
+function applyFilter(){
+  var gallery=document.getElementById("media-shared-gallery");if(!gallery)return;
+  var visible=0;
+  gallery.querySelectorAll("article").forEach(function(article){
+    var show=activeFilter==="all"||article.getAttribute("data-category")===activeFilter;
+    article.hidden=!show;if(show)visible++;
+  });
+  if(emptyNote)emptyNote.hidden=visible>0;
+}
+
+/* ---------- Christian Books ---------- */
+var FALLBACK_BOOKS=[
+ {title:"The Pilgrim's Progress",author:"John Bunyan",category:"classic",
+  description:"The beloved allegory of Christian's journey from the City of Destruction to the Celestial City.",
+  url:"https://www.gutenberg.org/ebooks/131"},
+ {title:"The Imitation of Christ",author:"Thomas à Kempis",category:"classic",
+  description:"A timeless guide to humility, devotion and following Jesus in everyday life.",
+  url:"https://www.gutenberg.org/ebooks/1653"},
+ {title:"Morning and Evening",author:"Charles H. Spurgeon",category:"classic",
+  description:"Daily devotional readings for the morning and the evening, full of Scripture and comfort.",
+  url:"https://ccel.org/ccel/spurgeon/morn_eve/morn_eve.html"},
+ {title:"The Practice of the Presence of God",author:"Brother Lawrence",category:"classic",
+  description:"Learning to walk with God in every moment, even in the smallest daily tasks.",
+  url:"https://www.gutenberg.org/ebooks/5657"},
+ {title:"Confessions",author:"Saint Augustine",category:"classic",
+  description:"Augustine's honest story of searching, sin and grace — 'our heart is restless until it rests in You.'",
+  url:"https://www.gutenberg.org/ebooks/3296"}
+];
+var booksCache=null,booksGrid=null;
+function bookCard(book){
+  var card=el("article","card media-item jesus-book-card");
+  var cover=el("div","jesus-book-cover");cover.setAttribute("aria-hidden","true");
+  cover.appendChild(el("span","jesus-book-cover-title",book.title));
+  if(book.author)cover.appendChild(el("span","jesus-book-cover-author",book.author));
+  card.appendChild(cover);
+  card.appendChild(el("p","media-kind",book.category==="classic"?t("classic"):(book.category||t("classic"))));
+  card.appendChild(el("h3",null,book.title));
+  if(book.author)card.appendChild(el("p","media-byline",t("by")+" "+book.author));
+  if(book.description)card.appendChild(el("p",null,book.description));
+  var actions=el("div","media-actions");
+  var a=el("a","btn btn-ghost",t("read")+" ↗");
+  a.href=book.url;a.target="_blank";a.rel="noreferrer";actions.appendChild(a);
+  card.appendChild(actions);return card;
+}
+function renderBooks(){
+  if(!booksGrid)return;
+  booksGrid.querySelectorAll(".jesus-book-card").forEach(function(n){n.remove();});
+  (booksCache||FALLBACK_BOOKS).forEach(function(b){booksGrid.appendChild(bookCard(b));});
+  var head=document.getElementById("jesus-books-title");if(head)head.textContent=t("books");
+  var lede=document.getElementById("jesus-books-lede");if(lede)lede.textContent=t("booksLede");
+}
+function buildBooks(){
+  var media=document.getElementById("media");if(!media||document.getElementById("jesus-books"))return;
+  var wrap=media.querySelector(".wrap")||media;
+  var section=el("div");section.id="jesus-books";
+  var head=el("h3","subhead",t("books"));head.id="jesus-books-title";section.appendChild(head);
+  var lede=el("p","reels-lede",t("booksLede"));lede.id="jesus-books-lede";section.appendChild(lede);
+  booksGrid=el("div","jesus-books-grid");section.appendChild(booksGrid);
+  wrap.appendChild(section);
+  /* Endel's book first: move the existing card in, add typographic cover. */
+  var existing=media.querySelector(".media-item:not(.jesus-book-card)");
+  if(existing){
+    existing.classList.add("jesus-book-card");
+    if(!existing.querySelector(".jesus-book-cover")){
+      var cover=el("div","jesus-book-cover");cover.setAttribute("aria-hidden","true");
+      cover.appendChild(el("span","jesus-book-cover-title","Jésus, révélation de la connaissance de Dieu"));
+      cover.appendChild(el("span","jesus-book-cover-author","Endel E Christian Achelus"));
+      existing.insertBefore(cover,existing.firstChild);
+      var kind=existing.querySelector(".media-kind");
+      if(kind)kind.textContent=t("featuredBook");
+    }
+    booksGrid.appendChild(existing);
+  }
+  renderBooks();
+  fetchJson("/api/books").then(function(d){
+    var list=Array.isArray(d)?d:(d&&d.books)||[];
+    var books=list.map(function(b){return{
+      title:b.title||b.name||"",author:b.author||"",
+      description:b.description||b.summary||"",
+      category:b.category||"classic",
+      url:b.url||b.read_url||b.link||b.href||""};})
+      .filter(function(b){return b.title&&b.url&&
+        b.title.toLowerCase().indexOf("révélation de la connaissance")<0;});
+    if(books.length){booksCache=books;renderBooks();}
+  }).catch(function(){/* fallback curated list stays */});
+}
+
+/* ---------- Composer accepts Spotify / Amazon Music ---------- */
+function paintComposer(){
+  var input=document.getElementById("composer-video");if(!input)return;
+  input.placeholder=t("composerPh");
+  var label=document.querySelector('label[for="composer-video"]');
+  if(label)label.textContent=t("composerLabel");
+  var help=document.getElementById("composer-video-help");
+  if(help)help.textContent=t("composerHelp");
+}
+function repaint(){
+  paintComposer();renderBooks();
+  if(filterRow){filterRow.setAttribute("aria-label",t("filterLabel"));
+    filterRow.querySelectorAll("[data-filter]").forEach(function(chip){
+      var cat=chip.getAttribute("data-filter");
+      chip.textContent=cat==="all"?t("all"):t("chip"+cat.charAt(0).toUpperCase()+cat.slice(1));});}
+  var note=document.getElementById("jesus-discovery-note");if(note)note.textContent=t("discoveryNote");
+  if(emptyNote)emptyNote.textContent=t("emptyFilter");
+  document.querySelectorAll(".jesus-cat-chip").forEach(function(chip){
+    chip.textContent=t(chip.getAttribute("data-cat"));});
+  document.querySelectorAll(".jesus-fs-btn").forEach(function(b){
+    b.setAttribute("aria-label",t("fullscreen"));b.title=t("fullscreen");});
+}
+
+/* ---------- Boot + live observation ---------- */
+function boot(){buildFilter();buildBooks();paintComposer();annotateAll();loadCategories();}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+document.addEventListener("jesus-lang",function(){setTimeout(function(){repaint();annotateAll();},50);});
+if("MutationObserver" in window&&document.body){
+  var queued=false;
+  var obs=new MutationObserver(function(){
+    if(queued)return;queued=true;
+    setTimeout(function(){queued=false;buildFilter();annotateAll();},120);
+  });
+  obs.observe(document.body,{childList:true,subtree:true});
+}
+document.addEventListener("dblclick",function(ev){
+  var c=ev.target.closest&&ev.target.closest(".social-embed.jesus-reel,.social-embed.jesus-landscape");
+  if(c)goFullscreen(c);
+});
+window.JesusMediaPlus={setFilter:setFilter,classify:classify,renderAudio:renderAudio,
+  categories:CATS.slice(),discoveryHours:4};
+})();
+</script>
+
+</body>
 </html>
