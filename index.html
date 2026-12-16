@@ -1708,6 +1708,82 @@
       .member-portfolio-card .social-embed { margin-top: 1rem; }
       .member-initial { width: 4rem; height: 4rem; border-radius: 999px; flex-shrink: 0; background: var(--accent-soft); color: var(--red); display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; }
       .published-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+      /* ===== + Share composer sheet (Feed) ===== */
+      .share-fab {
+        position: fixed; z-index: 55; right: 1rem;
+        bottom: calc(6.3rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: inline-flex; align-items: center; gap: .45rem;
+        min-height: 3.4rem; padding: .8rem 1.35rem; border-radius: 999px;
+        border: 1px solid rgba(255,255,255,.25); background: #9e0a1f; color: #fff;
+        font-family: var(--font-body); font-size: 1.02rem; font-weight: 800;
+        cursor: pointer; box-shadow: var(--shadow-lg);
+        transition: background .18s ease, transform .18s ease;
+      }
+      .share-fab:hover { background: #7d0818; transform: translateY(-1px); }
+      .share-fab .share-fab-plus { font-size: 1.45rem; line-height: 1; font-weight: 700; }
+      @media (min-width: 861px) { .share-fab { right: 2rem; bottom: 2rem; } }
+      body.sheet-open { overflow: hidden; }
+      body.founder-open .share-fab { display: none; }
+      .composer-sheet { position: fixed; inset: 0; z-index: 90; }
+      .composer-sheet[hidden] { display: none; }
+      .composer-backdrop { position: absolute; inset: 0; background: rgba(8, 8, 8, .58); }
+      .composer-panel {
+        position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+        width: min(46rem, 100vw); max-height: calc(100dvh - 1.25rem); overflow: auto;
+        background: var(--surface); color: var(--text);
+        border: 1px solid var(--border); border-bottom: 0;
+        border-radius: 26px 26px 0 0; box-shadow: var(--shadow-lg);
+        padding: 1.5rem 1.25rem calc(1.5rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (min-width: 720px) {
+        .composer-panel {
+          bottom: auto; top: 50%; transform: translate(-50%, -50%);
+          width: min(46rem, calc(100vw - 3rem)); max-height: calc(100dvh - 3rem);
+          border-bottom: 1px solid var(--border); border-radius: 26px; padding: 2rem;
+        }
+      }
+      .composer-sheet .composer {
+        margin: 0; padding: 0; border: 0; border-radius: 0;
+        box-shadow: none; background: transparent;
+      }
+      .composer-sheet .composer h2 { padding-right: 3rem; }
+      .composer-close {
+        position: absolute; top: 1rem; right: 1rem; z-index: 2;
+        width: 2.6rem; height: 2.6rem; min-height: 2.6rem; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--surface-alt); color: var(--text);
+        font-size: 1.25rem; line-height: 1; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .composer-close:hover { border-color: var(--border-strong); }
+
+      /* ===== Founder mode (edit / delete, founder only) ===== */
+      .founder-box { margin-top: 2.25rem; text-align: center; }
+      .founder-toggle {
+        border: 1px solid var(--border); background: transparent; color: var(--dim);
+        border-radius: 999px; padding: .45rem 1.1rem; min-height: 2.4rem;
+        font-family: var(--font-body); font-size: .88rem; font-weight: 700; cursor: pointer;
+      }
+      .founder-toggle:hover { color: var(--text); border-color: var(--border-strong); }
+      .founder-panel {
+        max-width: 27rem; margin: 1rem auto 0; text-align: left;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 20px; padding: 1.25rem; box-shadow: var(--shadow-sm);
+      }
+      .founder-panel[hidden] { display: none; }
+      .founder-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+      .founder-controls {
+        margin-top: 1rem; padding-top: .9rem;
+        border-top: 1px dashed var(--border-strong);
+      }
+      .founder-controls .founder-row { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+      .founder-btn { padding: .45rem 1rem; min-height: 2.5rem; font-size: .92rem; }
+      .founder-btn-danger { color: var(--red); }
+      .founder-btn-danger:hover { color: var(--red); border-color: var(--red); }
+      .founder-edit-form, .founder-confirm { display: grid; gap: .8rem; margin-top: 1rem; }
+      .founder-edit-form[hidden], .founder-confirm[hidden] { display: none; }
+      .founder-edit-form .field-group { margin-bottom: 0; }
+      .founder-confirm-text { margin: 0; font-weight: 700; color: var(--red); line-height: 1.55; }
     </style>
   </head>
   <body>
@@ -1794,9 +1870,16 @@
               <a class="btn btn-red" href="#bible">Open Bible Reading &rarr;</a>
             </div>
 
+            <button type="button" class="share-fab" id="composer-open" aria-haspopup="dialog" aria-controls="composer-sheet" aria-expanded="false">
+              <span class="share-fab-plus" aria-hidden="true">+</span><span data-i18n="shareFab">Share</span>
+            </button>
+            <div class="composer-sheet" id="composer-sheet" hidden>
+              <div class="composer-backdrop" data-close-composer></div>
+              <div class="composer-panel" role="dialog" aria-modal="true" aria-labelledby="composer-title">
+                <button type="button" class="composer-close" id="composer-close" aria-label="Close">&times;</button>
             <form class="card roomy composer" id="composer-form">
               <p class="kicker">Christian Content</p>
-              <h2>Share a word, picture or video&hellip;</h2>
+              <h2 id="composer-title">Share a word, picture or video&hellip;</h2>
               <p class="composer-guide">Share Scripture, testimonies, worship and encouragement</p>
               <div class="composer-fields">
                 <div class="composer-row">
@@ -1834,6 +1917,8 @@
               </div>
               <p class="api-status" id="composer-status" role="status" hidden></p>
             </form>
+              </div>
+            </div>
 
             <div class="feed-heading">
               <p class="kicker">Shared Media, Daily Verse &amp; Blog</p>
@@ -2468,7 +2553,7 @@
           </div>
           <h3 class="subhead" data-i18n="sharedMedia">Shared Media</h3>
           <p class="reels-lede" data-i18n="sharedGalleryLede">Pictures, reels and videos shared on the platform stay live here — videos play automatically when in view, without leaving JESUS.</p>
-          <p class="media-refresh-note" data-i18n="mediaRefreshNote">The Feed is refreshed every hour and Media every 4 hours with discovered Christian content — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.</p>
+          <p class="media-refresh-note" data-i18n="mediaRefreshNote">Discovered Christian content is refreshed every 4 hours — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.</p>
           <div class="chip-row media-filter-row" id="media-filter-row" role="group" aria-label="Filter shared media by category">
             <button type="button" class="chip" data-media-category="all" data-i18n="catAll" aria-pressed="true">All</button>
             <button type="button" class="chip" data-media-category="faith" data-i18n="catFaith" aria-pressed="false">Faith</button>
@@ -2479,7 +2564,7 @@
             <button type="button" class="chip" data-media-category="movie" data-i18n="catMovies" aria-pressed="false">Christian Movies</button>
             <button type="button" class="chip" data-media-category="documentary" data-i18n="catDocumentaries" aria-pressed="false">Documentaries</button>
           </div>
-          <p class="media-filter-empty" id="media-filter-empty" data-i18n="mediaFilterEmpty" hidden>No shared media in this category yet — the Feed refreshes every hour and Media every 4 hours.</p>
+          <p class="media-filter-empty" id="media-filter-empty" data-i18n="mediaFilterEmpty" hidden>No shared media in this category yet — new Christian content is discovered every 4 hours.</p>
           <p class="api-status" id="media-api-status" role="status" hidden></p>
           <div class="shared-gallery" id="media-shared-gallery">
             <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
@@ -2997,6 +3082,23 @@
           <p class="install-instructions" id="install-instructions" hidden></p>
         </div>
         <p class="foot-line"><a href="/privacy.html">Privacy Policy</a></p>
+        <div class="founder-box" id="founder-box">
+          <button type="button" class="founder-toggle" id="founder-toggle" aria-expanded="false" aria-controls="founder-panel" data-i18n="founderMode">Founder</button>
+          <div class="founder-panel" id="founder-panel" hidden>
+            <form id="founder-form">
+              <div id="founder-key-fields">
+                <label class="field-label" for="founder-key" data-i18n="founderKeyLabel">Founder key</label>
+                <input class="field" id="founder-key" type="password" autocomplete="current-password" placeholder="Founder key" aria-label="Founder key" />
+                <p class="field-help" data-i18n="founderKeyHelp">Enter your private founder key to edit or delete content on the platform. It stays only in this browser session.</p>
+              </div>
+              <div class="founder-actions">
+                <button type="submit" class="btn btn-red" id="founder-unlock" data-i18n="founderUnlock">Unlock founder mode</button>
+                <button type="button" class="btn btn-ghost" id="founder-lock" data-i18n="founderLock" hidden>Lock founder mode</button>
+              </div>
+              <p class="api-status" id="founder-status" role="status" hidden></p>
+            </form>
+          </div>
+        </div>
       </div>
     </footer>
 
@@ -3535,21 +3637,61 @@
           catPodcast: ["Podcast","Balado","Pódcast","Podcast"],
           catMovies: ["Christian Movies","Films chrétiens","Películas cristianas","Filmes cristãos"],
           catDocumentaries: ["Documentaries","Documentaires","Documentales","Documentários"],
-          mediaRefreshNote: ["The Feed is refreshed every hour and Media every 4 hours with discovered Christian content — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.",
-            "Le fil est rafraîchi chaque heure et les Médias toutes les 4 heures avec du contenu chrétien découvert — foi, paroles d’encouragement, paroles chrétiennes prophétiques, chants de louange, balados chrétiens, films chrétiens et documentaires de YouTube, Instagram, TikTok, Facebook, Spotify et Amazon Music.",
-            "El Feed se actualiza cada hora y Media cada 4 horas con contenido cristiano descubierto: fe, palabras de ánimo, palabras cristianas proféticas, canciones de adoración, pódcasts cristianos, películas cristianas y documentales de YouTube, Instagram, TikTok, Facebook, Spotify y Amazon Music.",
-            "O Feed é atualizado a cada hora e a Mídia a cada 4 horas com conteúdo cristão descoberto — fé, palavras de encorajamento, palavras cristãs proféticas, cânticos de adoração, podcasts cristãos, filmes cristãos e documentários do YouTube, Instagram, TikTok, Facebook, Spotify e Amazon Music."],
-          mediaFilterEmpty: ["No shared media in this category yet — the Feed refreshes every hour and Media every 4 hours.",
-            "Aucun média partagé dans cette catégorie pour le moment — le fil se rafraîchit chaque heure et les Médias toutes les 4 heures.",
-            "Aún no hay medios compartidos en esta categoría: el Feed se actualiza cada hora y Media cada 4 horas.",
-            "Ainda não há mídia partilhada nesta categoria — o Feed atualiza a cada hora e a Mídia a cada 4 horas."],
+          mediaRefreshNote: ["Discovered Christian content is refreshed every 4 hours — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.",
+            "Le contenu chrétien découvert est renouvelé toutes les 4 heures — foi, paroles d’encouragement, paroles chrétiennes prophétiques, chants de louange, balados chrétiens, films chrétiens et documentaires de YouTube, Instagram, TikTok, Facebook, Spotify et Amazon Music.",
+            "El contenido cristiano descubierto se renueva cada 4 horas: fe, palabras de ánimo, palabras cristianas proféticas, canciones de adoración, pódcasts cristianos, películas cristianas y documentales de YouTube, Instagram, TikTok, Facebook, Spotify y Amazon Music.",
+            "O conteúdo cristão descoberto é renovado a cada 4 horas — fé, palavras de encorajamento, palavras cristãs proféticas, cânticos de adoração, podcasts cristãos, filmes cristãos e documentários do YouTube, Instagram, TikTok, Facebook, Spotify e Amazon Music."],
+          mediaFilterEmpty: ["No shared media in this category yet — new Christian content is discovered every 4 hours.",
+            "Aucun média partagé dans cette catégorie pour le moment — du nouveau contenu chrétien est découvert toutes les 4 heures.",
+            "Aún no hay medios compartidos en esta categoría: se descubre nuevo contenido cristiano cada 4 horas.",
+            "Ainda não há mídia partilhada nesta categoria — novo conteúdo cristão é descoberto a cada 4 horas."],
           christianBooks: ["Christian Books","Livres chrétiens","Libros cristianos","Livros cristãos"],
           booksLede: ["Books that feed the faith — Endel’s book first, then beloved Christian classics to read free.",
             "Des livres qui nourrissent la foi — le livre d’Endel d’abord, puis des classiques chrétiens bien-aimés à lire gratuitement.",
             "Libros que alimentan la fe: primero el libro de Endel, luego clásicos cristianos amados para leer gratis.",
             "Livros que alimentam a fé — primeiro o livro do Endel, depois clássicos cristãos amados para ler gratuitamente."],
-          bookRead: ["Read ↗","Lire ↗","Leer ↗","Ler ↗"],
-          bylinePrefix: ["by {a}","par {a}","por {a}","por {a}"]
+          bookRead: ["Read \u2197","Lire \u2197","Leer \u2197","Ler \u2197"],
+          bylinePrefix: ["by {a}","par {a}","por {a}","por {a}"],
+          shareFab: ["Share","Partager","Compartir","Compartilhar"],
+          closeComposer: ["Close","Fermer","Cerrar","Fechar"],
+          founderMode: ["Founder","Fondateur","Fundador","Fundador"],
+          founderKeyLabel: ["Founder key","Clé du fondateur","Clave del fundador","Chave do fundador"],
+          founderKeyHelp: ["Enter your private founder key to edit or delete content on the platform. It stays only in this browser session.","Entrez votre clé privée de fondateur pour modifier ou supprimer du contenu sur la plateforme. Elle reste seulement dans cette session du navigateur.","Ingresa tu clave privada de fundador para editar o eliminar contenido en la plataforma. Permanece solo en esta sesión del navegador.","Introduza a sua chave privada de fundador para editar ou apagar conteúdo na plataforma. Fica apenas nesta sessão do navegador."],
+          founderUnlock: ["Unlock founder mode","Déverrouiller le mode fondateur","Desbloquear el modo fundador","Desbloquear o modo fundador"],
+          founderUnlocking: ["Verifying…","Vérification…","Verificando…","A verificar…"],
+          founderLock: ["Lock founder mode","Verrouiller le mode fondateur","Bloquear el modo fundador","Bloquear o modo fundador"],
+          founderKeyRequired: ["Enter your founder key first.","Entrez d’abord votre clé de fondateur.","Ingresa primero tu clave de fundador.","Introduza primeiro a sua chave de fundador."],
+          founderNotConfigured: ["Founder access is not set up on the server yet. Set ADMIN_KEY in Railway Variables, then unlock here with that same key. Nothing was unlocked.","L’accès fondateur n’est pas encore configuré sur le serveur. Définissez ADMIN_KEY dans les variables Railway, puis déverrouillez ici avec cette même clé. Rien n’a été déverrouillé.","El acceso de fundador aún no está configurado en el servidor. Configura ADMIN_KEY en las variables de Railway y luego desbloquea aquí con esa misma clave. No se desbloqueó nada.","O acesso de fundador ainda não está configurado no servidor. Defina ADMIN_KEY nas variáveis do Railway e depois desbloqueie aqui com essa mesma chave. Nada foi desbloqueado."],
+          founderWrongKey: ["That founder key was not accepted. Nothing was unlocked — please check the key and try again.","Cette clé de fondateur n’a pas été acceptée. Rien n’a été déverrouillé — vérifiez la clé et réessayez.","Esa clave de fundador no fue aceptada. No se desbloqueó nada: revisa la clave e inténtalo de nuevo.","Essa chave de fundador não foi aceite. Nada foi desbloqueado — verifique a chave e tente outra vez."],
+          founderVerifyError: ["Your founder key could not be verified just now. Nothing was unlocked — please check your connection and try again.","Votre clé de fondateur n’a pas pu être vérifiée pour le moment. Rien n’a été déverrouillé — vérifiez votre connexion et réessayez.","Tu clave de fundador no pudo verificarse ahora. No se desbloqueó nada: revisa tu conexión e inténtalo de nuevo.","A sua chave de fundador não pôde ser verificada agora. Nada foi desbloqueado — verifique a ligação e tente outra vez."],
+          founderUnlockedMsg: ["Founder mode is on. Edit and Delete now stand on the content across the platform.","Le mode fondateur est activé. Modifier et Supprimer paraissent maintenant sur le contenu partout sur la plateforme.","El modo fundador está activado. Editar y Eliminar ahora aparecen en el contenido en toda la plataforma.","O modo fundador está ativo. Editar e Apagar aparecem agora no conteúdo em toda a plataforma."],
+          founderLockedMsg: ["Founder mode is locked.","Le mode fondateur est verrouillé.","El modo fundador está bloqueado.","O modo fundador está bloqueado."],
+          founderEdit: ["Edit","Modifier","Editar","Editar"],
+          founderDelete: ["Delete","Supprimer","Eliminar","Apagar"],
+          founderSave: ["Save changes","Enregistrer","Guardar cambios","Guardar alterações"],
+          founderSaving: ["Saving…","Enregistrement…","Guardando…","A guardar…"],
+          founderCancel: ["Cancel","Annuler","Cancelar","Cancelar"],
+          founderSaved: ["Saved. The change is live on the platform.","Enregistré. Le changement est en direct sur la plateforme.","Guardado. El cambio está en vivo en la plataforma.","Guardado. A alteração está ao vivo na plataforma."],
+          founderDeleted: ["Deleted from the platform.","Supprimé de la plateforme.","Eliminado de la plataforma.","Apagado da plataforma."],
+          founderDeleteConfirm: ["Delete this permanently from the platform? This cannot be undone.","Supprimer ceci définitivement de la plateforme ? C’est irréversible.","¿Eliminar esto permanentemente de la plataforma? No se puede deshacer.","Apagar isto permanentemente da plataforma? Não pode ser anulado."],
+          founderDeleteBtn: ["Yes, delete","Oui, supprimer","Sí, eliminar","Sim, apagar"],
+          founderDeleting: ["Deleting…","Suppression…","Eliminando…","A apagar…"],
+          founderError: ["That could not be done just now. Nothing was changed — please try again.","Cela n’a pas pu être fait pour le moment. Rien n’a été changé — réessayez.","Eso no pudo hacerse ahora. No se cambió nada: inténtalo de nuevo.","Isso não pôde ser feito agora. Nada foi alterado — tente outra vez."],
+          founderTextLabel: ["Text","Texte","Texto","Texto"],
+          founderCategoryLabel: ["Category","Catégorie","Categoría","Categoria"],
+          founderNoCategory: ["No category","Aucune catégorie","Sin categoría","Sem categoria"],
+          founderAuthorLabel: ["Author","Auteur","Autor","Autor"],
+          founderMediaUrlLabel: ["Media link","Lien média","Enlace multimedia","Link de mídia"],
+          founderNameLabel: ["Name","Nom","Nombre","Nome"],
+          founderBioLabel: ["Bio / testimony","Bio / témoignage","Bio / testimonio","Bio / testemunho"],
+          founderMessageLabel: ["Message","Message","Mensaje","Mensagem"],
+          founderRequestLabel: ["Prayer request","Demande de prière","Petición de oración","Pedido de oração"],
+          founderCityLabel: ["City","Ville","Ciudad","Cidade"],
+          founderAddressLabel: ["Address","Adresse","Dirección","Endereço"],
+          founderTimesLabel: ["Service times","Heures des cultes","Horarios de culto","Horários dos cultos"],
+          founderTitleLabel: ["Title","Titre","Título","Título"],
+          founderUrlLabel: ["Link","Lien","Enlace","Link"],
+          founderDescLabel: ["Description","Description","Descripción","Descrição"]
         };
         var LANGS = ["en", "fr", "es", "pt"];
         var LOCALES = { en: "en-CA", fr: "fr-CA", es: "es", pt: "pt-BR" };
@@ -6321,7 +6463,7 @@
         }
         function api(path, options) {
           options = options || {};
-          var init = { method: options.method || "GET", headers: {} };
+          var init = { method: options.method || "GET", headers: options.headers || {} };
           if (options.body !== undefined) {
             init.headers["Content-Type"] = "application/json";
             init.body = JSON.stringify(options.body);
@@ -6392,6 +6534,280 @@
           var node = $(id);
           return node ? node.value : "";
         }
+
+        /* ---------- Founder mode: edit / delete (founder only) ----------
+           Endel unlocks with his private ADMIN_KEY. The key is kept only
+           in sessionStorage, sent only as the x-admin-key header to the
+           API admin endpoints, and never displayed or logged. Controls
+           appear only after the server verifies the key. */
+        var FOUNDER_STORAGE = "jesus-founder-key";
+        var founderKey = "";
+        var founderUnlocked = false;
+        try { founderKey = window.sessionStorage.getItem(FOUNDER_STORAGE) || ""; } catch (e) { founderKey = ""; }
+        function adminApi(path, options) {
+          options = options || {};
+          options.headers = { "x-admin-key": founderKey };
+          return api(path, options);
+        }
+        function founderErrorMessage(err) {
+          if (err && err.status === 503) return T("founderNotConfigured");
+          if (err && (err.status === 401 || err.status === 403)) return T("founderWrongKey");
+          return T("founderError");
+        }
+        function repaintFounder() {
+          if (typeof renderPublished === "function") renderPublished();
+          if (typeof renderBooks === "function") renderBooks();
+          if (typeof renderPortfolios === "function") renderPortfolios();
+          if (typeof renderWall === "function") renderWall();
+          if (typeof renderPrayers === "function") renderPrayers();
+          if (typeof renderChurches === "function") renderChurches();
+          if (typeof commentPanels !== "undefined") {
+            commentPanels.forEach(function (entry) {
+              if (entry.panel._renderComments) entry.panel._renderComments();
+            });
+          }
+        }
+        function paintFounderBox(message, kind) {
+          var fields = $("founder-key-fields");
+          var unlockBtn = $("founder-unlock");
+          var lockBtn = $("founder-lock");
+          if (fields) fields.hidden = founderUnlocked;
+          if (unlockBtn) unlockBtn.hidden = founderUnlocked;
+          if (lockBtn) lockBtn.hidden = !founderUnlocked;
+          if (message !== undefined) setStatus($("founder-status"), message, kind);
+          else if (founderUnlocked) setStatus($("founder-status"), T("founderUnlockedMsg"), "ok");
+        }
+        function lockFounder(announce) {
+          founderUnlocked = false;
+          founderKey = "";
+          try { window.sessionStorage.removeItem(FOUNDER_STORAGE); } catch (e) {}
+          var input = $("founder-key");
+          if (input) input.value = "";
+          paintFounderBox(announce ? T("founderLockedMsg") : "", announce ? "ok" : undefined);
+          repaintFounder();
+          if (announce) toast(T("founderLockedMsg"));
+        }
+        function verifyFounderKey(key) {
+          founderKey = key;
+          return adminApi("/api/admin/me").then(function () {
+            founderUnlocked = true;
+            try { window.sessionStorage.setItem(FOUNDER_STORAGE, key); } catch (e) {}
+            var input = $("founder-key");
+            if (input) input.value = "";
+            paintFounderBox(T("founderUnlockedMsg"), "ok");
+            repaintFounder();
+          }).catch(function (err) {
+            founderUnlocked = false;
+            founderKey = "";
+            if (err && (err.status === 401 || err.status === 403 || err.status === 503)) {
+              try { window.sessionStorage.removeItem(FOUNDER_STORAGE); } catch (e) {}
+            }
+            paintFounderBox(err && err.status ? founderErrorMessage(err) : T("founderVerifyError"), "error");
+            throw err;
+          });
+        }
+        /* Edit / Delete controls for one piece of API content.
+           fields: [{key, label, type: text|textarea|select, options, value}]
+           onChanged(body) / onDeleted() update the local data + repaint,
+           and run only after the server confirms. */
+        function founderControls(resource, id, fields, onChanged, onDeleted) {
+          if (!founderUnlocked || id === "" || id === null || id === undefined) return null;
+          var wrap = el("div", "founder-controls");
+          var row = el("div", "founder-row");
+          var editBtn = el("button", "btn btn-ghost founder-btn", T("founderEdit"));
+          editBtn.type = "button";
+          editBtn.setAttribute("aria-expanded", "false");
+          var deleteBtn = el("button", "btn btn-ghost founder-btn founder-btn-danger", T("founderDelete"));
+          deleteBtn.type = "button";
+          deleteBtn.setAttribute("aria-expanded", "false");
+          row.appendChild(editBtn);
+          row.appendChild(deleteBtn);
+          wrap.appendChild(row);
+          var status = el("p", "api-status");
+          status.setAttribute("role", "status");
+          status.hidden = true;
+          wrap.appendChild(status);
+
+          var form = el("form", "founder-edit-form");
+          form.hidden = true;
+          var inputs = {};
+          fields.forEach(function (field) {
+            var group = el("div", "field-group");
+            var label = el("label", "field-label", field.label);
+            var input;
+            if (field.type === "textarea") {
+              input = el("textarea", "field");
+              input.rows = 4;
+              input.value = field.value || "";
+            } else if (field.type === "select") {
+              input = el("select", "field");
+              (field.options || []).forEach(function (opt) {
+                var option = el("option", null, opt.label);
+                option.value = opt.value;
+                input.appendChild(option);
+              });
+              input.value = field.value || "";
+            } else {
+              input = el("input", "field");
+              input.type = "text";
+              input.value = field.value || "";
+            }
+            input.setAttribute("aria-label", field.label);
+            label.appendChild(input);
+            group.appendChild(label);
+            form.appendChild(group);
+            inputs[field.key] = input;
+          });
+          var formActions = el("div", "founder-row");
+          var saveBtn = el("button", "btn btn-red founder-btn", T("founderSave"));
+          saveBtn.type = "submit";
+          var cancelBtn = el("button", "btn btn-ghost founder-btn", T("founderCancel"));
+          cancelBtn.type = "button";
+          formActions.appendChild(saveBtn);
+          formActions.appendChild(cancelBtn);
+          form.appendChild(formActions);
+          wrap.appendChild(form);
+
+          var confirmBox = el("div", "founder-confirm");
+          confirmBox.hidden = true;
+          confirmBox.appendChild(el("p", "founder-confirm-text", T("founderDeleteConfirm")));
+          var confirmActions = el("div", "founder-row");
+          var confirmBtn = el("button", "btn btn-red founder-btn", T("founderDeleteBtn"));
+          confirmBtn.type = "button";
+          var keepBtn = el("button", "btn btn-ghost founder-btn", T("founderCancel"));
+          keepBtn.type = "button";
+          confirmActions.appendChild(confirmBtn);
+          confirmActions.appendChild(keepBtn);
+          confirmBox.appendChild(confirmActions);
+          wrap.appendChild(confirmBox);
+
+          editBtn.addEventListener("click", function () {
+            var open = form.hidden;
+            form.hidden = !open;
+            confirmBox.hidden = true;
+            editBtn.setAttribute("aria-expanded", open ? "true" : "false");
+            deleteBtn.setAttribute("aria-expanded", "false");
+            if (open) {
+              var first = form.querySelector("textarea, input, select");
+              if (first) first.focus();
+            }
+          });
+          cancelBtn.addEventListener("click", function () {
+            form.hidden = true;
+            editBtn.setAttribute("aria-expanded", "false");
+            editBtn.focus();
+          });
+          deleteBtn.addEventListener("click", function () {
+            var open = confirmBox.hidden;
+            confirmBox.hidden = !open;
+            form.hidden = true;
+            deleteBtn.setAttribute("aria-expanded", open ? "true" : "false");
+            editBtn.setAttribute("aria-expanded", "false");
+            if (open) confirmBtn.focus();
+          });
+          keepBtn.addEventListener("click", function () {
+            confirmBox.hidden = true;
+            deleteBtn.setAttribute("aria-expanded", "false");
+            deleteBtn.focus();
+          });
+          form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            var body = {};
+            fields.forEach(function (field) {
+              body[field.key] = inputs[field.key].value.trim();
+            });
+            busy(saveBtn, true, "founderSaving");
+            setStatus(status, T("founderSaving"));
+            adminApi("/api/admin/" + resource + "/" + encodeURIComponent(id), {
+              method: "PATCH", body: body
+            }).then(function () {
+              toast(T("founderSaved"));
+              if (onChanged) onChanged(body);
+            }).catch(function (err) {
+              setStatus(status, founderErrorMessage(err), "error");
+            }).then(function () { busy(saveBtn, false); });
+          });
+          confirmBtn.addEventListener("click", function () {
+            busy(confirmBtn, true, "founderDeleting");
+            setStatus(status, T("founderDeleting"));
+            adminApi("/api/admin/" + resource + "/" + encodeURIComponent(id), {
+              method: "DELETE"
+            }).then(function () {
+              toast(T("founderDeleted"));
+              if (onDeleted) onDeleted();
+            }).catch(function (err) {
+              setStatus(status, founderErrorMessage(err), "error");
+            }).then(function () { busy(confirmBtn, false); });
+          });
+          return wrap;
+        }
+        function categoryField(value) {
+          return {
+            key: "category", label: T("founderCategoryLabel"), type: "select",
+            value: value || "",
+            options: [
+              { value: "", label: T("founderNoCategory") },
+              { value: "faith", label: T("catFaith") },
+              { value: "encouragement", label: T("catEncouragement") },
+              { value: "prophetic", label: T("catProphetic") },
+              { value: "worship", label: T("catWorship") },
+              { value: "podcast", label: T("catPodcast") },
+              { value: "movie", label: T("catMovies") },
+              { value: "documentary", label: T("catDocumentaries") }
+            ]
+          };
+        }
+        var founderToggle = $("founder-toggle");
+        var founderPanel = $("founder-panel");
+        if (founderToggle && founderPanel) {
+          founderToggle.addEventListener("click", function () {
+            var open = founderPanel.hidden;
+            founderPanel.hidden = !open;
+            document.body.classList.toggle("founder-open", open);
+            founderToggle.setAttribute("aria-expanded", open ? "true" : "false");
+            if (open) {
+              founderPanel.scrollIntoView({ block: "center" });
+              var target = founderUnlocked ? $("founder-lock") : $("founder-key");
+              if (target) target.focus({ preventScroll: true });
+            }
+          });
+        }
+        var founderForm = $("founder-form");
+        if (founderForm) {
+          founderForm.addEventListener("submit", function (event) {
+            event.preventDefault();
+            if (founderUnlocked) return;
+            var input = $("founder-key");
+            var key = input ? input.value.trim() : "";
+            if (!key) {
+              setStatus($("founder-status"), T("founderKeyRequired"), "error");
+              if (input) input.focus();
+              return;
+            }
+            var unlockBtn = $("founder-unlock");
+            busy(unlockBtn, true, "founderUnlocking");
+            setStatus($("founder-status"), T("founderUnlocking"));
+            verifyFounderKey(key).then(function () {
+              toast(T("founderUnlockedMsg"));
+            }).catch(function () {
+              /* Status already shows the honest reason. */
+            }).then(function () { busy(unlockBtn, false); });
+          });
+        }
+        var founderLockBtn = $("founder-lock");
+        if (founderLockBtn) {
+          founderLockBtn.addEventListener("click", function () { lockFounder(true); });
+        }
+        document.addEventListener("jesus-lang", function () {
+          if (founderUnlocked) paintFounderBox();
+        });
+        paintFounderBox("");
+        if (founderKey) {
+          /* A key kept from earlier in this session: verify it with the
+             server again before any controls appear. */
+          verifyFounderKey(founderKey).catch(function () {});
+        }
+
 
         /* ---------- Display name: one identity across the platform ---------- */
         var NAME_KEY = "jesus-display-name";
@@ -6544,7 +6960,7 @@
         });
 
         var commentPanels = [];
-        function renderCommentList(listEl, comments) {
+        function renderCommentList(listEl, comments, panel) {
           listEl.innerHTML = "";
           if (!comments.length) {
             listEl.appendChild(el("p", "live-meta", T("commentsEmpty")));
@@ -6556,6 +6972,17 @@
             var when = fmtWhen(pick(comment, ["created_at", "createdAt"], ""));
             item.appendChild(el("p", "live-meta", author + (when ? " · " + when : "")));
             item.appendChild(el("p", "live-text", pick(comment, ["text", "message", "body"], "")));
+            var commentControls = founderControls("comments", pick(comment, ["id"], ""), [
+              { key: "author_name", label: T("founderAuthorLabel"), type: "text",
+                value: pick(comment, ["author_name", "name", "display_name"], "") },
+              { key: "text", label: T("founderTextLabel"), type: "textarea",
+                value: pick(comment, ["text", "message", "body"], "") }
+            ], function () {
+              if (panel && panel._loadComments) panel._loadComments();
+            }, function () {
+              if (panel && panel._loadComments) panel._loadComments();
+            });
+            if (commentControls) item.appendChild(commentControls);
             listEl.appendChild(item);
           });
         }
@@ -6596,7 +7023,7 @@
             return api("/api/comments?post_key=" + encodeURIComponent(postKey)).then(function (data) {
               panel._comments = (data && data.comments) || [];
               setStatus(status, "");
-              renderCommentList(list, panel._comments);
+              renderCommentList(list, panel._comments, panel);
               if (!reactionCache[postKey]) reactionCache[postKey] = { like: 0, amen: 0, save: 0, comments: 0 };
               reactionCache[postKey].comments = panel._comments.length;
               repaintReactions();
@@ -6605,7 +7032,7 @@
             });
           }
           panel._loadComments = load;
-          panel._renderComments = function () { renderCommentList(list, panel._comments || []); };
+          panel._renderComments = function () { renderCommentList(list, panel._comments || [], panel); };
           form.addEventListener("submit", function (event) {
             event.preventDefault();
             var text = textInput.value.trim();
@@ -6728,6 +7155,34 @@
           if (text) legend.appendChild(el("p", "published-text", text));
           legend.appendChild(el("p", "hashtags", isDiscovery
             ? "#ChristianMedia #Faith #Jesus" : "#SharedMedia #Faith #Jesus"));
+          var postControls = founderControls("posts", id, [
+            { key: "text", label: T("founderTextLabel"), type: "textarea", value: text },
+            categoryField(category),
+            { key: "author_name", label: T("founderAuthorLabel"), type: "text",
+              value: pick(post, ["author_name", "author", "name", "display_name"], "") },
+            { key: "media_url", label: T("founderMediaUrlLabel"), type: "text", value: mediaUrl }
+          ], function (body) {
+            [publishedPosts, mediaPosts].forEach(function (list) {
+              list.forEach(function (item) {
+                if (String(pick(item, ["id"], "")) === String(id)) {
+                  item.text = body.text;
+                  item.category = body.category;
+                  item.author_name = body.author_name;
+                  item.media_url = body.media_url;
+                }
+              });
+            });
+            renderPublished();
+          }, function () {
+            publishedPosts = publishedPosts.filter(function (item) {
+              return String(pick(item, ["id"], "")) !== String(id);
+            });
+            mediaPosts = mediaPosts.filter(function (item) {
+              return String(pick(item, ["id"], "")) !== String(id);
+            });
+            renderPublished();
+          });
+          if (postControls) legend.appendChild(postControls);
           article.appendChild(legend);
           return article;
         }
@@ -6866,6 +7321,72 @@
           });
         });
 
+        /* Composer: hidden behind the floating + Share button, so the
+           Feed opens with the Welcome header, Bible Reading and the
+           content first. Tapping + opens this sheet with every
+           publishing option; close, Escape, backdrop and a successful
+           publish all return to the Feed. */
+        var composerSheet = $("composer-sheet");
+        var composerOpenBtn = $("composer-open");
+        function paintComposerClose() {
+          var closeBtn = $("composer-close");
+          if (closeBtn) closeBtn.setAttribute("aria-label", T("closeComposer"));
+        }
+        function openComposer() {
+          if (!composerSheet) return;
+          composerSheet.hidden = false;
+          document.body.classList.add("sheet-open");
+          if (composerOpenBtn) composerOpenBtn.setAttribute("aria-expanded", "true");
+          var text = $("composer-text");
+          if (text) text.focus();
+        }
+        function closeComposer(returnFocus) {
+          if (!composerSheet || composerSheet.hidden) return;
+          composerSheet.hidden = true;
+          document.body.classList.remove("sheet-open");
+          if (composerOpenBtn) {
+            composerOpenBtn.setAttribute("aria-expanded", "false");
+            if (returnFocus !== false) composerOpenBtn.focus();
+          }
+        }
+        if (composerOpenBtn) composerOpenBtn.addEventListener("click", openComposer);
+        var composerCloseBtn = $("composer-close");
+        if (composerCloseBtn) {
+          composerCloseBtn.addEventListener("click", function () { closeComposer(true); });
+        }
+        if (composerSheet) {
+          composerSheet.querySelectorAll("[data-close-composer]").forEach(function (node) {
+            node.addEventListener("click", function () { closeComposer(true); });
+          });
+          composerSheet.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeComposer(true);
+              return;
+            }
+            if (event.key !== "Tab") return;
+            var focusables = Array.prototype.slice.call(composerSheet.querySelectorAll(
+              "button, input, textarea, select, a[href]")).filter(function (node) {
+              return !node.disabled && node.offsetParent !== null;
+            });
+            if (!focusables.length) return;
+            var first = focusables[0];
+            var last = focusables[focusables.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          });
+        }
+        window.addEventListener("hashchange", function () {
+          if ((window.location.hash || "#feed") !== "#feed") closeComposer(false);
+        });
+        document.addEventListener("jesus-lang", paintComposerClose);
+        paintComposerClose();
+
         /* Composer */
         var composerForm = $("composer-form");
         if (composerForm) {
@@ -6900,6 +7421,7 @@
               if (fileInput) fileInput.value = "";
               setStatus($("composer-status"), T("publishedOk"), "ok");
               toast(T("publishedOk"));
+              closeComposer(true);
               return loadPosts();
             }).catch(function (err) {
               var isImage = err && (err.message === "too-large" || err.message === "bad-image");
@@ -6971,6 +7493,22 @@
               actions.appendChild(link);
               body.appendChild(actions);
             }
+            var bookControls = founderControls("books", book.id, [
+              { key: "title", label: T("founderTitleLabel"), type: "text", value: book.title },
+              { key: "author", label: T("founderAuthorLabel"), type: "text", value: book.author || "" },
+              { key: "description", label: T("founderDescLabel"), type: "textarea", value: book.description || "" },
+              { key: "url", label: T("founderUrlLabel"), type: "text", value: book.url || "" }
+            ], function (body) {
+              book.title = body.title;
+              book.author = body.author;
+              book.description = body.description;
+              book.url = body.url;
+              renderBooks();
+            }, function () {
+              booksList = booksList.filter(function (item) { return item !== book; });
+              renderBooks();
+            });
+            if (bookControls) body.appendChild(bookControls);
             card.appendChild(body);
             grid.appendChild(card);
           });
@@ -6983,6 +7521,7 @@
             if (!list.length) return;
             var mapped = list.map(function (book) {
               return {
+                id: pick(book, ["id"], ""),
                 title: pick(book, ["title", "name"], ""),
                 author: pick(book, ["author", "byline"], ""),
                 description: pick(book, ["description", "summary", "text"], ""),
@@ -7082,6 +7621,18 @@
               card.appendChild(embed);
               if (window.JesusSocialEmbed) window.JesusSocialEmbed.render(embed, url);
             });
+            var portfolioControls = founderControls("portfolios", pick(person, ["id"], ""), [
+              { key: "name", label: T("founderNameLabel"), type: "text", value: name },
+              { key: "bio", label: T("founderBioLabel"), type: "textarea", value: bio }
+            ], function (body) {
+              person.name = body.name;
+              person.bio = body.bio;
+              renderPortfolios();
+            }, function () {
+              portfolios = portfolios.filter(function (item) { return item !== person; });
+              renderPortfolios();
+            });
+            if (portfolioControls) card.appendChild(portfolioControls);
             grid.appendChild(card);
           });
         }
@@ -7184,6 +7735,20 @@
             });
             actions.appendChild(btn);
             card.appendChild(actions);
+            var wallControls = founderControls("community", id, [
+              { key: "name", label: T("founderNameLabel"), type: "text",
+                value: pick(post, ["name", "author_name", "display_name"], "") },
+              { key: "message", label: T("founderMessageLabel"), type: "textarea",
+                value: pick(post, ["message", "text", "body"], "") }
+            ], function (body) {
+              post.name = body.name;
+              post.message = body.message;
+              renderWall();
+            }, function () {
+              wallPosts = wallPosts.filter(function (item) { return item !== post; });
+              renderWall();
+            });
+            if (wallControls) card.appendChild(wallControls);
             list.appendChild(card);
           });
         }
@@ -7264,6 +7829,20 @@
             });
             actions.appendChild(btn);
             card.appendChild(actions);
+            var prayerControls = founderControls("prayers", id, [
+              { key: "name", label: T("founderNameLabel"), type: "text",
+                value: pick(request, ["name", "author_name", "display_name"], "") },
+              { key: "request", label: T("founderRequestLabel"), type: "textarea",
+                value: pick(request, ["request", "text", "message"], "") }
+            ], function (body) {
+              request.name = body.name;
+              request.request = body.request;
+              renderPrayers();
+            }, function () {
+              prayerRequests = prayerRequests.filter(function (item) { return item !== request; });
+              renderPrayers();
+            });
+            if (prayerControls) card.appendChild(prayerControls);
             list.appendChild(card);
           });
         }
@@ -7338,6 +7917,22 @@
               links.appendChild(site);
             }
             if (links.children.length) card.appendChild(links);
+            var churchControls = founderControls("churches", pick(church, ["id"], ""), [
+              { key: "name", label: T("founderNameLabel"), type: "text", value: pick(church, ["name"], "") },
+              { key: "city", label: T("founderCityLabel"), type: "text", value: pick(church, ["city"], "") },
+              { key: "address", label: T("founderAddressLabel"), type: "text", value: address },
+              { key: "service_times", label: T("founderTimesLabel"), type: "text", value: times }
+            ], function (body) {
+              church.name = body.name;
+              church.city = body.city;
+              church.address = body.address;
+              church.service_times = body.service_times;
+              renderChurches();
+            }, function () {
+              churches = churches.filter(function (item) { return item !== church; });
+              renderChurches();
+            });
+            if (churchControls) card.appendChild(churchControls);
             list.appendChild(card);
           });
         }
