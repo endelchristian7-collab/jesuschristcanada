@@ -23,6 +23,7 @@ const TABLES = {
   messages: 'messages',
   'support-requests': 'support_requests',
   'discovery-sources': 'discovery_sources',
+  users: 'users',
 };
 
 // Founder-editable fields per admin resource (Endel, 2026-12-16).
@@ -39,6 +40,9 @@ const EDITABLE_FIELDS = {
   messages: ['sender_name', 'text'],
   'support-requests': ['name', 'contact', 'need', 'message'],
   'discovery-sources': ['name', 'url', 'trust', 'category', 'enabled'],
+  // Users are never edited through the generic admin edit endpoint
+  // (passwords go through the dedicated reset route; delete only).
+  users: [],
 };
 
 function nowIso() {
@@ -242,6 +246,39 @@ const DDL = {
        topic TEXT,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS users (
+       id SERIAL PRIMARY KEY,
+       email TEXT NOT NULL UNIQUE,
+       display_name TEXT NOT NULL,
+       display_name_key TEXT NOT NULL UNIQUE,
+       password_hash TEXT NOT NULL,
+       school_progress TEXT,
+       reading_state TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS sessions (
+       id SERIAL PRIMARY KEY,
+       token_hash TEXT NOT NULL UNIQUE,
+       user_id INTEGER NOT NULL,
+       expires_at TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS password_resets (
+       id SERIAL PRIMARY KEY,
+       token_hash TEXT NOT NULL UNIQUE,
+       user_id INTEGER NOT NULL,
+       expires_at TEXT NOT NULL,
+       used_at TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS user_reactions (
+       id SERIAL PRIMARY KEY,
+       user_id INTEGER NOT NULL,
+       post_key TEXT NOT NULL,
+       kind TEXT NOT NULL,
+       created_at TEXT NOT NULL,
+       UNIQUE (user_id, post_key, kind)
+     )`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -386,6 +423,39 @@ const DDL = {
        topic TEXT,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS users (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       email TEXT NOT NULL UNIQUE,
+       display_name TEXT NOT NULL,
+       display_name_key TEXT NOT NULL UNIQUE,
+       password_hash TEXT NOT NULL,
+       school_progress TEXT,
+       reading_state TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS sessions (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       token_hash TEXT NOT NULL UNIQUE,
+       user_id INTEGER NOT NULL,
+       expires_at TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS password_resets (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       token_hash TEXT NOT NULL UNIQUE,
+       user_id INTEGER NOT NULL,
+       expires_at TEXT NOT NULL,
+       used_at TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS user_reactions (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       user_id INTEGER NOT NULL,
+       post_key TEXT NOT NULL,
+       kind TEXT NOT NULL,
+       created_at TEXT NOT NULL,
+       UNIQUE (user_id, post_key, kind)
+     )`,
   ],
 };
 
@@ -402,8 +472,34 @@ function buildAdapter(kind, query, runDdl) {
         `ALTER TABLE posts ADD COLUMN source_id INTEGER`,
         `ALTER TABLE posts ADD COLUMN category TEXT`,
         `ALTER TABLE discovery_sources ADD COLUMN category TEXT`,
+        // Login accounts (2026-12-16): nullable user_id on content
+        // created while logged in. Guest rows keep user_id NULL.
+        `ALTER TABLE community_posts ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE prayer_requests ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE posts ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE portfolios ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE post_comments ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE messages ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE conversations ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE conversation_participants ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE support_requests ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE donations ADD COLUMN user_id INTEGER`,
+        `ALTER TABLE faith_chat_messages ADD COLUMN user_id INTEGER`,
       ]) {
         try { await query(stmt); } catch { /* already migrated */ }
+      }
+      for (const stmt of [
+        `CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions (user_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_password_resets_user_id ON password_resets (user_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_posts_user_id ON posts (user_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_user_reactions_user_id ON user_reactions (user_id)`,
+        // One participant row per account per conversation (guest
+        // rows have user_id NULL and are exempt).
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_conversation_user
+           ON conversation_participants (conversation_id, user_id)
+           WHERE user_id IS NOT NULL`,
+      ]) {
+        try { await query(stmt); } catch { /* index exists / unsupported */ }
       }
       await this.seedConversations();
     },
@@ -411,16 +507,16 @@ function buildAdapter(kind, query, runDdl) {
     // ---- Community wall ----
     async listCommunity(limit = 100) {
       return query(
-        `SELECT id, name, message, amen_count, created_at
+        `SELECT id, name, message, amen_count, user_id, created_at
            FROM community_posts ORDER BY id DESC LIMIT ?`,
         [limit]
       );
     },
-    async createCommunity({ name, message }) {
+    async createCommunity({ name, message, user_id }) {
       const rows = await query(
-        `INSERT INTO community_posts (name, message, amen_count, created_at)
-         VALUES (?, ?, 0, ?) RETURNING id, name, message, amen_count, created_at`,
-        [name, message, nowIso()]
+        `INSERT INTO community_posts (name, message, amen_count, user_id, created_at)
+         VALUES (?, ?, 0, ?, ?) RETURNING id, name, message, amen_count, user_id, created_at`,
+        [name, message, user_id || null, nowIso()]
       );
       return rows[0];
     },
@@ -436,16 +532,16 @@ function buildAdapter(kind, query, runDdl) {
     // ---- Prayer requests ----
     async listPrayers(limit = 100) {
       return query(
-        `SELECT id, name, request, praying_count, created_at
+        `SELECT id, name, request, praying_count, user_id, created_at
            FROM prayer_requests ORDER BY id DESC LIMIT ?`,
         [limit]
       );
     },
-    async createPrayer({ name, request }) {
+    async createPrayer({ name, request, user_id }) {
       const rows = await query(
-        `INSERT INTO prayer_requests (name, request, praying_count, created_at)
-         VALUES (?, ?, 0, ?) RETURNING id, name, request, praying_count, created_at`,
-        [name, request, nowIso()]
+        `INSERT INTO prayer_requests (name, request, praying_count, user_id, created_at)
+         VALUES (?, ?, 0, ?, ?) RETURNING id, name, request, praying_count, user_id, created_at`,
+        [name, request, user_id || null, nowIso()]
       );
       return rows[0];
     },
@@ -459,11 +555,11 @@ function buildAdapter(kind, query, runDdl) {
     },
 
     // ---- Support requests (Give and Receive; private, never listed) ----
-    async createSupportRequest({ name, contact, need, message }) {
+    async createSupportRequest({ name, contact, need, message, user_id }) {
       const rows = await query(
-        `INSERT INTO support_requests (name, contact, need, message, created_at)
-         VALUES (?, ?, ?, ?, ?) RETURNING id, created_at`,
-        [name, contact, need, message, nowIso()]
+        `INSERT INTO support_requests (name, contact, need, message, user_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [name, contact, need, message, user_id || null, nowIso()]
       );
       return rows[0];
     },
@@ -506,11 +602,11 @@ function buildAdapter(kind, query, runDdl) {
     async recordDonation(d) {
       const rows = await query(
         `INSERT INTO donations
-           (tier, amount, currency, email, stripe_session_id, mode, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+           (tier, amount, currency, email, stripe_session_id, mode, user_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (stripe_session_id) DO NOTHING
          RETURNING id`,
-        [d.tier, d.amount, d.currency, d.email, d.stripe_session_id, d.mode, nowIso()]
+        [d.tier, d.amount, d.currency, d.email, d.stripe_session_id, d.mode, d.user_id || null, nowIso()]
       );
       return rows[0] || null;
     },
@@ -551,7 +647,7 @@ function buildAdapter(kind, query, runDdl) {
     async listConversations(kind, limit = 100) {
       // Public list: groups and teams only. DMs are never listed here.
       return query(
-        `SELECT c.id, c.kind, c.name, c.is_seed, c.created_at, c.last_message_at,
+        `SELECT c.id, c.kind, c.name, c.is_seed, c.user_id, c.created_at, c.last_message_at,
                 (SELECT COUNT(*) FROM conversation_participants p
                   WHERE p.conversation_id = c.id) AS participant_count
            FROM conversations c
@@ -563,7 +659,7 @@ function buildAdapter(kind, query, runDdl) {
     },
     async getConversation(id) {
       const rows = await query(
-        `SELECT c.id, c.kind, c.name, c.is_seed, c.created_at, c.last_message_at,
+        `SELECT c.id, c.kind, c.name, c.is_seed, c.user_id, c.created_at, c.last_message_at,
                 (SELECT COUNT(*) FROM conversation_participants p
                   WHERE p.conversation_id = c.id) AS participant_count
            FROM conversations c WHERE c.id = ?`,
@@ -573,7 +669,18 @@ function buildAdapter(kind, query, runDdl) {
     },
     async listParticipants(conversationId) {
       return query(
-        `SELECT display_name, joined_at FROM conversation_participants
+        `SELECT display_name, user_id, joined_at FROM conversation_participants
+          WHERE conversation_id = ? ORDER BY id ASC`,
+        [conversationId]
+      );
+    },
+    // Internal rows incl. name_key, for DM access checks. Account
+    // participants carry user_id and name_key 'user:<id>'; guest
+    // participants carry user_id NULL and name_key = lowercased name.
+    async listParticipantRows(conversationId) {
+      return query(
+        `SELECT id, display_name, name_key, user_id, joined_at
+           FROM conversation_participants
           WHERE conversation_id = ? ORDER BY id ASC`,
         [conversationId]
       );
@@ -586,7 +693,53 @@ function buildAdapter(kind, query, runDdl) {
       );
       return rows.length > 0;
     },
-    async joinConversation(conversationId, displayName, nameKey) {
+    // person: { displayName, nameKey, userId? }. Account identity is
+    // the user id (name_key 'user:<id>'), so typing the display name
+    // as a guest never matches an account participant. In a public
+    // group/team, an earlier guest row with the same name is claimed
+    // by the account instead of duplicated; DM rows are never merged
+    // (a legacy guest DM stays a separate guest conversation).
+    async joinConversation(conversationId, person) {
+      const { displayName, nameKey, userId } = person;
+      if (userId) {
+        const existing = await query(
+          `SELECT id FROM conversation_participants
+            WHERE conversation_id = ? AND user_id = ?`,
+          [conversationId, userId]
+        );
+        if (existing.length) {
+          await query(
+            `UPDATE conversation_participants SET display_name = ? WHERE id = ?`,
+            [displayName, existing[0].id]
+          );
+          return this.getConversation(conversationId);
+        }
+        const conversation = await this.getConversation(conversationId);
+        if (conversation && conversation.kind !== 'dm') {
+          const guestRow = await query(
+            `SELECT id FROM conversation_participants
+              WHERE conversation_id = ? AND name_key = ? AND user_id IS NULL`,
+            [conversationId, nameKey]
+          );
+          if (guestRow.length) {
+            await query(
+              `UPDATE conversation_participants
+                  SET user_id = ?, name_key = ?, display_name = ?
+                WHERE id = ?`,
+              [userId, `user:${userId}`, displayName, guestRow[0].id]
+            );
+            return this.getConversation(conversationId);
+          }
+        }
+        await query(
+          `INSERT INTO conversation_participants
+             (conversation_id, display_name, name_key, user_id, joined_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (conversation_id, name_key) DO NOTHING`,
+          [conversationId, displayName, `user:${userId}`, userId, nowIso()]
+        );
+        return this.getConversation(conversationId);
+      }
       await query(
         `INSERT INTO conversation_participants
            (conversation_id, display_name, name_key, joined_at)
@@ -595,72 +748,139 @@ function buildAdapter(kind, query, runDdl) {
       );
       return this.getConversation(conversationId);
     },
-    async createConversation({ kind, name, displayName, nameKey }) {
+    async createConversation({ kind, name, displayName, nameKey, userId }) {
       const rows = await query(
-        `INSERT INTO conversations (kind, name, is_seed, created_at, last_message_at)
-         VALUES (?, ?, 0, ?, NULL) RETURNING id`,
-        [kind, name, nowIso()]
+        `INSERT INTO conversations (kind, name, is_seed, user_id, created_at, last_message_at)
+         VALUES (?, ?, 0, ?, ?, NULL) RETURNING id`,
+        [kind, name, userId || null, nowIso()]
       );
       const id = rows[0].id;
-      await this.joinConversation(id, displayName, nameKey);
+      await this.joinConversation(id, { displayName, nameKey, userId });
       return this.getConversation(id);
     },
     async findOrCreateDm(a, b) {
-      // a, b: { displayName, nameKey }
-      const mine = await query(
-        `SELECT c.id FROM conversations c
-           JOIN conversation_participants p ON p.conversation_id = c.id
-          WHERE c.kind = 'dm' AND p.name_key = ?`,
-        [a.nameKey]
-      );
+      // a, b: { displayName, nameKey, userId? }. Identity match is by
+      // user id for accounts and by guest name_key (user_id NULL) for
+      // guests, so an account DM and a legacy guest DM between the
+      // same display names are different conversations.
+      const matches = (row, person) =>
+        person.userId
+          ? Number(row.user_id) === Number(person.userId)
+          : !row.user_id && row.name_key === person.nameKey;
+      const mine = a.userId
+        ? await query(
+            `SELECT c.id FROM conversations c
+               JOIN conversation_participants p ON p.conversation_id = c.id
+              WHERE c.kind = 'dm' AND p.user_id = ?`,
+            [a.userId]
+          )
+        : await query(
+            `SELECT c.id FROM conversations c
+               JOIN conversation_participants p ON p.conversation_id = c.id
+              WHERE c.kind = 'dm' AND p.name_key = ? AND p.user_id IS NULL`,
+            [a.nameKey]
+          );
       for (const row of mine) {
-        if (await this.isParticipant(row.id, b.nameKey)) {
+        const participants = await this.listParticipantRows(row.id);
+        if (
+          participants.some((p) => matches(p, a)) &&
+          participants.some((p) => matches(p, b))
+        ) {
           return this.getConversation(row.id);
         }
       }
       const rows = await query(
-        `INSERT INTO conversations (kind, name, is_seed, created_at, last_message_at)
-         VALUES ('dm', NULL, 0, ?, NULL) RETURNING id`,
-        [nowIso()]
+        `INSERT INTO conversations (kind, name, is_seed, user_id, created_at, last_message_at)
+         VALUES ('dm', NULL, 0, ?, ?, NULL) RETURNING id`,
+        [a.userId || null, nowIso()]
       );
       const id = rows[0].id;
-      await this.joinConversation(id, a.displayName, a.nameKey);
-      await this.joinConversation(id, b.displayName, b.nameKey);
+      await this.joinConversation(id, a);
+      await this.joinConversation(id, b);
       return this.getConversation(id);
     },
+    // Guest DM list: only legacy guest conversations for this name.
+    // Account DMs are never listed by typing a display name.
     async listDmsFor(nameKey, limit = 100) {
       const rows = await query(
-        `SELECT c.id, c.kind, c.name, c.is_seed, c.created_at, c.last_message_at
+        `SELECT c.id, c.kind, c.name, c.is_seed, c.user_id, c.created_at, c.last_message_at
            FROM conversations c
            JOIN conversation_participants p ON p.conversation_id = c.id
-          WHERE c.kind = 'dm' AND p.name_key = ?
+          WHERE c.kind = 'dm' AND p.name_key = ? AND p.user_id IS NULL
           ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
           LIMIT ?`,
         [nameKey, limit]
       );
       for (const row of rows) {
-        row.participants = (await this.listParticipants(row.id)).map(
-          (p) => p.display_name
+        row.participant_details = (await this.listParticipants(row.id)).map(
+          (p) => ({ display_name: p.display_name, user_id: p.user_id || null })
         );
+        row.participants = row.participant_details.map((p) => p.display_name);
+      }
+      return rows;
+    },
+    // Account DM list: DMs where this account participates, plus any
+    // legacy guest DMs under the same display name (pre-account
+    // conversations keep their guest access model; see README).
+    async listDmsForUser(user, limit = 100) {
+      const rows = await query(
+        `SELECT DISTINCT c.id, c.kind, c.name, c.is_seed, c.user_id,
+                c.created_at, c.last_message_at,
+                COALESCE(c.last_message_at, c.created_at) AS sort_at
+           FROM conversations c
+           JOIN conversation_participants p ON p.conversation_id = c.id
+          WHERE c.kind = 'dm'
+            AND (p.user_id = ? OR (p.user_id IS NULL AND p.name_key = ?))
+          ORDER BY sort_at DESC, c.id DESC
+          LIMIT ?`,
+        [user.id, user.display_name_key, limit]
+      );
+      for (const row of rows) {
+        row.participant_details = (await this.listParticipants(row.id)).map(
+          (p) => ({ display_name: p.display_name, user_id: p.user_id || null })
+        );
+        row.participants = row.participant_details.map((p) => p.display_name);
+      }
+      return rows;
+    },
+    // Every conversation (groups, teams, DMs) this account joined.
+    async listConversationsForUser(user, limit = 100) {
+      const rows = await query(
+        `SELECT DISTINCT c.id, c.kind, c.name, c.is_seed, c.user_id,
+                c.created_at, c.last_message_at,
+                COALESCE(c.last_message_at, c.created_at) AS sort_at
+           FROM conversations c
+           JOIN conversation_participants p ON p.conversation_id = c.id
+          WHERE p.user_id = ?
+             OR (c.kind = 'dm' AND p.user_id IS NULL AND p.name_key = ?)
+          ORDER BY sort_at DESC, c.id DESC
+          LIMIT ?`,
+        [user.id, user.display_name_key, limit]
+      );
+      for (const row of rows) {
+        row.participant_details = (await this.listParticipants(row.id)).map(
+          (p) => ({ display_name: p.display_name, user_id: p.user_id || null })
+        );
+        row.participants = row.participant_details.map((p) => p.display_name);
       }
       return rows;
     },
     async listMessages(conversationId, limit = 200) {
       // Oldest first for chat display; take the most recent `limit`.
       const rows = await query(
-        `SELECT id, conversation_id, sender_name, text, created_at
+        `SELECT id, conversation_id, sender_name, user_id, text, created_at
            FROM messages WHERE conversation_id = ?
           ORDER BY id DESC LIMIT ?`,
         [conversationId, limit]
       );
       return rows.reverse();
     },
-    async createMessage(conversationId, senderName, text) {
+    async createMessage(conversationId, senderName, text, userId) {
       const rows = await query(
-        `INSERT INTO messages (conversation_id, sender_name, text, created_at)
-         VALUES (?, ?, ?, ?)
-         RETURNING id, conversation_id, sender_name, text, created_at`,
-        [conversationId, senderName, text, nowIso()]
+        `INSERT INTO messages (conversation_id, sender_name, user_id, text, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         RETURNING id, conversation_id, sender_name, user_id, text, created_at`,
+        [conversationId, senderName, userId || null, text, nowIso()]
       );
       await query(
         `UPDATE conversations SET last_message_at = ? WHERE id = ?`,
@@ -697,7 +917,7 @@ function buildAdapter(kind, query, runDdl) {
       }
       const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const rows = await query(
-        `SELECT id, author_name, text, image_url,
+        `SELECT id, author_name, user_id, text, image_url,
                 CASE WHEN image_data IS NULL THEN 0 ELSE 1 END AS has_image,
                 media_url, media_platform, source, source_id, category, created_at
            FROM posts ${where} ORDER BY id DESC LIMIT ?`,
@@ -712,9 +932,9 @@ function buildAdapter(kind, query, runDdl) {
     async createPost(p) {
       const rows = await query(
         `INSERT INTO posts
-           (author_name, text, image_url, image_data, media_url, media_platform, source, source_id, category, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
-        [p.author_name, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, p.source || null, p.source_id || null, p.category || null, nowIso()]
+           (author_name, user_id, text, image_url, image_data, media_url, media_platform, source, source_id, category, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [p.author_name, p.user_id || null, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, p.source || null, p.source_id || null, p.category || null, nowIso()]
       );
       const all = await this.listPosts(1);
       return all.find((r) => r.id === rows[0].id) || { id: rows[0].id, created_at: rows[0].created_at };
@@ -727,7 +947,7 @@ function buildAdapter(kind, query, runDdl) {
     // ---- Member Christian portfolios ----
     async listPortfolios(limit = 200) {
       const rows = await query(
-        `SELECT id, name, bio, picture_url,
+        `SELECT id, name, user_id, bio, picture_url,
                 CASE WHEN picture_data IS NULL THEN 0 ELSE 1 END AS has_picture,
                 instagram, facebook, tiktok, youtube, website, blog,
                 featured_links, created_at
@@ -744,11 +964,11 @@ function buildAdapter(kind, query, runDdl) {
     async createPortfolio(p) {
       const rows = await query(
         `INSERT INTO portfolios
-           (name, bio, picture_url, picture_data, instagram, facebook, tiktok,
+           (name, user_id, bio, picture_url, picture_data, instagram, facebook, tiktok,
             youtube, website, blog, featured_links, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         [
-          p.name, p.bio, p.picture_url, p.picture_data, p.instagram, p.facebook,
+          p.name, p.user_id || null, p.bio, p.picture_url, p.picture_data, p.instagram, p.facebook,
           p.tiktok, p.youtube, p.website, p.blog,
           JSON.stringify(p.featured_links || []), nowIso(),
         ]
@@ -789,7 +1009,37 @@ function buildAdapter(kind, query, runDdl) {
       }
       return out;
     },
-    async adjustReaction(postKey, kind, delta) {
+    // Account reactions are recorded per user (user_reactions) and
+    // are idempotent: liking twice counts once, unliking something
+    // this account never liked does not decrement the shared count.
+    // Guest reactions keep the original aggregate-only behavior.
+    async adjustReaction(postKey, kind, delta, userId) {
+      if (userId) {
+        let changed;
+        if (delta > 0) {
+          changed = await query(
+            `INSERT INTO user_reactions (user_id, post_key, kind, created_at)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT (user_id, post_key, kind) DO NOTHING
+             RETURNING id`,
+            [userId, postKey, kind, nowIso()]
+          );
+        } else {
+          changed = await query(
+            `DELETE FROM user_reactions
+              WHERE user_id = ? AND post_key = ? AND kind = ?
+              RETURNING id`,
+            [userId, postKey, kind]
+          );
+        }
+        if (!changed.length) {
+          const current = await query(
+            `SELECT count FROM post_reactions WHERE post_key = ? AND kind = ?`,
+            [postKey, kind]
+          );
+          return current.length ? Number(current[0].count) : 0;
+        }
+      }
       const rows = await query(
         `SELECT count FROM post_reactions WHERE post_key = ? AND kind = ?`,
         [postKey, kind]
@@ -811,17 +1061,17 @@ function buildAdapter(kind, query, runDdl) {
     },
     async listComments(postKey, limit = 200) {
       return query(
-        `SELECT id, post_key, author_name, text, created_at
+        `SELECT id, post_key, author_name, user_id, text, created_at
            FROM post_comments WHERE post_key = ? ORDER BY id ASC LIMIT ?`,
         [postKey, limit]
       );
     },
-    async createComment({ post_key, author_name, text }) {
+    async createComment({ post_key, author_name, text, user_id }) {
       const rows = await query(
-        `INSERT INTO post_comments (post_key, author_name, text, created_at)
-         VALUES (?, ?, ?, ?)
-         RETURNING id, post_key, author_name, text, created_at`,
-        [post_key, author_name, text, nowIso()]
+        `INSERT INTO post_comments (post_key, author_name, user_id, text, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         RETURNING id, post_key, author_name, user_id, text, created_at`,
+        [post_key, author_name, user_id || null, text, nowIso()]
       );
       return rows[0];
     },
@@ -834,9 +1084,9 @@ function buildAdapter(kind, query, runDdl) {
     async createFaithChatMessage(m) {
       const rows = await query(
         `INSERT INTO faith_chat_messages
-           (name, name_key, role, text, language, topic, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
-        [m.name, m.name_key, m.role, m.text, m.language || null, m.topic || null, nowIso()]
+           (name, name_key, user_id, role, text, language, topic, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [m.name, m.name_key, m.user_id || null, m.role, m.text, m.language || null, m.topic || null, nowIso()]
       );
       return rows[0];
     },
@@ -976,6 +1226,230 @@ function buildAdapter(kind, query, runDdl) {
       }
     },
 
+
+    // ---- Login accounts, sessions, password resets ----
+    // password_hash / token_hash never leave this layer except the
+    // internal getUserByEmail/getUserById lookups used to verify.
+    async createUser({ email, display_name, display_name_key, password_hash }) {
+      const rows = await query(
+        `INSERT INTO users
+           (email, display_name, display_name_key, password_hash, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         RETURNING id, email, display_name, display_name_key,
+                   school_progress, reading_state, created_at`,
+        [email, display_name, display_name_key, password_hash, nowIso()]
+      );
+      return rows[0];
+    },
+    async getUserByEmail(email) {
+      const rows = await query(`SELECT * FROM users WHERE email = ?`, [email]);
+      return rows[0] || null;
+    },
+    async getUserById(id) {
+      const rows = await query(`SELECT * FROM users WHERE id = ?`, [id]);
+      return rows[0] || null;
+    },
+    async getUserByDisplayNameKey(displayNameKey) {
+      const rows = await query(
+        `SELECT id, email, display_name, display_name_key, created_at
+           FROM users WHERE display_name_key = ?`,
+        [displayNameKey]
+      );
+      return rows[0] || null;
+    },
+    async listUsers(limit = 500) {
+      return query(
+        `SELECT id, email, display_name, created_at
+           FROM users ORDER BY id ASC LIMIT ?`,
+        [limit]
+      );
+    },
+    async updateUser(id, fields) {
+      const allowed = [
+        'display_name', 'display_name_key', 'school_progress',
+        'reading_state', 'password_hash',
+      ];
+      const entries = Object.entries(fields || {}).filter(([k]) =>
+        allowed.includes(k)
+      );
+      if (!entries.length) return null;
+      const sets = entries.map(([k]) => `${k} = ?`).join(', ');
+      const rows = await query(
+        `UPDATE users SET ${sets} WHERE id = ?
+         RETURNING id, email, display_name, display_name_key,
+                   school_progress, reading_state, created_at`,
+        [...entries.map(([, v]) => v), id]
+      );
+      const user = rows[0] || null;
+      if (user && fields.display_name) {
+        // Keep the name shown in groups/DMs current for this account.
+        await query(
+          `UPDATE conversation_participants SET display_name = ?
+            WHERE user_id = ?`,
+          [fields.display_name, id]
+        );
+      }
+      return user;
+    },
+    // Founder account deletion: sessions/resets/reactions go away,
+    // published content stays but is detached from the account.
+    async deleteUser(id) {
+      await query(`DELETE FROM sessions WHERE user_id = ?`, [id]);
+      await query(`DELETE FROM password_resets WHERE user_id = ?`, [id]);
+      await query(`DELETE FROM user_reactions WHERE user_id = ?`, [id]);
+      for (const table of [
+        'community_posts', 'prayer_requests', 'posts', 'portfolios',
+        'post_comments', 'messages', 'conversations',
+        'conversation_participants', 'support_requests', 'donations',
+        'faith_chat_messages',
+      ]) {
+        await query(`UPDATE ${table} SET user_id = NULL WHERE user_id = ?`, [id]);
+      }
+      const rows = await query(
+        `DELETE FROM users WHERE id = ? RETURNING id`,
+        [id]
+      );
+      return rows.length > 0;
+    },
+    async createSession({ token_hash, user_id, expires_at }) {
+      const rows = await query(
+        `INSERT INTO sessions (token_hash, user_id, expires_at, created_at)
+         VALUES (?, ?, ?, ?) RETURNING id, expires_at`,
+        [token_hash, user_id, expires_at, nowIso()]
+      );
+      return rows[0];
+    },
+    async getSessionUser(tokenHash) {
+      const rows = await query(
+        `SELECT u.id, u.email, u.display_name, u.display_name_key,
+                u.school_progress, u.reading_state, u.created_at,
+                s.id AS session_id, s.expires_at AS session_expires_at
+           FROM sessions s JOIN users u ON u.id = s.user_id
+          WHERE s.token_hash = ?`,
+        [tokenHash]
+      );
+      return rows[0] || null;
+    },
+    async deleteSession(tokenHash) {
+      const rows = await query(
+        `DELETE FROM sessions WHERE token_hash = ? RETURNING id`,
+        [tokenHash]
+      );
+      return rows.length > 0;
+    },
+    async deleteUserSessions(userId) {
+      await query(`DELETE FROM sessions WHERE user_id = ?`, [userId]);
+    },
+    // Creating a reset invalidates any earlier unused reset links.
+    async createPasswordResetRecord({ token_hash, user_id, expires_at }) {
+      await query(
+        `UPDATE password_resets SET used_at = ?
+          WHERE user_id = ? AND used_at IS NULL`,
+        [nowIso(), user_id]
+      );
+      const rows = await query(
+        `INSERT INTO password_resets (token_hash, user_id, expires_at, created_at)
+         VALUES (?, ?, ?, ?) RETURNING id, expires_at`,
+        [token_hash, user_id, expires_at, nowIso()]
+      );
+      return rows[0];
+    },
+    async getPasswordReset(tokenHash) {
+      const rows = await query(
+        `SELECT id, user_id, expires_at, used_at, created_at
+           FROM password_resets WHERE token_hash = ?`,
+        [tokenHash]
+      );
+      return rows[0] || null;
+    },
+    // Internal/test introspection only; no route exposes reset rows.
+    async getLatestPasswordReset(userId) {
+      const rows = await query(
+        `SELECT id, user_id, expires_at, used_at, created_at
+           FROM password_resets WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
+        [userId]
+      );
+      return rows[0] || null;
+    },
+    async deleteUserPasswordResets(userId) {
+      await query(`DELETE FROM password_resets WHERE user_id = ?`, [userId]);
+    },
+
+    // ---- My activity (private to the account) ----
+    async listPostsByUser(userId, limit = 100) {
+      const rows = await query(
+        `SELECT id, author_name, user_id, text, image_url,
+                CASE WHEN image_data IS NULL THEN 0 ELSE 1 END AS has_image,
+                media_url, media_platform, source, source_id, category, created_at
+           FROM posts WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, limit]
+      );
+      return rows.map((r) => ({
+        ...r,
+        has_image: Boolean(Number(r.has_image)),
+        image_path: Number(r.has_image) ? `/api/posts/${r.id}/image` : null,
+      }));
+    },
+    async listUserReactions(userId, limit = 200) {
+      return query(
+        `SELECT id, user_id, post_key, kind, created_at
+           FROM user_reactions WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, limit]
+      );
+    },
+    async getUserReactionsForKeys(userId, postKeys) {
+      const out = {};
+      for (const key of postKeys) out[key] = { like: false, amen: false, save: false };
+      if (!postKeys.length) return out;
+      const placeholders = postKeys.map(() => '?').join(', ');
+      const rows = await query(
+        `SELECT post_key, kind FROM user_reactions
+          WHERE user_id = ? AND post_key IN (${placeholders})`,
+        [userId, ...postKeys]
+      );
+      for (const r of rows) {
+        if (out[r.post_key] && r.kind in out[r.post_key]) out[r.post_key][r.kind] = true;
+      }
+      return out;
+    },
+    async listPrayersByUser(userId, limit = 100) {
+      return query(
+        `SELECT id, name, request, praying_count, user_id, created_at
+           FROM prayer_requests WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, limit]
+      );
+    },
+    async listCommunityByUser(userId, limit = 100) {
+      return query(
+        `SELECT id, name, message, amen_count, user_id, created_at
+           FROM community_posts WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, limit]
+      );
+    },
+    async listPortfoliosByUser(userId, limit = 100) {
+      const rows = await query(
+        `SELECT id, name, user_id, bio, picture_url,
+                CASE WHEN picture_data IS NULL THEN 0 ELSE 1 END AS has_picture,
+                instagram, facebook, tiktok, youtube, website, blog,
+                featured_links, created_at
+           FROM portfolios WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, limit]
+      );
+      return rows.map((r) => ({
+        ...r,
+        has_picture: Boolean(Number(r.has_picture)),
+        picture_path: Number(r.has_picture) ? `/api/portfolios/${r.id}/picture` : null,
+        featured_links: r.featured_links ? JSON.parse(r.featured_links) : [],
+      }));
+    },
+    async listCommentsByUser(userId, limit = 200) {
+      return query(
+        `SELECT id, post_key, author_name, user_id, text, created_at
+           FROM post_comments WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, limit]
+      );
+    },
+
     // ---- Admin moderation (founder edit + delete) ----
     async getResource(resource, id) {
       const table = TABLES[resource];
@@ -999,6 +1473,7 @@ function buildAdapter(kind, query, runDdl) {
     async deleteResource(resource, id) {
       const table = TABLES[resource];
       if (!table) return false;
+      if (resource === 'users') return this.deleteUser(id);
       if (resource === 'conversations') {
         await query(`DELETE FROM messages WHERE conversation_id = ?`, [id]);
         await query(

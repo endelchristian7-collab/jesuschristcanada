@@ -17,6 +17,7 @@ const { createApp } = require('./src/app');
 const discovery = require('./src/discovery');
 const books = require('./src/books');
 const assistant = require('./src/assistant');
+const crypto = require('crypto');
 
 let failures = 0;
 function check(label, condition, extra) {
@@ -674,6 +675,256 @@ async function main() {
     r = await call('GET', '/api/faith-chat');
     check('faith chat: no public history route -> 404', r.status === 404);
 
+
+    console.log('Login accounts: register / login / me');
+    const authH = (token) => ({ Authorization: `Bearer ${token}` });
+    r = await call('POST', '/api/auth/register', {
+      email: 'Alice@Example.com', display_name: 'Alice Faith',
+      password: 'correct horse battery',
+    });
+    check('register -> 201 {user, token}, email lowercased', r.status === 201 && r.json.user.email === 'alice@example.com' && r.json.user.display_name === 'Alice Faith' && typeof r.json.token === 'string' && r.json.token.length >= 32, JSON.stringify(r.json));
+    check('register response never carries password hash', !JSON.stringify(r.json).includes('password_hash') && !JSON.stringify(r.json).includes('correct horse'));
+    const aliceId = r.json.user.id;
+    let aliceToken = r.json.token;
+    const aliceRow = await db.getUserByEmail('alice@example.com');
+    check('password stored as scrypt hash, never plaintext', aliceRow.password_hash.startsWith('scrypt$') && !aliceRow.password_hash.includes('correct horse'));
+    r = await call('POST', '/api/auth/register', { email: 'alice@example.com', display_name: 'Someone Else', password: 'another password' });
+    check('duplicate email -> 409', r.status === 409 && r.json.code === 'email_taken');
+    r = await call('POST', '/api/auth/register', { email: 'other@example.com', display_name: 'alice faith', password: 'another password' });
+    check('duplicate display name (case-insensitive) -> 409', r.status === 409 && r.json.code === 'display_name_taken');
+    r = await call('POST', '/api/auth/register', { email: 'short@example.com', display_name: 'Short Pw', password: 'short' });
+    check('short password -> 400', r.status === 400);
+    r = await call('POST', '/api/auth/register', { email: 'not-an-email', display_name: 'Bad Email', password: 'long enough password' });
+    check('invalid email -> 400', r.status === 400);
+    r = await call('POST', '/api/auth/register', { email: 'x@example.com', display_name: 'X', password: 'long enough password' });
+    check('display name under 2 chars -> 400', r.status === 400);
+    r = await call('POST', '/api/auth/register', { email: 'fake@example.com', display_name: 'JESUS platform', password: 'long enough password' });
+    check('reserved platform display name -> 400', r.status === 400 && r.json.code === 'display_name_reserved');
+
+    r = await call('POST', '/api/auth/login', { email: 'alice@example.com', password: 'wrong password' });
+    check('login wrong password -> generic 401', r.status === 401 && /incorrect/.test(r.json.error));
+    r = await call('POST', '/api/auth/login', { email: 'nobody@example.com', password: 'wrong password' });
+    check('login unknown email -> same generic 401', r.status === 401 && /incorrect/.test(r.json.error));
+    r = await call('POST', '/api/auth/login', { email: 'ALICE@example.com', password: 'correct horse battery' });
+    check('login -> 200 {user, token}', r.status === 200 && r.json.user.id === aliceId && typeof r.json.token === 'string');
+    aliceToken = r.json.token;
+
+    r = await call('GET', '/api/auth/me', undefined, authH(aliceToken));
+    check('GET /me with token -> user + saved state slots', r.status === 200 && r.json.user.display_name === 'Alice Faith' && r.json.school_progress === null && r.json.reading_state === null);
+    r = await call('GET', '/api/auth/me');
+    check('GET /me without token -> 401', r.status === 401);
+    r = await call('GET', '/api/auth/me', undefined, authH('not-a-real-token'));
+    check('GET /me with bad token -> 401 invalid_token', r.status === 401 && r.json.code === 'invalid_token');
+    r = await call('PATCH', '/api/auth/me', {
+      school_progress: { lessons: { intro: true }, streak: 3 },
+      reading_state: { book: 'John', chapter: 1, version: 'KJV' },
+    }, authH(aliceToken));
+    check('PATCH /me saves school + reading state', r.status === 200 && r.json.school_progress.streak === 3 && r.json.reading_state.book === 'John', JSON.stringify(r.json));
+    r = await call('GET', '/api/auth/me', undefined, authH(aliceToken));
+    check('saved state survives to next /me', r.json.user.school_progress.lessons.intro === true && r.json.user.reading_state.chapter === 1);
+    r = await call('PATCH', '/api/auth/me', { school_progress: { blob: 'x'.repeat(17000) } }, authH(aliceToken));
+    check('oversize saved state -> 400', r.status === 400);
+
+    r = await call('POST', '/api/auth/register', { email: 'bob@example.com', display_name: 'Bob Hope', password: 'bob password 123' });
+    check('register Bob -> 201', r.status === 201);
+    const bobId = r.json.user.id;
+    const bobToken = r.json.token;
+    r = await call('PATCH', '/api/auth/me', { display_name: 'bob hope' }, authH(aliceToken));
+    check('PATCH display_name to taken name -> 409', r.status === 409);
+
+    console.log('Login accounts: identity attached to content');
+    r = await call('POST', '/api/posts', { author_name: 'Spoofed Name', text: 'Alice testimony of faith' }, authH(aliceToken));
+    check('authed post: author forced to account name + user_id', r.status === 201 && r.json.post.author_name === 'Alice Faith' && r.json.post.user_id === aliceId, JSON.stringify(r.json));
+    const alicePostId = r.json.post.id;
+    r = await call('POST', '/api/posts', { author_name: 'Alice Faith', text: 'Guest impersonation attempt' });
+    check('guest posting under a registered name -> 403', r.status === 403 && r.json.code === 'account_name_requires_login');
+    r = await call('POST', '/api/posts', { author_name: 'Guest Poster', text: 'Guest words of hope' });
+    check('guest post still works, user_id null', r.status === 201 && r.json.post.user_id === null);
+    r = await call('POST', '/api/comments', { post_key: `post-${alicePostId}`, author_name: 'Spoofed', text: 'Amen from Alice' }, authH(aliceToken));
+    check('authed comment: author forced + user_id', r.status === 201 && r.json.comment.author_name === 'Alice Faith' && r.json.comment.user_id === aliceId);
+    r = await call('POST', '/api/prayers', { name: 'Spoofed', request: 'Pray for Alice family' }, authH(aliceToken));
+    check('authed prayer: name forced + user_id', r.status === 201 && r.json.prayer.name === 'Alice Faith' && r.json.prayer.user_id === aliceId);
+    r = await call('POST', '/api/community', { name: 'Spoofed', message: 'Alice community word' }, authH(aliceToken));
+    check('authed community post: name forced + user_id', r.status === 201 && r.json.post.name === 'Alice Faith' && r.json.post.user_id === aliceId);
+    r = await call('POST', '/api/portfolios', { name: 'Spoofed Portfolio', bio: 'Alice portfolio' }, authH(aliceToken));
+    check('authed portfolio: name forced + user_id', r.status === 201 && r.json.portfolio.name === 'Alice Faith' && r.json.portfolio.user_id === aliceId);
+
+    r = await call('POST', '/api/reactions', { post_key: `post-${alicePostId}`, kind: 'like' }, authH(aliceToken));
+    check('authed like -> count 1', r.status === 200 && r.json.count === 1 && r.json.user_reacted === true);
+    r = await call('POST', '/api/reactions', { post_key: `post-${alicePostId}`, kind: 'like' }, authH(aliceToken));
+    check('authed like again is idempotent (still 1)', r.status === 200 && r.json.count === 1);
+    r = await call('POST', '/api/reactions', { post_key: `post-${alicePostId}`, kind: 'like' }, authH(bobToken));
+    check('second account like -> count 2', r.status === 200 && r.json.count === 2);
+    r = await call('POST', '/api/reactions', { post_key: `post-${alicePostId}`, kind: 'like', action: 'remove' }, authH(aliceToken));
+    check('authed unlike -> count 1', r.status === 200 && r.json.count === 1);
+    r = await call('POST', '/api/reactions', { post_key: `post-${alicePostId}`, kind: 'like', action: 'remove' }, authH(aliceToken));
+    check('authed unlike again does not decrement', r.status === 200 && r.json.count === 1);
+    r = await call('POST', '/api/reactions', { post_key: `post-${alicePostId}`, kind: 'like' }, authH(aliceToken));
+    check('authed re-like -> count 2', r.status === 200 && r.json.count === 2);
+    r = await call('GET', `/api/reactions?keys=post-${alicePostId}`, undefined, authH(aliceToken));
+    check('reactions GET with token carries mine', r.json.reactions[`post-${alicePostId}`].mine.like === true && r.json.reactions[`post-${alicePostId}`].like === 2);
+    r = await call('GET', `/api/reactions?keys=post-${alicePostId}`);
+    check('reactions GET as guest has no mine', r.json.reactions[`post-${alicePostId}`].mine === undefined);
+
+    r = await call('GET', '/api/auth/activity', undefined, authH(aliceToken));
+    check('activity: my posts/comments/prayers/portfolio/reactions grouped', r.status === 200 && r.json.posts.some((x) => x.id === alicePostId) && r.json.comments.length >= 1 && r.json.prayers.length >= 1 && r.json.portfolio && r.json.portfolio.user_id === aliceId && r.json.reactions.some((x) => x.post_key === `post-${alicePostId}` && x.kind === 'like') && r.json.community_posts.length >= 1, JSON.stringify(Object.keys(r.json)));
+    r = await call('GET', '/api/auth/activity', undefined, authH(bobToken));
+    check('activity is private: Bob sees none of Alice posts', r.status === 200 && !r.json.posts.some((x) => x.id === alicePostId) && r.json.reactions.some((x) => x.kind === 'like'));
+    r = await call('GET', '/api/auth/activity');
+    check('activity without token -> 401', r.status === 401);
+
+    console.log('Login accounts: account DMs are truly private');
+    r = await call('POST', '/api/conversations/dm', { other_name: 'Bob Hope' }, authH(aliceToken));
+    check('account DM start -> 201 account_dm + user ids', r.status === 201 && r.json.conversation.account_dm === true && r.json.conversation.participant_details.some((p) => p.user_id === aliceId) && r.json.conversation.participant_details.some((p) => p.user_id === bobId), JSON.stringify(r.json));
+    const accountDmId = r.json.conversation.id;
+    r = await call('POST', '/api/conversations/dm', { other_user_id: bobId }, authH(aliceToken));
+    check('account DM reopen by other_user_id -> same conversation', r.status === 201 && r.json.conversation.id === accountDmId);
+    r = await call('POST', `/api/conversations/${accountDmId}/messages`, { display_name: 'Spoofed Sender', text: 'Private account hello' }, authH(aliceToken));
+    check('account DM send: sender forced + user_id', r.status === 201 && r.json.message.sender_name === 'Alice Faith' && r.json.message.user_id === aliceId);
+    r = await call('GET', `/api/conversations/${accountDmId}/messages`, undefined, authH(bobToken));
+    check('account DM: other participant reads with token', r.status === 200 && r.json.messages.some((m) => m.text === 'Private account hello'));
+    r = await call('GET', `/api/conversations/${accountDmId}/messages?name=Alice%20Faith`);
+    check('account DM: guest typing the display name cannot read -> 403', r.status === 403);
+    r = await call('POST', `/api/conversations/${accountDmId}/messages`, { display_name: 'Alice Faith', text: 'Spoof attempt' });
+    check('account DM: guest typing the display name cannot send -> 403', r.status === 403);
+    r = await call('GET', '/api/conversations/dm?name=Alice%20Faith');
+    check('account DM never listed by guest name', r.status === 200 && !r.json.conversations.some((c) => c.id === accountDmId));
+    r = await call('GET', '/api/conversations/dm', undefined, authH(aliceToken));
+    check('account DM listed for its account', r.status === 200 && r.json.conversations.some((c) => c.id === accountDmId && c.account_dm === true));
+    r = await call('POST', '/api/auth/register', { email: 'carol@example.com', display_name: 'Carol Grace', password: 'carol password 1' });
+    const carolId = r.json.user.id;
+    let carolToken = r.json.token;
+    r = await call('GET', `/api/conversations/${accountDmId}/messages`, undefined, authH(carolToken));
+    check('account DM: a third account cannot read -> 403', r.status === 403);
+    r = await call('POST', '/api/conversations/dm', { display_name: 'Alice Faith', other_name: 'Some Guest' });
+    check('guest cannot start a DM under a registered name -> 403', r.status === 403 && r.json.code === 'account_name_requires_login');
+    r = await call('POST', '/api/conversations/dm', { display_name: 'Guest One', other_name: 'Bob Hope' });
+    check('guest cannot DM a registered account -> 403 login', r.status === 403 && r.json.code === 'recipient_requires_login');
+    r = await call('POST', '/api/conversations/dm', { other_name: 'No Such Person' }, authH(aliceToken));
+    check('account DM to unregistered name -> 404 other_not_registered', r.status === 404 && r.json.code === 'other_not_registered');
+    r = await call('POST', '/api/conversations/dm', { other_name: 'Alice Faith' }, authH(aliceToken));
+    check('account DM to self -> 400', r.status === 400);
+    r = await call('POST', '/api/conversations/dm', { display_name: 'Guest One', other_name: 'Guest Two' });
+    check('guest DM still works between guest names', r.status === 201 && r.json.conversation.account_dm === false);
+    const guestDmId = r.json.conversation.id;
+    r = await call('POST', `/api/conversations/${guestDmId}/messages`, { display_name: 'Guest One', text: 'Guest hello' });
+    check('guest DM send still works', r.status === 201 && r.json.message.user_id === null);
+    r = await call('GET', `/api/conversations/${guestDmId}/messages?name=Guest%20Two`);
+    check('guest DM read by participant name still works', r.status === 200 && r.json.messages.length === 1);
+
+    // Display-name change follows the account into conversations.
+    r = await call('PATCH', '/api/auth/me', { display_name: 'Alice Faithful' }, authH(aliceToken));
+    check('PATCH display_name -> 200', r.status === 200 && r.json.user.display_name === 'Alice Faithful');
+    r = await call('GET', '/api/conversations/dm', undefined, authH(bobToken));
+    check('renamed account shows new name in DM participants', r.json.conversations.find((c) => c.id === accountDmId).participants.includes('Alice Faithful'));
+    r = await call('PATCH', '/api/auth/me', { display_name: 'Alice Faith' }, authH(aliceToken));
+    check('PATCH display_name back -> 200', r.status === 200 && r.json.user.display_name === 'Alice Faith');
+
+    // Groups join/send as the account.
+    r = await call('POST', `/api/conversations/${prayerGroup.id}/join`, {}, authH(aliceToken));
+    check('account joins group -> 200', r.status === 200);
+    r = await call('POST', `/api/conversations/${prayerGroup.id}/messages`, { display_name: 'Spoofed', text: 'Alice in the Prayer Group' }, authH(aliceToken));
+    check('account group message: sender forced + user_id', r.status === 201 && r.json.message.sender_name === 'Alice Faith' && r.json.message.user_id === aliceId);
+    r = await call('GET', `/api/conversations/${prayerGroup.id}/messages`);
+    check('group participant_details carry account user_id', r.json.conversation.participant_details.some((p) => p.user_id === aliceId && p.display_name === 'Alice Faith'));
+    r = await call('POST', `/api/conversations/${prayerGroup.id}/join`, { display_name: 'Alice Faith' });
+    check('guest joining group under registered name -> 403', r.status === 403);
+
+    // Legacy guest DM (pre-account) keeps guest access; the account
+    // with that display name also sees it in its DM list.
+    r = await call('POST', '/api/conversations/dm', { display_name: 'Legacy Lou', other_name: 'Legacy Mae' });
+    const legacyDmId = r.json.conversation.id;
+    r = await call('POST', '/api/auth/register', { email: 'legacy@example.com', display_name: 'Legacy Lou', password: 'legacy password 1' });
+    check('register a name with a legacy guest DM -> 201', r.status === 201);
+    const legacyToken = r.json.token;
+    r = await call('GET', '/api/conversations/dm', undefined, authH(legacyToken));
+    check('legacy guest DM appears in account DM list', r.json.conversations.some((c) => c.id === legacyDmId && c.account_dm === false));
+    r = await call('GET', `/api/conversations/${legacyDmId}/messages?name=Legacy%20Mae`);
+    check('legacy guest DM keeps guest participant access', r.status === 200);
+
+    console.log('Login accounts: password reset + founder tools');
+    r = await call('POST', '/api/auth/register', { email: 'dave@example.com', display_name: 'Dave Reset', password: 'dave old password' });
+    const daveId = r.json.user.id;
+    const daveToken = r.json.token;
+    r = await call('POST', '/api/auth/password-reset/request', { email: 'dave@example.com' });
+    check('reset request -> generic 200, no token returned, email limit honest', r.status === 200 && r.json.ok === true && !('token' in r.json) && r.json.email_sending_configured === false);
+    const resetRow = await db.getLatestPasswordReset(daveId);
+    check('reset request stored a hashed, unused, 1h reset row', Boolean(resetRow) && !resetRow.used_at && new Date(resetRow.expires_at).getTime() > Date.now());
+    r = await call('POST', '/api/auth/password-reset/request', { email: 'ghost@example.com' });
+    check('reset request for unknown email -> same generic 200', r.status === 200 && r.json.ok === true && !('token' in r.json));
+    r = await call('POST', '/api/auth/password-reset/confirm', { token: 'wrong-token', new_password: 'dave new password' });
+    check('reset confirm with wrong token -> 400', r.status === 400);
+    // Simulate the emailed link: seed a known token's hash in the DB
+    // (the API itself never returns reset tokens).
+    const knownResetToken = 'known-reset-token-for-test';
+    await db.createPasswordResetRecord({
+      token_hash: crypto.createHash('sha256').update(knownResetToken).digest('hex'),
+      user_id: daveId,
+      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    });
+    r = await call('POST', '/api/auth/password-reset/confirm', { token: knownResetToken, new_password: 'dave new password' });
+    check('reset confirm with DB-seeded token -> 200', r.status === 200 && r.json.ok === true);
+    r = await call('GET', '/api/auth/me', undefined, authH(daveToken));
+    check('reset revokes existing sessions', r.status === 401);
+    r = await call('POST', '/api/auth/login', { email: 'dave@example.com', password: 'dave old password' });
+    check('old password no longer works after reset', r.status === 401);
+    r = await call('POST', '/api/auth/login', { email: 'dave@example.com', password: 'dave new password' });
+    check('new password works after reset', r.status === 200);
+    r = await call('POST', '/api/auth/password-reset/confirm', { token: knownResetToken, new_password: 'dave third password' });
+    check('reset token cannot be reused -> 400', r.status === 400);
+    const expiredToken = 'expired-reset-token-for-test';
+    await db.createPasswordResetRecord({
+      token_hash: crypto.createHash('sha256').update(expiredToken).digest('hex'),
+      user_id: daveId,
+      expires_at: new Date(Date.now() - 1000).toISOString(),
+    });
+    r = await call('POST', '/api/auth/password-reset/confirm', { token: expiredToken, new_password: 'dave third password' });
+    check('expired reset token -> 400', r.status === 400);
+
+    r = await call('GET', '/api/admin/users');
+    check('admin user list without key -> 401', r.status === 401);
+    r = await call('GET', '/api/admin/users', undefined, { 'x-admin-key': 'test-admin-key' });
+    check('admin user list with key, no password hashes', r.status === 200 && r.json.users.some((u) => u.id === aliceId) && !JSON.stringify(r.json).includes('password_hash'));
+    r = await call('POST', `/api/admin/users/${carolId}/reset-password`, { new_password: 'carol founder reset' });
+    check('founder reset without key -> 401', r.status === 401);
+    r = await call('POST', `/api/admin/users/${carolId}/reset-password`, { new_password: 'carol founder reset' }, { 'x-admin-key': 'test-admin-key' });
+    check('founder reset with key -> 200', r.status === 200 && r.json.user.id === carolId);
+    r = await call('GET', '/api/auth/me', undefined, authH(carolToken));
+    check('founder reset revokes sessions', r.status === 401);
+    r = await call('POST', '/api/auth/login', { email: 'carol@example.com', password: 'carol founder reset' });
+    check('login with founder-reset password -> 200', r.status === 200);
+    carolToken = r.json.token;
+    r = await call('POST', '/api/admin/users/999999/reset-password', { new_password: 'whatever password' }, { 'x-admin-key': 'test-admin-key' });
+    check('founder reset unknown user -> 404', r.status === 404);
+
+    r = await call('POST', '/api/auth/register', { email: 'erin@example.com', display_name: 'Erin Delete', password: 'erin password 123' });
+    const erinId = r.json.user.id;
+    const erinToken = r.json.token;
+    r = await call('DELETE', `/api/admin/users/${erinId}`, undefined, { 'x-admin-key': 'test-admin-key' });
+    check('admin delete user -> 200', r.status === 200 && r.json.ok === true);
+    r = await call('POST', '/api/auth/login', { email: 'erin@example.com', password: 'erin password 123' });
+    check('deleted account cannot log in', r.status === 401);
+    r = await call('GET', '/api/auth/me', undefined, authH(erinToken));
+    check('deleted account session is revoked', r.status === 401);
+
+    r = await call('POST', '/api/auth/logout', undefined, authH(aliceToken));
+    check('logout -> 200', r.status === 200 && r.json.ok === true);
+    r = await call('GET', '/api/auth/me', undefined, authH(aliceToken));
+    check('logged-out token no longer works -> 401', r.status === 401);
+    r = await call('POST', '/api/auth/login', { email: 'alice@example.com', password: 'correct horse battery' });
+    check('login again after logout -> 200', r.status === 200);
+    aliceToken = r.json.token;
+
+    // Login rate limit: 10 attempts / 10 min / IP+email, then 429.
+    const attemptStatuses = [];
+    for (let i = 0; i < 10; i += 1) {
+      const attempt = await call('POST', '/api/auth/login', { email: 'ratelimit@example.com', password: 'wrong password' });
+      attemptStatuses.push(attempt.status);
+    }
+    check('first 10 login attempts answered 401', attemptStatuses.every((x) => x === 401), attemptStatuses.join(','));
+    r = await call('POST', '/api/auth/login', { email: 'ratelimit@example.com', password: 'wrong password' });
+    check('11th login attempt -> 429 rate limited', r.status === 429);
+
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
       headers: { Origin: 'https://jesuschristcanada.com' },
@@ -686,6 +937,15 @@ async function main() {
       headers: { Origin: 'https://evil.example' },
     });
     check('unknown origin gets no CORS header', evilRes.headers.get('access-control-allow-origin') === null);
+    const preflightRes = await fetch(base + '/api/auth/me', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://jesuschristcanada.com',
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'authorization',
+      },
+    });
+    check('CORS preflight allows Authorization header', (preflightRes.headers.get('access-control-allow-headers') || '').includes('Authorization'));
 
     r = await call('GET', '/api/nope');
     check('unknown route -> 404 JSON', r.status === 404 && typeof r.json.error === 'string');

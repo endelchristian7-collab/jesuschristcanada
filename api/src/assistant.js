@@ -1063,7 +1063,7 @@ async function maybeAiAnswer() {
   return null;
 }
 
-async function answerQuestion(db, { question, language, history, name, fetchImpl } = {}) {
+async function answerQuestion(db, { question, language, history, name, user_id, fetchImpl } = {}) {
   const priorUserTexts = (Array.isArray(history) ? history : [])
     .filter((h) => h && h.role === 'user' && typeof h.text === 'string')
     .map((h) => h.text);
@@ -1170,11 +1170,11 @@ async function answerQuestion(db, { question, language, history, name, fetchImpl
     const nameKey = String(name).trim().toLowerCase().replace(/\s+/g, ' ');
     try {
       await db.createFaithChatMessage({
-        name, name_key: nameKey, role: 'user', text: question,
+        name, name_key: nameKey, user_id: user_id || null, role: 'user', text: question,
         language: lang, topic: intent,
       });
       await db.createFaithChatMessage({
-        name, name_key: nameKey, role: 'assistant', text: encouragement,
+        name, name_key: nameKey, user_id: user_id || null, role: 'assistant', text: encouragement,
         language: lang, topic: intent,
       });
     } catch { /* private history is best-effort */ }

@@ -5,6 +5,7 @@ const express = require('express');
 const discovery = require('./discovery');
 const books = require('./books');
 const assistant = require('./assistant');
+const auth = require('./auth');
 
 const TIERS = {
   bronze: { label: 'Bronze', amountCents: 195 },
@@ -34,7 +35,8 @@ function optionalText(value, maxLen) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const POST_KEY_RE = /^[a-z0-9][a-z0-9:_-]{0,79}$/i;
 
-// Display-name identity (no accounts yet): compare names case-insensitively.
+// Display names compare case-insensitively. Registered display
+// names are unique by this key, which protects account identity.
 function nameKeyOf(displayName) {
   return String(displayName || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -99,19 +101,33 @@ function parseId(value) {
 }
 
 // Serialize a conversation row (pg returns COUNT as a string).
-function publicConversation(row, participants) {
+// participantDetails: [{ display_name, user_id }] when known; the
+// plain participants name list is kept for older frontend code.
+function publicConversation(row, participantDetails) {
   if (!row) return null;
   const out = {
     id: row.id,
     kind: row.kind,
     name: row.name,
     is_seed: Boolean(Number(row.is_seed)),
+    user_id: row.user_id || null,
     participant_count:
       row.participant_count === undefined ? undefined : Number(row.participant_count),
     created_at: row.created_at,
     last_message_at: row.last_message_at,
   };
-  if (participants) out.participants = participants;
+  if (participantDetails) {
+    out.participant_details = participantDetails.map((p) => ({
+      display_name: p.display_name,
+      user_id: p.user_id || null,
+    }));
+    out.participants = out.participant_details.map((p) => p.display_name);
+    // True when this DM belongs to registered accounts: it can only
+    // be read/sent with a participant's login token, never by typing
+    // a display name as a guest.
+    out.account_dm =
+      row.kind === 'dm' && out.participant_details.some((p) => p.user_id);
+  }
   return out;
 }
 
@@ -186,7 +202,7 @@ function createApp(db, options = {}) {
       res.set({
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, x-admin-key',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-key',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
       });
@@ -237,6 +253,10 @@ function createApp(db, options = {}) {
             null,
           stripe_session_id: session.id,
           mode: session.mode || null,
+          user_id:
+            session.metadata && session.metadata.user_id
+              ? Number.parseInt(session.metadata.user_id, 10) || null
+              : null,
         });
       }
       res.json({ received: true });
@@ -246,6 +266,8 @@ function createApp(db, options = {}) {
   // Publishing/portfolio forms may carry one small picture upload (capped in
   // cleanImageData); every other endpoint keeps the tight 32 KB limit.
   app.use(['/api/posts', '/api/portfolios'], express.json({ limit: '700kb' }));
+  // Saved school/reading state rides on PATCH /api/auth/me.
+  app.use('/api/auth', express.json({ limit: '64kb' }));
   app.use(express.json({ limit: '32kb' }));
 
   const createLimit = rateLimit({
@@ -271,6 +293,21 @@ function createApp(db, options = {}) {
     max: 30,
     message: 'Too many questions. Please wait a few minutes and try again.',
   });
+  const registerLimit = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+    message: 'Too many account attempts. Please wait a few minutes and try again.',
+  });
+  const resetLimit = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+    message: 'Too many password reset attempts. Please wait a few minutes and try again.',
+  });
+  const dmLimit = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 30,
+    message: 'Too many conversations. Please wait a few minutes and try again.',
+  });
 
   // Honeypot: real visitors never fill the hidden field. Default field is
   // "website"; the church form uses "company" because "website" there is the
@@ -281,6 +318,404 @@ function createApp(db, options = {}) {
     }
     next();
   };
+
+
+  // ---- Login accounts (Endel, 2026-12-16) ----
+  // Bearer-token sessions for the SPA: register/login return a token
+  // once, the frontend sends `Authorization: Bearer <token>`. Only
+  // the token's SHA-256 hash is stored (30-day expiry, revocable on
+  // logout / password reset). An httpOnly cookie would need
+  // SameSite=None; Secure for the cross-site api subdomain plus CSRF
+  // handling; Bearer in localStorage is simpler for this SPA but is
+  // readable by any script on the page, so the frontend must keep
+  // the site XSS-clean (all API text is HTML-stripped server-side).
+  // Requests without a header stay guests, exactly as before. A
+  // present-but-invalid/expired token is a 401 so the frontend can
+  // clear it and ask the person to log in again.
+  app.use(
+    wrap(async (req, res, next) => {
+      req.user = null;
+      req.sessionTokenHash = null;
+      const header = req.headers.authorization;
+      if (!header) return next();
+      const match = /^Bearer\s+(.+)$/i.exec(String(header).trim());
+      if (!match) {
+        return res
+          .status(401)
+          .json({ error: 'Invalid authorization header.', code: 'invalid_token' });
+      }
+      const tokenHash = auth.hashToken(match[1].trim());
+      const row = await db.getSessionUser(tokenHash);
+      if (!row || new Date(row.session_expires_at).getTime() <= Date.now()) {
+        if (row) await db.deleteSession(tokenHash).catch(() => {});
+        return res.status(401).json({
+          error: 'Your session has expired. Please log in again.',
+          code: 'invalid_token',
+        });
+      }
+      req.user = row;
+      req.sessionTokenHash = tokenHash;
+      next();
+    })
+  );
+
+  function parseSavedState(value) {
+    if (value === null || value === undefined) return null;
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+
+  // Never exposes password_hash / display_name_key.
+  function publicUser(user) {
+    return {
+      id: user.id,
+      email: user.email,
+      display_name: user.display_name,
+      created_at: user.created_at,
+      school_progress: parseSavedState(user.school_progress),
+      reading_state: parseSavedState(user.reading_state),
+    };
+  }
+
+  function meResponse(user) {
+    const pub = publicUser(user);
+    return {
+      user: pub,
+      school_progress: pub.school_progress,
+      reading_state: pub.reading_state,
+    };
+  }
+
+  function requireAuth(req, res) {
+    if (!req.user) {
+      res.status(401).json({ error: 'Please log in.', code: 'login_required' });
+      return false;
+    }
+    return true;
+  }
+
+  async function startSession(user) {
+    const token = auth.newToken();
+    const expiresAt = new Date(Date.now() + auth.SESSION_TTL_MS).toISOString();
+    await db.createSession({
+      token_hash: auth.hashToken(token),
+      user_id: user.id,
+      expires_at: expiresAt,
+    });
+    return { token, expires_at: expiresAt };
+  }
+
+  // A guest may not publish/message under a registered display name:
+  // that name now belongs to an account. Sends the 403 and returns
+  // true when blocked.
+  async function guestNameBlocked(req, res, name) {
+    if (req.user || !name) return false;
+    const existing = await db.getUserByDisplayNameKey(nameKeyOf(name));
+    if (!existing) return false;
+    res.status(403).json({
+      error:
+        'That display name belongs to a registered account. Please log in to use it.',
+      code: 'account_name_requires_login',
+    });
+    return true;
+  }
+
+  function validPassword(value) {
+    return typeof value === 'string' && value.length >= 8 && value.length <= 200;
+  }
+
+  function cleanDisplayName(value) {
+    return cleanText(value).replace(/\s+/g, ' ');
+  }
+
+  // Names nobody may register or rename to (the seeded platform
+  // sender must never be impersonated by an account).
+  const RESERVED_NAME_KEYS = new Set([
+    'jesus platform', 'admin', 'administrator', 'moderator', 'system',
+  ]);
+
+  // Login attempts: 10 per 10 minutes per IP + email.
+  const loginAttempts = new Map();
+  function loginRateLimited(req, email) {
+    const now = Date.now();
+    const windowMs = 10 * 60 * 1000;
+    const key = `${req.ip || 'unknown'}|${email}`;
+    const recent = (loginAttempts.get(key) || []).filter(
+      (t) => now - t < windowMs
+    );
+    if (recent.length >= 10) return true;
+    recent.push(now);
+    loginAttempts.set(key, recent);
+    if (loginAttempts.size > 10000) {
+      for (const [k, times] of loginAttempts) {
+        if (times.every((t) => now - t >= windowMs)) loginAttempts.delete(k);
+      }
+    }
+    return false;
+  }
+
+  // Dummy hash so unknown-email logins take the same scrypt time as
+  // wrong-password logins (no account enumeration by timing).
+  let dummyHashPromise = null;
+  function dummyHash() {
+    if (!dummyHashPromise) {
+      dummyHashPromise = auth.hashPassword(crypto.randomBytes(24).toString('hex'));
+    }
+    return dummyHashPromise;
+  }
+
+  app.post(
+    '/api/auth/register',
+    registerLimit,
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const email = cleanText(body.email).toLowerCase();
+      if (email.length > 254 || !EMAIL_RE.test(email)) {
+        return res.status(400).json({ error: 'A valid email is required.' });
+      }
+      const displayName = cleanDisplayName(body.display_name || body.name);
+      if (displayName.length < 2 || displayName.length > 40) {
+        return res
+          .status(400)
+          .json({ error: 'Display name is required (2-40 characters).' });
+      }
+      if (!validPassword(body.password)) {
+        return res
+          .status(400)
+          .json({ error: 'Password must be at least 8 characters.' });
+      }
+      if (await db.getUserByEmail(email)) {
+        return res.status(409).json({
+          error: 'An account with this email already exists.',
+          code: 'email_taken',
+        });
+      }
+      const displayNameKey = nameKeyOf(displayName);
+      if (RESERVED_NAME_KEYS.has(displayNameKey)) {
+        return res.status(400).json({
+          error: 'That display name is reserved. Please choose another.',
+          code: 'display_name_reserved',
+        });
+      }
+      if (await db.getUserByDisplayNameKey(displayNameKey)) {
+        return res.status(409).json({
+          error: 'That display name is already taken. Please choose another.',
+          code: 'display_name_taken',
+        });
+      }
+      let user;
+      try {
+        user = await db.createUser({
+          email,
+          display_name: displayName,
+          display_name_key: displayNameKey,
+          password_hash: await auth.hashPassword(body.password),
+        });
+      } catch (err) {
+        if (/unique|duplicate/i.test(String(err && err.message))) {
+          return res.status(409).json({
+            error: 'That email or display name is already taken.',
+            code: 'already_taken',
+          });
+        }
+        throw err;
+      }
+      const session = await startSession(user);
+      res.status(201).json({ user: publicUser(user), ...session });
+    })
+  );
+
+  app.post(
+    '/api/auth/login',
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const email = cleanText(body.email).toLowerCase();
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (loginRateLimited(req, email)) {
+        return res.status(429).json({
+          error: 'Too many login attempts. Please wait a few minutes and try again.',
+        });
+      }
+      const user = email ? await db.getUserByEmail(email) : null;
+      const ok = await auth.verifyPassword(
+        password,
+        user ? user.password_hash : await dummyHash()
+      );
+      if (!user || !ok) {
+        return res
+          .status(401)
+          .json({ error: 'Email or password is incorrect.' });
+      }
+      const session = await startSession(user);
+      res.json({ user: publicUser(user), ...session });
+    })
+  );
+
+  app.post(
+    '/api/auth/logout',
+    wrap(async (req, res) => {
+      if (!requireAuth(req, res)) return;
+      await db.deleteSession(req.sessionTokenHash);
+      res.json({ ok: true });
+    })
+  );
+
+  app.get(
+    '/api/auth/me',
+    wrap(async (req, res) => {
+      if (!requireAuth(req, res)) return;
+      res.json(meResponse(req.user));
+    })
+  );
+
+  app.patch(
+    '/api/auth/me',
+    wrap(async (req, res) => {
+      if (!requireAuth(req, res)) return;
+      const body = req.body || {};
+      const fields = {};
+      if ('display_name' in body) {
+        const displayName = cleanDisplayName(body.display_name);
+        if (displayName.length < 2 || displayName.length > 40) {
+          return res
+            .status(400)
+            .json({ error: 'Display name must be 2-40 characters.' });
+        }
+        const key = nameKeyOf(displayName);
+        if (RESERVED_NAME_KEYS.has(key)) {
+          return res.status(400).json({
+            error: 'That display name is reserved. Please choose another.',
+            code: 'display_name_reserved',
+          });
+        }
+        const existing = await db.getUserByDisplayNameKey(key);
+        if (existing && Number(existing.id) !== Number(req.user.id)) {
+          return res.status(409).json({
+            error: 'That display name is already taken. Please choose another.',
+            code: 'display_name_taken',
+          });
+        }
+        fields.display_name = displayName;
+        fields.display_name_key = key;
+      }
+      for (const field of ['school_progress', 'reading_state']) {
+        if (!(field in body) || body[field] === undefined) continue;
+        const serialized =
+          body[field] === null ? null : JSON.stringify(body[field]);
+        if (serialized && serialized.length > 16000) {
+          return res
+            .status(400)
+            .json({ error: `${field} is too large (max 16 KB of JSON).` });
+        }
+        fields[field] = serialized;
+      }
+      if (!Object.keys(fields).length) {
+        return res.status(400).json({ error: 'No changes provided.' });
+      }
+      const updated = await db.updateUser(req.user.id, fields);
+      if (!updated) return res.status(404).json({ error: 'Account not found.' });
+      res.json(meResponse(updated));
+    })
+  );
+
+  // Everything this account has done, grouped. Private: only the
+  // account's own token can read it.
+  app.get(
+    '/api/auth/activity',
+    wrap(async (req, res) => {
+      if (!requireAuth(req, res)) return;
+      const userId = req.user.id;
+      const [posts, reactions, prayers, portfolios, comments, community, conversations] =
+        await Promise.all([
+          db.listPostsByUser(userId, 100),
+          db.listUserReactions(userId, 200),
+          db.listPrayersByUser(userId, 100),
+          db.listPortfoliosByUser(userId, 100),
+          db.listCommentsByUser(userId, 200),
+          db.listCommunityByUser(userId, 100),
+          db.listConversationsForUser(req.user, 100),
+        ]);
+      res.json({
+        user: publicUser(req.user),
+        posts,
+        reactions,
+        prayers,
+        portfolios,
+        portfolio: portfolios[0] || null,
+        comments,
+        community_posts: community,
+        conversations: conversations.map((r) =>
+          publicConversation(r, r.participant_details)
+        ),
+      });
+    })
+  );
+
+  // Password reset. Honest limit: no email sending is configured on
+  // this API yet, so the reset token is created (hashed, 1 hour) but
+  // cannot be delivered and is NEVER returned in the response. Until
+  // email exists, the founder resets passwords with
+  // POST /api/admin/users/:id/reset-password (x-admin-key).
+  app.post(
+    '/api/auth/password-reset/request',
+    resetLimit,
+    wrap(async (req, res) => {
+      const email = cleanText((req.body || {}).email).toLowerCase();
+      if (EMAIL_RE.test(email)) {
+        const user = await db.getUserByEmail(email);
+        if (user) {
+          await db.createPasswordResetRecord({
+            token_hash: auth.hashToken(auth.newToken()),
+            user_id: user.id,
+            expires_at: new Date(Date.now() + auth.RESET_TTL_MS).toISOString(),
+          });
+        }
+      }
+      // Always the same generic answer, account or not.
+      res.json({
+        ok: true,
+        email_sending_configured: false,
+        message:
+          'If an account exists for that email, password reset instructions will be sent. Email sending is not configured yet, so please contact the platform founder if you cannot log in.',
+      });
+    })
+  );
+
+  app.post(
+    '/api/auth/password-reset/confirm',
+    resetLimit,
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const token = cleanText(body.token);
+      const newPassword = body.new_password || body.password;
+      if (!validPassword(newPassword)) {
+        return res
+          .status(400)
+          .json({ error: 'New password must be at least 8 characters.' });
+      }
+      const row = token
+        ? await db.getPasswordReset(auth.hashToken(token))
+        : null;
+      if (
+        !row ||
+        row.used_at ||
+        new Date(row.expires_at).getTime() <= Date.now()
+      ) {
+        return res.status(400).json({
+          error: 'This password reset link is invalid or has expired.',
+        });
+      }
+      await db.updateUser(row.user_id, {
+        password_hash: await auth.hashPassword(newPassword),
+      });
+      await db.deleteUserPasswordResets(row.user_id);
+      await db.deleteUserSessions(row.user_id);
+      res.json({ ok: true });
+    })
+  );
 
   // ---- Health ----
   app.get('/health', (req, res) => res.json({ ok: true }));
@@ -305,8 +740,15 @@ function createApp(db, options = {}) {
           .status(400)
           .json({ error: 'Message is required and must be 1-1000 characters.' });
       }
-      const name = optionalText(req.body.name, 60);
-      const post = await db.createCommunity({ name, message });
+      const name = req.user
+        ? req.user.display_name
+        : optionalText(req.body.name, 60);
+      if (await guestNameBlocked(req, res, name)) return;
+      const post = await db.createCommunity({
+        name,
+        message,
+        user_id: req.user ? req.user.id : null,
+      });
       res.status(201).json({ post });
     })
   );
@@ -344,8 +786,15 @@ function createApp(db, options = {}) {
           .status(400)
           .json({ error: 'Prayer request is required and must be 1-1000 characters.' });
       }
-      const name = optionalText(req.body.name, 60);
-      const prayer = await db.createPrayer({ name, request });
+      const name = req.user
+        ? req.user.display_name
+        : optionalText(req.body.name, 60);
+      if (await guestNameBlocked(req, res, name)) return;
+      const prayer = await db.createPrayer({
+        name,
+        request,
+        user_id: req.user ? req.user.id : null,
+      });
       res.status(201).json({ prayer });
     })
   );
@@ -413,9 +862,14 @@ function createApp(db, options = {}) {
   );
 
   // ---- Messages: groups, teams, DMs ----
-  // Identity is a display name (no accounts yet). Groups/teams are public to
-  // read; DMs are only readable/sendable by their two participants and never
-  // appear in public lists.
+  // Logged in, identity is the account (user id + forced display
+  // name). Guests keep the original display-name identity, except a
+  // guest can no longer use a registered display name. Groups/teams
+  // are public to read; DMs are only readable/sendable by their two
+  // participants and never appear in public lists. Account DMs
+  // require a participant's login token — typing the display name
+  // as a guest never opens them. Legacy guest DMs (created before
+  // accounts) keep guest-name access for their guest participants.
   function requireDisplayName(req, res, field = 'display_name') {
     const displayName = optionalText(req.body && req.body[field], 60);
     if (!displayName) {
@@ -460,60 +914,147 @@ function createApp(db, options = {}) {
       if (name.length < 2 || name.length > 80) {
         return res.status(400).json({ error: 'Name is required (2-80 characters).' });
       }
-      const displayName = requireDisplayName(req, res);
+      const displayName = req.user
+        ? req.user.display_name
+        : requireDisplayName(req, res);
       if (!displayName) return;
+      if (await guestNameBlocked(req, res, displayName)) return;
       const conversation = await db.createConversation({
         kind,
         name,
         displayName,
         nameKey: nameKeyOf(displayName),
+        userId: req.user ? req.user.id : null,
       });
       res.status(201).json({ conversation: publicConversation(conversation) });
     })
   );
 
-  // Start (or reopen) a DM between two display names.
+  // Start (or reopen) a DM. Logged in: an account DM with another
+  // registered account (other_name = their display name, or
+  // other_user_id). As a guest: a guest DM between two display
+  // names, neither of which may belong to a registered account.
   app.post(
     '/api/conversations/dm',
-    publishLimit,
+    dmLimit,
     honeypot(),
     wrap(async (req, res) => {
-      const displayName = requireDisplayName(req, res);
-      if (!displayName) return;
-      const otherName = optionalText(req.body.other_name, 60);
-      if (!otherName) {
-        return res.status(400).json({ error: 'other_name is required (max 60 characters).' });
+      const body = req.body || {};
+      let conversation;
+      if (req.user) {
+        let other = null;
+        if (body.other_user_id !== undefined && body.other_user_id !== null) {
+          const otherId = parseId(body.other_user_id);
+          other = otherId ? await db.getUserById(otherId) : null;
+          if (!other) {
+            return res
+              .status(404)
+              .json({ error: 'No account found for that user.', code: 'other_not_registered' });
+          }
+        } else {
+          const otherName = optionalText(body.other_name, 60);
+          if (!otherName) {
+            return res.status(400).json({ error: 'other_name is required (max 60 characters).' });
+          }
+          other = await db.getUserByDisplayNameKey(nameKeyOf(otherName));
+          if (!other) {
+            return res.status(404).json({
+              error:
+                'No registered account with that display name. Ask them to create an account to message privately.',
+              code: 'other_not_registered',
+            });
+          }
+        }
+        if (Number(other.id) === Number(req.user.id)) {
+          return res.status(400).json({ error: 'You cannot DM yourself.' });
+        }
+        conversation = await db.findOrCreateDm(
+          {
+            displayName: req.user.display_name,
+            nameKey: req.user.display_name_key,
+            userId: req.user.id,
+          },
+          {
+            displayName: other.display_name,
+            nameKey: other.display_name_key,
+            userId: other.id,
+          }
+        );
+      } else {
+        const displayName = requireDisplayName(req, res);
+        if (!displayName) return;
+        const otherName = optionalText(body.other_name, 60);
+        if (!otherName) {
+          return res.status(400).json({ error: 'other_name is required (max 60 characters).' });
+        }
+        if (nameKeyOf(displayName) === nameKeyOf(otherName)) {
+          return res.status(400).json({ error: 'You cannot DM yourself.' });
+        }
+        if (await guestNameBlocked(req, res, displayName)) return;
+        if (await db.getUserByDisplayNameKey(nameKeyOf(otherName))) {
+          return res.status(403).json({
+            error:
+              'That person has a registered account. Please log in or create an account to message them.',
+            code: 'recipient_requires_login',
+          });
+        }
+        conversation = await db.findOrCreateDm(
+          { displayName, nameKey: nameKeyOf(displayName), userId: null },
+          { displayName: otherName, nameKey: nameKeyOf(otherName), userId: null }
+        );
       }
-      if (nameKeyOf(displayName) === nameKeyOf(otherName)) {
-        return res.status(400).json({ error: 'You cannot DM yourself.' });
-      }
-      const conversation = await db.findOrCreateDm(
-        { displayName, nameKey: nameKeyOf(displayName) },
-        { displayName: otherName, nameKey: nameKeyOf(otherName) }
-      );
-      const participants = (await db.listParticipants(conversation.id)).map(
-        (p) => p.display_name
-      );
-      res.status(201).json({ conversation: publicConversation(conversation, participants) });
+      const participantDetails = await db.listParticipants(conversation.id);
+      res
+        .status(201)
+        .json({ conversation: publicConversation(conversation, participantDetails) });
     })
   );
 
-  // My DMs (only conversations where this display name participates).
+  // My DMs. Logged in: account DMs (plus legacy guest DMs under my
+  // display name). As a guest: only legacy guest DMs for ?name= —
+  // account DMs are never listed by typing a display name.
   app.get(
     '/api/conversations/dm',
     wrap(async (req, res) => {
+      if (req.user) {
+        const rows = await db.listDmsForUser(req.user, 100);
+        return res.json({
+          conversations: rows.map((r) =>
+            publicConversation(r, r.participant_details)
+          ),
+        });
+      }
       const name = optionalText(req.query.name, 60);
       if (!name) return res.status(400).json({ error: 'name query parameter is required.' });
       const rows = await db.listDmsFor(nameKeyOf(name), 100);
       res.json({
-        conversations: rows.map((r) => publicConversation(r, r.participants)),
+        conversations: rows.map((r) =>
+          publicConversation(r, r.participant_details)
+        ),
       });
     })
   );
 
+  // DM access: a participant's account token, or — for legacy guest
+  // DMs only — the guest participant's display name. An account
+  // participant row (user_id set) never matches a typed name.
+  async function dmAccessAllowed(req, conversationId, guestName) {
+    const participants = await db.listParticipantRows(conversationId);
+    if (req.user) {
+      return participants.some(
+        (p) =>
+          Number(p.user_id) === Number(req.user.id) ||
+          (!p.user_id && p.name_key === req.user.display_name_key)
+      );
+    }
+    if (!guestName) return false;
+    const key = nameKeyOf(guestName);
+    return participants.some((p) => !p.user_id && p.name_key === key);
+  }
+
   app.post(
     '/api/conversations/:id/join',
-    publishLimit,
+    dmLimit,
     honeypot(),
     wrap(async (req, res) => {
       const id = parseId(req.params.id);
@@ -523,9 +1064,16 @@ function createApp(db, options = {}) {
       if (conversation.kind === 'dm') {
         return res.status(403).json({ error: 'Direct messages are private.' });
       }
-      const displayName = requireDisplayName(req, res);
+      const displayName = req.user
+        ? req.user.display_name
+        : requireDisplayName(req, res);
       if (!displayName) return;
-      const joined = await db.joinConversation(id, displayName, nameKeyOf(displayName));
+      if (await guestNameBlocked(req, res, displayName)) return;
+      const joined = await db.joinConversation(id, {
+        displayName,
+        nameKey: nameKeyOf(displayName),
+        userId: req.user ? req.user.id : null,
+      });
       res.json({ conversation: publicConversation(joined) });
     })
   );
@@ -539,13 +1087,13 @@ function createApp(db, options = {}) {
       if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
       if (conversation.kind === 'dm') {
         const name = optionalText(req.query.name, 60);
-        if (!name || !(await db.isParticipant(id, nameKeyOf(name)))) {
+        if (!(await dmAccessAllowed(req, id, name))) {
           return res.status(403).json({ error: 'Direct messages are private.' });
         }
       }
-      const participants = (await db.listParticipants(id)).map((p) => p.display_name);
+      const participantDetails = await db.listParticipants(id);
       res.json({
-        conversation: publicConversation(conversation, participants),
+        conversation: publicConversation(conversation, participantDetails),
         messages: await db.listMessages(id, 200),
       });
     })
@@ -560,8 +1108,9 @@ function createApp(db, options = {}) {
       if (!id) return res.status(400).json({ error: 'Invalid conversation id.' });
       const conversation = await db.getConversation(id);
       if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
-      const displayName =
-        optionalText(req.body && (req.body.display_name || req.body.sender_name), 60);
+      const displayName = req.user
+        ? req.user.display_name
+        : optionalText(req.body && (req.body.display_name || req.body.sender_name), 60);
       if (!displayName) {
         return res.status(400).json({ error: 'Your display name is required (max 60 characters).' });
       }
@@ -570,14 +1119,24 @@ function createApp(db, options = {}) {
         return res.status(400).json({ error: 'Message is required (1-2000 characters).' });
       }
       if (conversation.kind === 'dm') {
-        if (!(await db.isParticipant(id, nameKeyOf(displayName)))) {
+        if (!(await dmAccessAllowed(req, id, displayName))) {
           return res.status(403).json({ error: 'Direct messages are private.' });
         }
       } else {
+        if (await guestNameBlocked(req, res, displayName)) return;
         // Sending to a group/team joins it.
-        await db.joinConversation(id, displayName, nameKeyOf(displayName));
+        await db.joinConversation(id, {
+          displayName,
+          nameKey: nameKeyOf(displayName),
+          userId: req.user ? req.user.id : null,
+        });
       }
-      const message = await db.createMessage(id, displayName, text);
+      const message = await db.createMessage(
+        id,
+        displayName,
+        text,
+        req.user ? req.user.id : null
+      );
       res.status(201).json({ message });
     })
   );
@@ -726,12 +1285,23 @@ function createApp(db, options = {}) {
           history.push({ role, text });
         }
       }
-      const name = optionalText(body.name, 60);
+      // Logged in, Faith Chat history is stored under the account.
+      // A guest typing a registered display name gets an answer but
+      // nothing is stored under that account's name.
+      let name = req.user ? req.user.display_name : optionalText(body.name, 60);
+      if (
+        !req.user &&
+        name &&
+        (await db.getUserByDisplayNameKey(nameKeyOf(name)))
+      ) {
+        name = null;
+      }
       const answer = await assistant.answerQuestion(db, {
         question,
         language,
         history,
         name,
+        user_id: req.user ? req.user.id : null,
         fetchImpl: options.fetchImpl || fetch,
       });
       res.json(answer);
@@ -779,8 +1349,13 @@ function createApp(db, options = {}) {
         });
       }
       const mediaPlatform = detectMediaPlatform(mediaUrl);
+      const authorName = req.user
+        ? req.user.display_name
+        : optionalText(body.author_name || body.name, 60);
+      if (await guestNameBlocked(req, res, authorName)) return;
       const post = await db.createPost({
-        author_name: optionalText(body.author_name || body.name, 60),
+        author_name: authorName,
+        user_id: req.user ? req.user.id : null,
         text,
         image_url: imageUrl,
         image_data: imageData,
@@ -826,10 +1401,11 @@ function createApp(db, options = {}) {
     honeypot('company'),
     wrap(async (req, res) => {
       const body = req.body || {};
-      const name = cleanText(body.name);
+      const name = req.user ? req.user.display_name : cleanText(body.name);
       if (name.length < 1 || name.length > 80) {
         return res.status(400).json({ error: 'Name is required (max 80 characters).' });
       }
+      if (await guestNameBlocked(req, res, name)) return;
       const pictureUrl = cleanUrl(body.picture_url);
       if (pictureUrl === undefined) {
         return res.status(400).json({ error: 'picture_url must be a valid http(s) URL.' });
@@ -874,6 +1450,7 @@ function createApp(db, options = {}) {
       }
       const portfolio = await db.createPortfolio({
         name,
+        user_id: req.user ? req.user.id : null,
         bio: optionalText(body.bio, 1000),
         picture_url: pictureUrl,
         picture_data: pictureData,
@@ -915,7 +1492,12 @@ function createApp(db, options = {}) {
       if (!keys.length || keys.some((k) => !POST_KEY_RE.test(k))) {
         return res.status(400).json({ error: 'keys must be a comma-separated list of post keys.' });
       }
-      res.json({ reactions: await db.getReactions(keys) });
+      const reactions = await db.getReactions(keys);
+      if (req.user) {
+        const mine = await db.getUserReactionsForKeys(req.user.id, keys);
+        for (const key of keys) reactions[key].mine = mine[key];
+      }
+      res.json({ reactions });
     })
   );
 
@@ -936,8 +1518,18 @@ function createApp(db, options = {}) {
       if (!['add', 'remove'].includes(action)) {
         return res.status(400).json({ error: 'action must be add or remove.' });
       }
-      const count = await db.adjustReaction(postKey, kind, action === 'add' ? 1 : -1);
-      res.json({ post_key: postKey, kind, count });
+      const count = await db.adjustReaction(
+        postKey,
+        kind,
+        action === 'add' ? 1 : -1,
+        req.user ? req.user.id : null
+      );
+      res.json({
+        post_key: postKey,
+        kind,
+        count,
+        ...(req.user ? { user_reacted: action === 'add' } : {}),
+      });
     })
   );
 
@@ -966,9 +1558,14 @@ function createApp(db, options = {}) {
       if (text.length < 1 || text.length > 1000) {
         return res.status(400).json({ error: 'Comment is required (1-1000 characters).' });
       }
+      const authorName = req.user
+        ? req.user.display_name
+        : optionalText(body.author_name || body.name, 60);
+      if (await guestNameBlocked(req, res, authorName)) return;
       const comment = await db.createComment({
         post_key: postKey,
-        author_name: optionalText(body.author_name || body.name, 60),
+        author_name: authorName,
+        user_id: req.user ? req.user.id : null,
         text,
       });
       res.status(201).json({ comment });
@@ -987,7 +1584,8 @@ function createApp(db, options = {}) {
       }
       const body = req.body || {};
       const tier = cleanText(body.tier).toLowerCase();
-      const email = optionalText(body.email, 120);
+      const email =
+        optionalText(body.email, 120) || (req.user ? req.user.email : null);
       if (email && !EMAIL_RE.test(email)) {
         return res.status(400).json({ error: 'Email does not look valid.' });
       }
@@ -1032,7 +1630,7 @@ function createApp(db, options = {}) {
         line_items: [lineItem],
         success_url: `${siteUrl}/#give`,
         cancel_url: `${siteUrl}/#give`,
-        metadata: { tier },
+        metadata: { tier, ...(req.user ? { user_id: String(req.user.id) } : {}) },
         ...(mode === 'subscription'
           ? { subscription_data: { metadata: { tier } } }
           : {}),
@@ -1050,8 +1648,9 @@ function createApp(db, options = {}) {
     honeypot(),
     wrap(async (req, res) => {
       const body = req.body || {};
-      const name = cleanText(body.name);
-      const contact = cleanText(body.contact);
+      const name = req.user ? req.user.display_name : cleanText(body.name);
+      const contact =
+        cleanText(body.contact) || (req.user ? req.user.email : '');
       if (name.length < 1 || name.length > 80) {
         return res.status(400).json({ error: 'Name is required (max 80 characters).' });
       }
@@ -1060,7 +1659,13 @@ function createApp(db, options = {}) {
       }
       const need = optionalText(body.need, 200);
       const message = optionalText(body.message, 2000);
-      const created = await db.createSupportRequest({ name, contact, need, message });
+      const created = await db.createSupportRequest({
+        name,
+        contact,
+        need,
+        message,
+        user_id: req.user ? req.user.id : null,
+      });
       res.status(201).json({ ok: true, id: created.id, created_at: created.created_at });
     })
   );
@@ -1253,7 +1858,7 @@ function createApp(db, options = {}) {
   const ADMIN_RESOURCES = [
     'community', 'prayers', 'churches', 'posts', 'portfolios',
     'comments', 'conversations', 'messages', 'support-requests',
-    'discovery-sources',
+    'discovery-sources', 'users',
   ];
   const ADMIN_FIELD_RULES = {
     author_name: { max: 80 }, name: { max: 120 }, sender_name: { max: 80 },
@@ -1280,9 +1885,45 @@ function createApp(db, options = {}) {
     const out = { ...row };
     delete out.image_data;
     delete out.picture_data;
+    delete out.password_hash;
+    delete out.token_hash;
     if (out.enabled !== undefined) out.enabled = Boolean(Number(out.enabled));
     return out;
   }
+
+  // Founder account tools: list accounts (never password hashes),
+  // reset a member's password (the honest route until email sending
+  // exists), and delete an account via DELETE /api/admin/users/:id.
+  app.get(
+    '/api/admin/users',
+    wrap(async (req, res) => {
+      if (!requireAdmin(req, res)) return;
+      res.json({ users: await db.listUsers(500) });
+    })
+  );
+
+  app.post(
+    '/api/admin/users/:id/reset-password',
+    wrap(async (req, res) => {
+      if (!requireAdmin(req, res)) return;
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'Invalid id.' });
+      const newPassword = (req.body || {}).new_password || (req.body || {}).password;
+      if (!validPassword(newPassword)) {
+        return res
+          .status(400)
+          .json({ error: 'New password must be at least 8 characters.' });
+      }
+      const user = await db.getUserById(id);
+      if (!user) return res.status(404).json({ error: 'Account not found.' });
+      await db.updateUser(id, {
+        password_hash: await auth.hashPassword(newPassword),
+      });
+      await db.deleteUserPasswordResets(id);
+      await db.deleteUserSessions(id);
+      res.json({ ok: true, user: publicUser(user) });
+    })
+  );
 
   // Founder unlock check: 200 only with the correct admin key.
   app.get(

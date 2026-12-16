@@ -9,19 +9,38 @@ reactions and comments, the community wall, prayer requests, the church
 directory, Christian content discovery with categories (below), a curated Christian books shelf, and Stripe donations (hosted Checkout — no card details ever
 touch this server).
 
-Identity is a **display name** (no accounts yet): visitors pick a name,
-which the frontend remembers. Groups and teams are public to read and
+Identity is a **login account** (email + unique display name + password)
+or, for visitors who prefer it, a guest **display name** the frontend
+remembers. Logged in, everything a person publishes, comments, prays,
+reacts to or messages carries their `user_id` and their account display
+name (forced server-side, never client-supplied); a guest can no longer
+use a registered display name. Groups and teams are public to read and
 anyone can join; sending to a group/team joins it. **DMs are private** —
 only the two participants can read or send, and DMs never appear in public
-lists. Four starter conversations are seeded on first startup: Prayer
+lists. An **account DM** (between two registered accounts) can only be
+opened with a participant's login token: typing the display name as a
+guest never opens it. Guest DMs between guest names keep working as
+before, and pre-account ("legacy") guest DMs keep their guest access
+model. Four starter conversations are seeded on first startup: Prayer
 Group, Bible Study Group, Worship Team, Evangelism Team (each with one
-welcome message from "JESUS platform").
+welcome message from "JESUS platform"). See **Login accounts** below.
 
 ## Endpoints
 
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/health` | `{ ok: true }` |
+| POST | `/api/auth/register` | Create account `{ email, display_name, password }` (display name 2–40 chars, unique case-insensitively; password ≥ 8) → `201 { user: { id, email, display_name, created_at, school_progress, reading_state }, token, expires_at }`; `409` duplicate email/display name (`code: email_taken \| display_name_taken`) |
+| POST | `/api/auth/login` | `{ email, password }` → `{ user, token, expires_at }`; generic `401` for wrong email/password; rate-limited to 10 attempts / 10 min / IP+email (`429`) |
+| POST | `/api/auth/logout` | Bearer token → revokes that session, `{ ok: true }` |
+| GET | `/api/auth/me` | Bearer token → `{ user, school_progress, reading_state }` (saved Jesus School progress + Bible reading state) |
+| PATCH | `/api/auth/me` | Bearer token; `{ display_name?, school_progress?, reading_state? }` — rename (unique, `409` if taken) and/or save JSON state (each ≤ 16 KB serialized; `null` clears) → same shape as GET |
+| GET | `/api/auth/activity` | Bearer token → my `{ user, posts, reactions, prayers, portfolios, portfolio, comments, community_posts, conversations }`, private to the account |
+| POST | `/api/auth/password-reset/request` | `{ email }` → always the same generic `200` (no account enumeration, token never returned). **Email sending is not configured yet** (`email_sending_configured: false`), so until it is, the founder resets passwords (below) |
+| POST | `/api/auth/password-reset/confirm` | `{ token, new_password }` → sets the password, revokes all sessions; invalid/expired/reused token → `400` |
+| GET | `/api/admin/users` | Founder (`x-admin-key`): account list `{ id, email, display_name, created_at }` (never password hashes) |
+| POST | `/api/admin/users/:id/reset-password` | Founder (`x-admin-key`): `{ new_password }` → resets that member's password and revokes their sessions |
+| DELETE | `/api/admin/users/:id` | Founder (`x-admin-key`): deletes the account, its sessions/resets/reactions; published content stays, detached (`user_id` set to null) |
 | GET | `/api/community` | Community posts, newest first (max 100) |
 | POST | `/api/community` | Create post `{ name?, message, website }` (`website` is a honeypot — leave empty) |
 | POST | `/api/community/:id/amen` | Increment a post's Amen count |
@@ -34,11 +53,11 @@ welcome message from "JESUS platform").
 | POST | `/api/donations/webhook` | Stripe webhook (signature-verified); records donations on `checkout.session.completed`, idempotent per session |
 | GET | `/api/conversations` | `{ groups, teams }` public lists (never DMs); `?kind=group\|team` for one list |
 | POST | `/api/conversations` | Create group/team `{ kind, name, display_name, website }` |
-| POST | `/api/conversations/dm` | Start/reopen a DM `{ display_name, other_name, website }` |
-| GET | `/api/conversations/dm?name=` | My DMs (only where `name` participates) |
-| POST | `/api/conversations/:id/join` | Join a group/team `{ display_name, website }` |
-| GET | `/api/conversations/:id/messages` | Messages, oldest first; DMs require `?name=` of a participant |
-| POST | `/api/conversations/:id/messages` | Send `{ display_name, text, website }`; DM participant check; group/team send auto-joins |
+| POST | `/api/conversations/dm` | Start/reopen a DM. Logged in (Bearer): account DM `{ other_name }` (their registered display name) or `{ other_user_id }`; unregistered name → `404 code: other_not_registered`. As guest: `{ display_name, other_name, website }`, neither name may belong to an account (`403`) |
+| GET | `/api/conversations/dm` | My DMs. Logged in: account DMs (+ legacy guest DMs under my display name). As guest: `?name=` lists only legacy guest DMs — account DMs are never listed by name |
+| POST | `/api/conversations/:id/join` | Join a group/team `{ display_name, website }` (logged in, the account name is used) |
+| GET | `/api/conversations/:id/messages` | Messages, oldest first; account DMs require a participant's Bearer token, legacy guest DMs require `?name=` of a guest participant. Response conversation carries `participants`, `participant_details: [{ display_name, user_id }]`, `account_dm` |
+| POST | `/api/conversations/:id/messages` | Send `{ display_name, text, website }` (logged in, sender is forced to the account name); DM participant check; group/team send auto-joins |
 | GET | `/api/posts` | Published posts, newest first; `?media=1` for the Media gallery; `?category=books\|music\|documentaries\|movies\|videos\|podcast\|worship\|faith\|encouragement\|prophetic` library sections to filter (aliases documented below) |
 | GET | `/api/books` | Curated Christian books: Endel's book first, then public-domain classics (Gutenberg/CCEL read links, typographic covers); featured order rotates every 10 minutes; `?category=` filters |
 | GET | `/api/search?q=&limit=` | Platform search over posts (incl. discovery), portfolios, churches, prayers, community and the books catalog; grouped `{ results: { posts, portfolios, churches, prayers, community, books }, total }`, each item `{ type, id, title, text, media_url, image_url, category, author, date }`. Standing content rule: a violent/political/sexual-explicit query returns `{ blocked: true, message, suggestions }` with no results, and blocked results are filtered out. Blog posts/daily verses are frontend static content — the frontend searches those locally and merges |
@@ -48,8 +67,8 @@ welcome message from "JESUS platform").
 | GET | `/api/portfolios` | Member Christian portfolios, newest first |
 | POST | `/api/portfolios` | Create `{ name, bio?, picture_url?, picture_data?, instagram?, facebook?, tiktok?, youtube?, website?, blog?, featured_links? (max 3), company }` — socials accept URL or @handle; `company` is the honeypot |
 | GET | `/api/portfolios/:id/picture` | Uploaded portfolio picture |
-| GET | `/api/reactions?keys=a,b` | Like/Amen/Save + comment counts per post key (e.g. `verse-2026-12-16`, `blog-5`, `post-12`) |
-| POST | `/api/reactions` | `{ post_key, kind: like\|amen\|save, action?: add\|remove }` |
+| GET | `/api/reactions?keys=a,b` | Like/Amen/Save + comment counts per post key (e.g. `verse-2026-12-16`, `blog-5`, `post-12`); with a Bearer token each key also carries `mine: { like, amen, save }` |
+| POST | `/api/reactions` | `{ post_key, kind: like\|amen\|save, action?: add\|remove }`; logged in, the reaction is recorded per account and is idempotent (liking twice counts once) |
 | GET | `/api/comments?post_key=` | Comments for a post key, oldest first |
 | POST | `/api/comments` | Add comment `{ post_key, author_name?, text, website }` |
 | POST | `/api/support-requests` | Receive-help request `{ name, contact, need?, message?, website }` — private, never listed publicly |
@@ -65,12 +84,59 @@ welcome message from "JESUS platform").
 > `website` is the church's real site URL). The frontend must render these
 > hidden fields and submit them empty.
 
-Cross-cutting: CORS allowlist (site + www), JSON body limit 32 KB
-(700 KB only on `POST /api/posts` and `POST /api/portfolios` for one small
-picture upload), security headers, per-IP rate limits (10 form submissions /
+Cross-cutting: CORS allowlist (site + www, `Authorization` header allowed),
+JSON body limit 32 KB (700 KB only on `POST /api/posts` and
+`POST /api/portfolios` for one small picture upload; 64 KB on `/api/auth`
+for saved state), security headers, per-IP rate limits (10 form submissions /
 10 min, 20 publishes / 10 min, 30 messages / min, 60 taps / min,
-20 checkouts / 10 min), HTML stripped from all text input, link fields
+20 checkouts / 10 min, 20 registrations / 10 min, login 10 attempts /
+10 min / IP+email), HTML stripped from all text input, link fields
 restricted to http(s).
+
+## Login accounts
+
+Register/login return an opaque **Bearer token** (32 random bytes, shown
+once); the frontend stores it and sends `Authorization: Bearer <token>`.
+Only the token's SHA-256 hash is stored server-side, sessions expire after
+30 days, and logout / password reset / founder reset / account deletion
+revoke them immediately. A request with an invalid or expired token gets
+`401 { code: "invalid_token" }` so the frontend can clear it; requests
+with no token are guests and work exactly as before (except a guest may
+not use a registered display name — `403 code:
+account_name_requires_login` — and may not DM a registered account —
+`403 code: recipient_requires_login`; prompt them to register/log in).
+
+Passwords are hashed with **scrypt** (Node `crypto`, per-user salt,
+`timingSafeEqual` verification) and are never stored or logged in
+plaintext. Display names are unique case-insensitively, which is what
+protects DM identity; reserved names ("JESUS platform", "admin", …)
+cannot be registered. There is **no email verification** yet, so an
+account's email is not proven to belong to its owner.
+
+**Token storage tradeoff:** an httpOnly cookie would need
+`SameSite=None; Secure` for the cross-site `api.` subdomain plus CSRF
+handling; Bearer-in-`localStorage` is simpler for this SPA but readable by
+any script running on the page, so the frontend must stay XSS-clean (the
+API already strips HTML from all stored text).
+
+**Password reset limit (honest):** `POST /api/auth/password-reset/request`
+creates a hashed, 1-hour reset token but **no email sending is configured
+on this API yet**, so the token cannot be delivered and is never returned
+in the response. Until email exists, a locked-out member contacts the
+founder, who resets them with `POST /api/admin/users/:id/reset-password`
+(`x-admin-key`) and tells them the temporary password; the confirm
+endpoint already works the day email delivery is wired.
+
+While logged in, posts, comments, prayers, community posts, portfolios,
+group/DM messages, reactions, support requests, donations and Faith Chat
+history carry the account's `user_id` (nullable; guest content keeps
+`user_id: null`), and the author/sender name is forced to the account
+display name. `GET /api/auth/activity` returns everything the account has
+done, grouped; `GET/PATCH /api/auth/me` carries the saved Jesus School
+progress and Bible reading state as JSON. Content created as a guest
+before registering is **not** claimed into the account (anyone could have
+typed that name), and legacy guest DMs keep guest-name access — only
+account DMs are token-private.
 
 **Picture uploads:** prefer `image_url` / `picture_url`. A small upload may
 instead be sent as `image_data` / `picture_data`: a jpeg/png/webp/gif data
@@ -185,6 +251,10 @@ See `.env.example`. Summary:
 | `META_OEMBED_TOKEN` | Optional Meta token enabling Instagram/Facebook oEmbed validation |
 | `ASSISTANT_AI_API_KEY` | Optional, future: reserved for wiring a real AI model into `POST /api/assistant` (guided assistant runs without it; nothing is claimed until then) |
 
+Login accounts need **no new variables**. Password-reset email delivery is
+not configured yet (see Login accounts); wiring an email provider later is
+what activates self-service reset links.
+
 No secrets live in code. Tables are created automatically on startup.
 
 ## Deploy on Railway
@@ -213,8 +283,12 @@ The API lives in the `api/` folder of the
 7. Set a usage/spend limit in Railway billing so a traffic spike can't
    produce a surprise bill.
 
-Every push to the repo's `main` branch redeploys the API automatically
-(Cloudflare Pages keeps deploying the static site from the same repo).
+Cloudflare Pages redeploys the static site on every push to `main`. The
+Railway API does **not** auto-deploy (no Railway GitHub App installation):
+after pushing API changes, redeploy manually in Railway (open the service,
+command palette `Ctrl+K` → Service → "Deploy latest commit"). New tables
+and columns are created/migrated automatically on startup, idempotently,
+on both Postgres and SQLite.
 
 ## Stripe setup
 
