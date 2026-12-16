@@ -7599,5 +7599,74 @@ window.JesusMediaPlus={setFilter:setFilter,classify:classify,renderAudio:renderA
 })();
 </script>
 
+<script>
+/* jesus-content-rule 2026-12-16 (Endel standing rule): no violence or
+   political content on the platform; Jesus exalted, hope, faith and
+   love of God. Filters discovery posts from the API response and
+   hides any already-rendered blocked discovery card. User posts,
+   verses and blog history are never touched. The API purge is the
+   permanent removal; this layer makes it disappear immediately. */
+(function(){
+"use strict";
+var BLOCK=["holocaust","antisemitism","antisemitic","genocide","war","warfare","violence","violent","murder","killing","terrorism","terrorist","terror attack","hate","hatred","racism","racist","bombing","massacre","torture","shooting","shooter","gun","guns","weapon","weapons","crime","criminal","abuse","political","politics","election","elections","president","government","protest","scandal","controversy","controversial","abortion","trump","biden","guerre","meurtre","terrorisme","haine","racisme","politique","gouvernement","manifestation","arme","armes","abus","scandale","controverse","avortement","attentat","fusillade","antisemitisme","guerra","violencia","asesinato","terrorismo","odio","racismo","politica","elecciones","presidente","gobierno","protesta","arma","armas","crimen","abuso","escandalo","controversia","aborto","atentado","tiroteo","genocidio","holocausto","assassinato","eleicao","eleicoes","governo","protesto","escandalo","antissemitismo","horoscope","astrology","tarot","psychic","casino","betting","lottery"];
+function norm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function blocked(t){var h=norm(t);return BLOCK.some(function(w){
+  var n=norm(w);
+  if(n.indexOf(" ")<0&&n.length<=12){return new RegExp("(^|[^a-z0-9])"+n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z0-9]|$)").test(h);}
+  return h.indexOf(n)>=0;});}
+function isBlockedPost(post){
+  return post&&post.source==="discovery"&&blocked((post.text||"")+" "+(post.author_name||""));
+}
+if(window.fetch){
+  var origFetch=window.fetch;
+  window.fetch=function(input,init){
+    var url=typeof input==="string"?input:(input&&input.url)||"";
+    return origFetch.apply(this,arguments).then(function(res){
+      if(url.indexOf("/api/posts")<0)return res;
+      return res.clone().json().then(function(data){
+        if(!data||!Array.isArray(data.posts))return res;
+        var kept=data.posts.filter(function(post){return !isBlockedPost(post);});
+        if(kept.length===data.posts.length)return res;
+        data.posts=kept;
+        return new Response(JSON.stringify(data),{status:res.status,statusText:res.statusText,headers:res.headers});
+      }).catch(function(){return res;});
+    });
+  };
+}
+function hideRendered(){
+  var els=document.querySelectorAll("article,section,div,li");
+  for(var i=0;i<els.length;i++){
+    var el=els[i];
+    if(el.dataset&&el.dataset.jesusContentRuleHidden)continue;
+    var text=el.textContent||"";
+    if(text.length>6000)continue;
+    var lower=norm(text);
+    var isDiscovery=lower.indexOf("discovered christian media")>=0||lower.indexOf("jacob's tears")>=0||lower.indexOf("jacobs tears")>=0;
+    if(!isDiscovery)continue;
+    if(!blocked(text))continue;
+    /* hide the smallest ancestor that looks like a whole post card */
+    var card=el;
+    while(card.parentElement&&card.parentElement!==document.body){
+      var pt=card.parentElement.textContent||"";
+      if(pt.length>6000)break;
+      card=card.parentElement;
+      if(lower.indexOf("open on")>=0||pt.length>800)break;
+    }
+    card.style.display="none";
+    if(card.dataset)card.dataset.jesusContentRuleHidden="1";
+  }
+}
+if(document.body){
+  var queued=false;
+  var obs=new MutationObserver(function(){
+    if(queued)return;queued=true;
+    setTimeout(function(){queued=false;hideRendered();},100);
+  });
+  obs.observe(document.body,{childList:true,subtree:true});
+  hideRendered();
+}
+window.JesusContentRule={blocked:blocked,isBlockedPost:isBlockedPost};
+})();
+</script>
 </body>
 </html>
