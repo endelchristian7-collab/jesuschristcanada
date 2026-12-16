@@ -925,6 +925,70 @@ async function main() {
     r = await call('POST', '/api/auth/login', { email: 'ratelimit@example.com', password: 'wrong password' });
     check('11th login attempt -> 429 rate limited', r.status === 429);
 
+
+    console.log('Founder account power (role + session admin)');
+    const authModule = require('./src/auth');
+    check('founder email default is Endel email, case-insensitive',
+      authModule.roleForEmail('ENDELCHRISTIAN7@Gmail.com') === 'founder' &&
+      authModule.roleForEmail('someone@example.com') === 'user');
+    process.env.FOUNDER_EMAIL = 'boss@example.com';
+    check('FOUNDER_EMAIL env configures founder email',
+      authModule.roleForEmail('Boss@Example.com') === 'founder' &&
+      authModule.roleForEmail('endelchristian7@gmail.com') === 'user');
+    delete process.env.FOUNDER_EMAIL;
+    r = await call('POST', '/api/auth/register', {
+      email: 'EndelChristian7@GMAIL.com', display_name: 'Endel Founder',
+      password: 'founder password 123',
+    });
+    check('founder email register -> role founder + founder:true',
+      r.status === 201 && r.json.user.role === 'founder' && r.json.user.founder === true,
+      JSON.stringify(r.json));
+    const founderToken = r.json.token;
+    const founderId = r.json.user.id;
+    const founderRow = await db.getUserByEmail('endelchristian7@gmail.com');
+    check('founder role stored in DB', founderRow.role === 'founder');
+    r = await call('GET', '/api/auth/me', undefined, authH(founderToken));
+    check('/me carries founder role', r.status === 200 && r.json.user.role === 'founder' && r.json.user.founder === true);
+    r = await call('GET', '/api/auth/me', undefined, authH(aliceToken));
+    check('other account role user, founder:false',
+      r.status === 200 && r.json.user.role === 'user' && r.json.user.founder === false);
+    r = await call('GET', '/api/admin/me', undefined, authH(founderToken));
+    check('admin/me with founder session (no key) -> founder via account',
+      r.status === 200 && r.json.founder === true && r.json.via === 'account' && r.json.user.id === founderId,
+      JSON.stringify(r.json));
+    r = await call('GET', '/api/admin/me', undefined, authH(aliceToken));
+    check('admin/me with non-founder session -> 403', r.status === 403 && r.json.code === 'founder_required');
+    r = await call('GET', '/api/admin/me', undefined, { 'x-admin-key': 'test-admin-key' });
+    check('admin/me with key still works (backup)', r.status === 200 && r.json.via === 'key');
+    // Founder session edits + deletes a post, no key header.
+    r = await call('POST', '/api/posts', { author_name: 'Guest Poster', text: 'Words to moderate' });
+    const moderatePostId = r.json.post.id;
+    r = await call('PATCH', `/api/admin/posts/${moderatePostId}`,
+      { text: 'Edited by founder account' }, authH(aliceToken));
+    check('non-founder session admin edit -> 403', r.status === 403);
+    r = await call('PATCH', `/api/admin/posts/${moderatePostId}`,
+      { text: 'Edited by founder account' }, authH(founderToken));
+    check('founder session admin edit -> 200',
+      r.status === 200 && r.json.item.text === 'Edited by founder account', JSON.stringify(r.json));
+    r = await call('DELETE', `/api/admin/posts/${moderatePostId}`, undefined, authH(aliceToken));
+    check('non-founder session admin delete -> 403', r.status === 403);
+    r = await call('DELETE', `/api/admin/posts/${moderatePostId}`, undefined, authH(founderToken));
+    check('founder session admin delete -> 200', r.status === 200 && r.json.ok === true);
+    r = await call('GET', '/api/admin/users', undefined, authH(founderToken));
+    check('founder session lists users with roles',
+      r.status === 200 && r.json.users.some((u) => u.id === founderId && u.role === 'founder') &&
+      !JSON.stringify(r.json).includes('password_hash'));
+    // Legacy: founder account registered before roles (role user in
+    // DB) is upgraded on login.
+    await db.updateUser(founderId, { role: 'user' });
+    r = await call('POST', '/api/auth/login', {
+      email: 'endelchristian7@gmail.com', password: 'founder password 123',
+    });
+    check('legacy founder account upgraded on login',
+      r.status === 200 && r.json.user.role === 'founder' && r.json.user.founder === true);
+    const upgradedRow = await db.getUserByEmail('endelchristian7@gmail.com');
+    check('legacy upgrade persisted in DB', upgradedRow.role === 'founder');
+
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
       headers: { Origin: 'https://jesuschristcanada.com' },

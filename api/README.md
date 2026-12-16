@@ -39,8 +39,8 @@ welcome message from "JESUS platform"). See **Login accounts** below.
 | POST | `/api/auth/password-reset/request` | `{ email }` → always the same generic `200` (no account enumeration, token never returned). **Email sending is not configured yet** (`email_sending_configured: false`), so until it is, the founder resets passwords (below) |
 | POST | `/api/auth/password-reset/confirm` | `{ token, new_password }` → sets the password, revokes all sessions; invalid/expired/reused token → `400` |
 | GET | `/api/admin/users` | Founder (`x-admin-key`): account list `{ id, email, display_name, created_at }` (never password hashes) |
-| POST | `/api/admin/users/:id/reset-password` | Founder (`x-admin-key`): `{ new_password }` → resets that member's password and revokes their sessions |
-| DELETE | `/api/admin/users/:id` | Founder (`x-admin-key`): deletes the account, its sessions/resets/reactions; published content stays, detached (`user_id` set to null) |
+| POST | `/api/admin/users/:id/reset-password` | Founder (founder session or `x-admin-key`): `{ new_password }` → resets that member's password and revokes their sessions |
+| DELETE | `/api/admin/users/:id` | Founder (founder session or `x-admin-key`): deletes the account, its sessions/resets/reactions; published content stays, detached (`user_id` set to null) |
 | GET | `/api/community` | Community posts, newest first (max 100) |
 | POST | `/api/community` | Create post `{ name?, message, website }` (`website` is a honeypot — leave empty) |
 | POST | `/api/community/:id/amen` | Increment a post's Amen count |
@@ -76,7 +76,7 @@ welcome message from "JESUS platform"). See **Login accounts** below.
 | POST | `/api/discovery/run` | Run discovery now (admin `x-admin-key`; 503 until `ADMIN_KEY` set) |
 | POST | `/api/discovery/queue` | Queue an approved link `{ url, author_name?, text?, category? }` (admin): Instagram/Facebook/TikTok/YouTube reels, Spotify playlist/track/album/episode/show (oEmbed-validated, `embed_url` returned), Amazon Music (pattern-validated link card — no public oEmbed exists); shared as a categorized post |
 | POST | `/api/discovery/sources` | Add/update a source `{ platform, handle, display_name?, channel_id?, url?, trust? }` (admin) |
-| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`, `support-requests`, `discovery-sources`); requires header `x-admin-key` |
+| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`, `support-requests`, `discovery-sources`); requires founder account session (Bearer) or header `x-admin-key` |
 
 > **Honeypot note:** every public form includes a hidden field that humans
 > leave empty and bots fill in. It is named `website` on the community,
@@ -240,7 +240,8 @@ See `.env.example`. Summary:
 | `DATABASE_URL` | Postgres connection string. Unset → local SQLite fallback (`data.db`) |
 | `STRIPE_SECRET_KEY` | Stripe secret key (`sk_live_...` in production) |
 | `STRIPE_WEBHOOK_SECRET` | Webhook signing secret (`whsec_...`) |
-| `ADMIN_KEY` | Long random string for moderation deletes |
+| `ADMIN_KEY` | Long random string for moderation deletes (backup; founder account session also works) |
+| `FOUNDER_EMAIL` | Email whose account gets role `founder` + admin power (default `endelchristian7@gmail.com`) |
 | `SITE_URL` | Public site origin for Stripe return URLs (default `https://jesuschristcanada.com`) |
 | `CORS_ORIGINS` | Comma-separated allowed browser origins |
 | `PORT` | Listen port (Railway sets this) |

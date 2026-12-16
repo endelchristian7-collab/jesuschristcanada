@@ -22,6 +22,33 @@ const SCRYPT_P = 1;
 const KEY_LENGTH = 64;
 const SALT_LENGTH = 16;
 
+// Founder account (Endel, 2026-12-16): the account registered with
+// the founder email carries admin power (edit/delete) with no key
+// entry. Configurable via FOUNDER_EMAIL; default is Endel's email.
+const DEFAULT_FOUNDER_EMAIL = 'endelchristian7@gmail.com';
+
+function founderEmail() {
+  return String(process.env.FOUNDER_EMAIL || DEFAULT_FOUNDER_EMAIL)
+    .trim()
+    .toLowerCase();
+}
+
+function isFounderEmail(email) {
+  return String(email || '').trim().toLowerCase() === founderEmail();
+}
+
+function roleForEmail(email) {
+  return isFounderEmail(email) ? 'founder' : 'user';
+}
+
+// Effective founder check: stored role AND the founder email, so
+// changing FOUNDER_EMAIL revokes the old account's admin power.
+function isFounderUser(user) {
+  return Boolean(
+    user && user.role === 'founder' && isFounderEmail(user.email)
+  );
+}
+
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
 
@@ -74,6 +101,11 @@ function hashToken(token) {
 }
 
 module.exports = {
+  DEFAULT_FOUNDER_EMAIL,
+  founderEmail,
+  isFounderEmail,
+  roleForEmail,
+  isFounderUser,
   hashPassword,
   verifyPassword,
   newToken,

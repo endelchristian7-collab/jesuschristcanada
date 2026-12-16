@@ -353,6 +353,12 @@ function createApp(db, options = {}) {
           code: 'invalid_token',
         });
       }
+      // Founder-email account registered before roles existed:
+      // upgrade its stored role on first authenticated request.
+      if (auth.isFounderEmail(row.email) && row.role !== 'founder') {
+        await db.updateUser(row.id, { role: 'founder' }).catch(() => {});
+        row.role = 'founder';
+      }
       req.user = row;
       req.sessionTokenHash = tokenHash;
       next();
@@ -374,6 +380,8 @@ function createApp(db, options = {}) {
       id: user.id,
       email: user.email,
       display_name: user.display_name,
+      role: auth.isFounderUser(user) ? 'founder' : 'user',
+      founder: auth.isFounderUser(user),
       created_at: user.created_at,
       school_progress: parseSavedState(user.school_progress),
       reading_state: parseSavedState(user.reading_state),
@@ -513,6 +521,8 @@ function createApp(db, options = {}) {
           display_name: displayName,
           display_name_key: displayNameKey,
           password_hash: await auth.hashPassword(body.password),
+          // Founder email account carries admin power (Endel).
+          role: auth.roleForEmail(email),
         });
       } catch (err) {
         if (/unique|duplicate/i.test(String(err && err.message))) {
@@ -549,8 +559,16 @@ function createApp(db, options = {}) {
           .status(401)
           .json({ error: 'Email or password is incorrect.' });
       }
-      const session = await startSession(user);
-      res.json({ user: publicUser(user), ...session });
+      // Upgrade an already-registered founder-email account (and
+      // keep the stored role in sync if FOUNDER_EMAIL changed).
+      const wantedRole = auth.roleForEmail(user.email);
+      let account = user;
+      if (user.role !== wantedRole) {
+        account =
+          (await db.updateUser(user.id, { role: wantedRole })) || user;
+      }
+      const session = await startSession(account);
+      return res.json({ user: publicUser(account), ...session });
     })
   );
 
@@ -1675,20 +1693,38 @@ function createApp(db, options = {}) {
   // Seed the sources registry (idempotent) whenever the app boots.
   db.seedDiscoverySources(discovery.SEED_SOURCES).catch(() => {});
 
+  // Admin power, two ways (Endel, 2026-12-16):
+  //  1. Logged in as the founder account (role founder, the
+  //     FOUNDER_EMAIL account) — Bearer session, no key entry.
+  //  2. The private x-admin-key matching ADMIN_KEY (backup).
+  // A logged-in non-founder gets 403; a wrong key gets 401; with
+  // neither founder session nor ADMIN_KEY configured, 503.
   function requireAdmin(req, res) {
+    if (auth.isFounderUser(req.user)) return true;
     const adminKey = process.env.ADMIN_KEY;
-    if (!adminKey) {
-      res.status(503).json({
-        error: 'Admin access is not configured. Set ADMIN_KEY in Railway to use discovery controls; the automatic discovery interval still runs.',
+    const provided = req.headers['x-admin-key'];
+    if (provided && adminKey && timingSafeEqual(provided, adminKey)) {
+      return true;
+    }
+    if (req.user) {
+      res.status(403).json({
+        error: 'Founder access required.',
+        code: 'founder_required',
       });
       return false;
     }
-    const provided = req.headers['x-admin-key'];
-    if (!provided || !timingSafeEqual(provided, adminKey)) {
+    if (provided) {
       res.status(401).json({ error: 'Unauthorized.' });
       return false;
     }
-    return true;
+    if (!adminKey) {
+      res.status(503).json({
+        error: 'Admin access is not configured. Log in as the founder account, or set ADMIN_KEY in Railway; the automatic discovery interval still runs.',
+      });
+      return false;
+    }
+    res.status(401).json({ error: 'Unauthorized.' });
+    return false;
   }
 
   app.get(
@@ -1850,11 +1886,11 @@ function createApp(db, options = {}) {
 
   // ---- Admin moderation (founder edit + delete) ----
   // Endel as founder edits/deletes platform content himself. Every
-  // admin route requires the x-admin-key header matching ADMIN_KEY
-  // (set by Endel in Railway, never in code/chat). The frontend
-  // founder mode unlocks with that key entered on the site, stored
-  // only in the browser session/local storage, sent only as this
-  // header; edit/delete buttons appear only after unlock.
+  // admin route requires EITHER his founder account session
+  // (endelchristian7@gmail.com, role founder) OR the x-admin-key
+  // header matching ADMIN_KEY (backup, set by Endel in Railway,
+  // never in code/chat). Edit/delete buttons appear when he is
+  // logged in as founder, or after key unlock.
   const ADMIN_RESOURCES = [
     'community', 'prayers', 'churches', 'posts', 'portfolios',
     'comments', 'conversations', 'messages', 'support-requests',
@@ -1894,6 +1930,7 @@ function createApp(db, options = {}) {
   // Founder account tools: list accounts (never password hashes),
   // reset a member's password (the honest route until email sending
   // exists), and delete an account via DELETE /api/admin/users/:id.
+  // Founder session or admin key (requireAdmin).
   app.get(
     '/api/admin/users',
     wrap(async (req, res) => {
@@ -1925,12 +1962,18 @@ function createApp(db, options = {}) {
     })
   );
 
-  // Founder unlock check: 200 only with the correct admin key.
+  // Founder check: 200 for the founder account session or the
+  // correct admin key.
   app.get(
     '/api/admin/me',
     wrap(async (req, res) => {
       if (!requireAdmin(req, res)) return;
-      res.json({ ok: true, founder: true });
+      res.json({
+        ok: true,
+        founder: true,
+        via: auth.isFounderUser(req.user) ? 'account' : 'key',
+        user: req.user ? publicUser(req.user) : null,
+      });
     })
   );
 

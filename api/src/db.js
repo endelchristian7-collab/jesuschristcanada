@@ -252,6 +252,7 @@ const DDL = {
        display_name TEXT NOT NULL,
        display_name_key TEXT NOT NULL UNIQUE,
        password_hash TEXT NOT NULL,
+       role TEXT NOT NULL DEFAULT 'user',
        school_progress TEXT,
        reading_state TEXT,
        created_at TEXT NOT NULL
@@ -429,6 +430,7 @@ const DDL = {
        display_name TEXT NOT NULL,
        display_name_key TEXT NOT NULL UNIQUE,
        password_hash TEXT NOT NULL,
+       role TEXT NOT NULL DEFAULT 'user',
        school_progress TEXT,
        reading_state TEXT,
        created_at TEXT NOT NULL
@@ -485,6 +487,8 @@ function buildAdapter(kind, query, runDdl) {
         `ALTER TABLE support_requests ADD COLUMN user_id INTEGER`,
         `ALTER TABLE donations ADD COLUMN user_id INTEGER`,
         `ALTER TABLE faith_chat_messages ADD COLUMN user_id INTEGER`,
+        // Founder account power (2026-12-16): users.role user/founder.
+        `ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`,
       ]) {
         try { await query(stmt); } catch { /* already migrated */ }
       }
@@ -1230,14 +1234,17 @@ function buildAdapter(kind, query, runDdl) {
     // ---- Login accounts, sessions, password resets ----
     // password_hash / token_hash never leave this layer except the
     // internal getUserByEmail/getUserById lookups used to verify.
-    async createUser({ email, display_name, display_name_key, password_hash }) {
+    async createUser({ email, display_name, display_name_key, password_hash, role }) {
       const rows = await query(
         `INSERT INTO users
-           (email, display_name, display_name_key, password_hash, created_at)
-         VALUES (?, ?, ?, ?, ?)
-         RETURNING id, email, display_name, display_name_key,
+           (email, display_name, display_name_key, password_hash, role, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         RETURNING id, email, display_name, display_name_key, role,
                    school_progress, reading_state, created_at`,
-        [email, display_name, display_name_key, password_hash, nowIso()]
+        [
+          email, display_name, display_name_key, password_hash,
+          role === 'founder' ? 'founder' : 'user', nowIso(),
+        ]
       );
       return rows[0];
     },
@@ -1251,7 +1258,7 @@ function buildAdapter(kind, query, runDdl) {
     },
     async getUserByDisplayNameKey(displayNameKey) {
       const rows = await query(
-        `SELECT id, email, display_name, display_name_key, created_at
+        `SELECT id, email, display_name, display_name_key, role, created_at
            FROM users WHERE display_name_key = ?`,
         [displayNameKey]
       );
@@ -1259,7 +1266,7 @@ function buildAdapter(kind, query, runDdl) {
     },
     async listUsers(limit = 500) {
       return query(
-        `SELECT id, email, display_name, created_at
+        `SELECT id, email, display_name, role, created_at
            FROM users ORDER BY id ASC LIMIT ?`,
         [limit]
       );
@@ -1267,7 +1274,7 @@ function buildAdapter(kind, query, runDdl) {
     async updateUser(id, fields) {
       const allowed = [
         'display_name', 'display_name_key', 'school_progress',
-        'reading_state', 'password_hash',
+        'reading_state', 'password_hash', 'role',
       ];
       const entries = Object.entries(fields || {}).filter(([k]) =>
         allowed.includes(k)
@@ -1276,7 +1283,7 @@ function buildAdapter(kind, query, runDdl) {
       const sets = entries.map(([k]) => `${k} = ?`).join(', ');
       const rows = await query(
         `UPDATE users SET ${sets} WHERE id = ?
-         RETURNING id, email, display_name, display_name_key,
+         RETURNING id, email, display_name, display_name_key, role,
                    school_progress, reading_state, created_at`,
         [...entries.map(([, v]) => v), id]
       );
@@ -1321,7 +1328,7 @@ function buildAdapter(kind, query, runDdl) {
     },
     async getSessionUser(tokenHash) {
       const rows = await query(
-        `SELECT u.id, u.email, u.display_name, u.display_name_key,
+        `SELECT u.id, u.email, u.display_name, u.display_name_key, u.role,
                 u.school_progress, u.reading_state, u.created_at,
                 s.id AS session_id, s.expires_at AS session_expires_at
            FROM sessions s JOIN users u ON u.id = s.user_id
