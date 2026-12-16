@@ -410,7 +410,7 @@
       .gospel-ref { margin: 0.8rem 0 0; font-size: 0.85rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
       .gospel-body { margin: 1.2rem 0 0; font-size: 1.02rem; line-height: 1.72; color: var(--dim); max-width: 44rem; }
 
-      /* Support */
+      /* Give and Receive */
       .tier-grid { display: grid; gap: 0.9rem; margin-top: 2rem; }
       @media (min-width: 640px) { .tier-grid { grid-template-columns: repeat(2, 1fr); } }
       @media (min-width: 1024px) { .tier-grid { grid-template-columns: repeat(5, 1fr); } }
@@ -436,6 +436,15 @@
         padding: 1.2rem 1.4rem; font-size: 1.02rem; line-height: 1.65; color: var(--text);
       }
       .support-note { margin: 1.1rem 0 0; font-size: 0.93rem; line-height: 1.68; color: var(--dim); max-width: 44rem; }
+      .gr-scripture { margin-top: 2rem; }
+      .gr-scripture blockquote { max-width: 46rem; }
+      .gr-body { margin: 1rem 0 0; font-size: 1.02rem; line-height: 1.72; color: var(--dim); max-width: 44rem; }
+      .gr-link { margin: 1rem 0 0; }
+      .gr-link a { font-weight: 700; color: var(--accent); text-decoration: none; }
+      .gr-link a:hover { text-decoration: underline; }
+      .request-form .paused { margin-top: 1.4rem; }
+      .request-form input[disabled], .request-form textarea[disabled] { opacity: 0.65; cursor: not-allowed; }
+      .charity-note { margin: 2.25rem 0 0; font-size: 0.88rem; line-height: 1.65; color: var(--dim); max-width: 44rem; }
 
       /* Help the Poor */
       .btn-red { background: var(--accent-soft); color: #fff; }
@@ -1453,7 +1462,7 @@
         <a class="navlink" href="#churches" data-nav="churches">Churches</a>
         <a class="navlink" href="#evangelist" data-nav="evangelist">Evangelist</a>
         <a class="navlink" href="#help-the-poor" data-nav="help-the-poor">Help the Poor</a>
-        <a class="support-pill" href="#support" data-nav="support">Support</a>
+        <a class="support-pill" href="#give-and-receive" data-nav="give-and-receive">Give and Receive</a>
         <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="menu-panel">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           <span class="menu-btn-text">Menu</span>
@@ -1483,7 +1492,7 @@
           <a href="#churches" data-nav="churches">Churches</a>
           <a href="#evangelist" data-nav="evangelist">Evangelist</a>
           <a href="#help-the-poor" data-nav="help-the-poor">Help the Poor</a>
-          <a href="#support" data-nav="support">Support</a>
+          <a href="#give-and-receive" data-nav="give-and-receive">Give and Receive</a>
         </div>
       </div>
     </header>
@@ -1639,7 +1648,7 @@
             <p>Jesus said that when we help the least of His brethren, we help Him. So this Christmas, look for one person to bless, and be the answer to their prayer.</p>
             <p>Let us always thank God, praise God and worship God — and let our worship become love in action.</p>
             <p>A prayer for you: Lord Jesus, open our eyes to see the poor around us, and open our hearts to help them. Bless every family in need this Christmas with food, warmth, peace and salvation. In Your name, Amen.</p>
-            <p>Visit the Help the Poor section to see more ways to help, and the Support section if God puts it on your heart to stand with this ministry.</p>
+            <p>Visit the Help the Poor section to see more ways to help, and the Give and Receive section if God puts it on your heart to stand with this ministry.</p>
             <p>Merry Christmas, and God bless you.</p>
             <p class="blog-signoff">— Endel, Founder</p>
           </article>
@@ -2011,7 +2020,7 @@
             <p>Jesus said that when we help the least of His brethren, we help Him. So this Christmas, look for one person to bless, and be the answer to their prayer.</p>
             <p>Let us always thank God, praise God and worship God — and let our worship become love in action.</p>
             <p>A prayer for you: Lord Jesus, open our eyes to see the poor around us, and open our hearts to help them. Bless every family in need this Christmas with food, warmth, peace and salvation. In Your name, Amen.</p>
-            <p>Visit the Help the Poor section to see more ways to help, and the Support section if God puts it on your heart to stand with this ministry.</p>
+            <p>Visit the Help the Poor section to see more ways to help, and the Give and Receive section if God puts it on your heart to stand with this ministry.</p>
             <p>Merry Christmas, and God bless you.</p>
             <p class="blog-signoff">— Endel, Founder</p>
           </article>
@@ -2465,7 +2474,7 @@
             <div class="card poor-way">
               <span class="poor-num" aria-hidden="true">1</span>
               <div>
-                <h3>Give through Support</h3>
+                <h3 data-i18n="poorGiveHead">Give through Give and Receive</h3>
                 <p>Partner monthly or with a one-time gift, so the Gospel and practical help keep going out to those in need.</p>
               </div>
             </div>
@@ -2499,21 +2508,71 @@
             </div>
           </div>
           <div class="poor-cta">
-            <a class="btn btn-red" href="#support">Support the mission &rarr;</a>
-            <p>See the monthly partnership levels and one-time giving in the Support section.</p>
+            <a class="btn btn-red" href="#give-and-receive">Give and Receive &rarr;</a>
+            <p data-i18n="poorCtaNote">See the monthly partnership levels and one-time giving in the Give and Receive section — and if you need help yourself, you can also receive support there.</p>
           </div>
         </div>
       </section>
 
-      <!-- Support -->
-      <section class="block alt page" id="support" data-page="support" hidden>
+      <!-- Give and Receive -->
+      <section class="block alt page" id="give-and-receive" data-page="give-and-receive" hidden>
         <div class="wrap reveal">
-          <p class="kicker">Partner With the Mission</p>
-          <h2 class="section-title">Support</h2>
-          <p class="section-lede">Sow into the work: a one-time gift, or a monthly partnership that keeps the Gospel going out every month. Choose a partnership level to see what it means:</p>
+          <p class="kicker" data-i18n="grKicker">Give, and It Shall Be Given</p>
+          <h2 class="section-title" data-i18n="giveReceive">Give and Receive</h2>
+          <p class="section-lede" data-i18n="grLede">Here the platform receives your support, and here the platform gives you support to be blessed. Give, and receive — both movements of one blessing.</p>
+          <div class="card poor-scripture gr-scripture">
+            <blockquote>&ldquo;Give, and it shall be given unto you; good measure, pressed down, and shaken together, and running over, shall men give into your bosom. For with the same measure that ye mete withal it shall be measured to you again.&rdquo;</blockquote>
+            <p class="poor-ref">Luke 6:38 (KJV)</p>
+          </div>
+
+          <h3 class="subhead" data-i18n="giveHead">Give — the platform receives your support</h3>
+          <p class="gr-body" data-i18n="supportLede">Sow into the work: a one-time gift, or a monthly partnership that keeps the Gospel going out every month. Choose a partnership level to see what it means:</p>
           <div class="tier-grid" id="tier-grid" role="group" aria-label="Monthly partnership levels"></div>
           <div class="support-summary" id="support-summary" aria-live="polite"></div>
           <p class="support-note">Giving itself is paused while the site is being built out — donations will open here soon, and monthly partners will be able to pause or cancel at any time. Until then, thank you for standing with the work in prayer.</p>
+
+          <h3 class="subhead" data-i18n="receiveHead">Receive — the platform gives you support to be blessed</h3>
+          <p class="gr-body" data-i18n="receiveLede">The blessing flows both ways. From what partners give, a blessing and support fund is set aside so users of this platform can also receive donations and practical help from us — food, clothing, urgent needs, and encouragement in prayer. Together with Help the Poor, this is how the House of JESUS cares for its own and for neighbours in need.</p>
+          <p class="gr-link"><a href="#help-the-poor" data-i18n="seeHelpPoor">See Help the Poor &rarr;</a></p>
+
+          <h3 class="subhead" data-i18n="requestHead">Request support / Receive help</h3>
+          <form class="request-form" id="request-form">
+            <div class="paused">
+              <div class="paused-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="requestPausedTitle">Requests are paused for now</h3>
+                <p data-i18n="requestPausedText">Requesting support is paused while the site is being built out, and will open here soon. Nothing is saved or submitted on this public copy — when it opens, you will be able to ask for help here and our team will pray over every request.</p>
+              </div>
+            </div>
+            <div class="composer-fields">
+              <div class="composer-row">
+                <div class="field-group">
+                  <label class="field-label" for="request-name" data-i18n="reqName">Your name</label>
+                  <input class="field" id="request-name" type="text" placeholder="Your full name&hellip;" autocomplete="name" disabled />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="request-contact" data-i18n="reqContact">Email or phone</label>
+                  <input class="field" id="request-contact" type="text" placeholder="How can we reach you?&hellip;" autocomplete="email" disabled />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="request-need" data-i18n="reqNeed">Your need</label>
+                <input class="field" id="request-need" type="text" placeholder="Food, clothing, rent, prayer&hellip;" disabled />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="request-message" data-i18n="yourMessage">Your message</label>
+                <textarea class="field" id="request-message" rows="4" placeholder="Tell us how we can bless and support you&hellip;" disabled></textarea>
+              </div>
+            </div>
+            <div class="composer-actions">
+              <button type="submit" class="btn btn-red" disabled data-i18n="requestBtn">Request support</button>
+              <p class="composer-note" data-i18n="requestSoonNote">Requests will open here soon.</p>
+            </div>
+          </form>
+
+          <p class="charity-note" data-i18n="charityNote">JESUS is a ministry of faith and is not a registered charity yet, so gifts are not tax-deductible and no official receipts are issued. Every gift is received with gratitude and stewarded for the Gospel and for blessing people in need.</p>
         </div>
       </section>
     </main>
@@ -2596,7 +2655,7 @@
           churches: ["Churches","Églises","Iglesias","Igrejas"],
           evangelist: ["Evangelist","Évangéliste","Evangelista","Evangelista"],
           helpPoor: ["Help the Poor","Aider les pauvres","Ayudar a los pobres","Ajudar os pobres"],
-          support: ["Support","Soutenir","Apoyar","Apoiar"],
+          giveReceive: ["Give and Receive","Donner et Recevoir","Dar y Recibir","Dar e Receber"],
           menu: ["Menu","Menu","Menú","Menu"],
           search: ["Search","Rechercher","Buscar","Buscar"],
           mediaShort: ["Media","Médias","Medios","Mídia"],
@@ -2612,7 +2671,7 @@
             "JESUS é uma plataforma cristã de mídia social com a leitura da Bíblia no coração — uma comunidade reunida para ser edificada e aperfeiçoada na fé, no conhecimento de Deus e no amor uns pelos outros. Alcançamos o mundo com as Boas Novas de Jesus Cristo, com o amor de Deus."],
           readBible: ["Read the Bible","Lire la Bible","Leer la Biblia","Ler a Bíblia"],
           meetFounder: ["Meet the founder","Rencontrer le fondateur","Conocer al fundador","Conhecer o fundador"],
-          partnerSupport: ["Partner & support","Partenaire et soutien","Ser socio y apoyar","Ser parceiro e apoiar"],
+          partnerSupport: ["Give and Receive","Donner et Recevoir","Dar y Recibir","Dar e Receber"],
           wordOfGod: ["The Word of God","La Parole de Dieu","La Palabra de Dios","A Palavra de Deus"],
           ctaText: ["Read any chapter of the Bible — many versions, in many languages.","Lisez n’importe quel chapitre de la Bible — plusieurs versions, en plusieurs langues.","Lee cualquier capítulo de la Biblia: muchas versiones, en muchos idiomas.","Leia qualquer capítulo da Bíblia — muitas versões, em muitos idiomas."],
           openBible: ["Open Bible Reading →","Ouvrir la lecture de la Bible →","Abrir la lectura de la Biblia →","Abrir a leitura da Bíblia →"],
@@ -2938,7 +2997,7 @@
             "El corazón de Jesús siempre está vuelto hacia los pobres. Les predicó las buenas nuevas, alimentó a los hambrientos y nos llama a amar a nuestro prójimo de maneras prácticas: con manos abiertas, corazones abiertos y oración.",
             "O coração de Jesus está sempre voltado para os pobres. Ele pregou-lhes as boas novas, alimentou os famintos e chama-nos a amar o próximo de forma prática — com mãos abertas, corações abertos e oração."],
           waysToHelp: ["Ways to Help","Façons d’aider","Formas de ayudar","Formas de ajudar"],
-          supportMission: ["Support the mission →","Soutenir la mission →","Apoyar la misión →","Apoiar a missão →"],
+          supportMission: ["Give and Receive →","Donner et Recevoir →","Dar y Recibir →","Dar e Receber →"],
           partnerMission: ["Partner With the Mission","Partenaire de la mission","Socio de la misión","Parceiro da missão"],
           supportLede: ["Sow into the work: a one-time gift, or a monthly partnership that keeps the Gospel going out every month. Choose a partnership level to see what it means:",
             "Semez dans l’œuvre : un don unique, ou un partenariat mensuel qui fait avancer l’Évangile chaque mois. Choisissez un niveau de partenariat pour voir ce qu’il signifie :",
@@ -2948,6 +3007,43 @@
             "Les dons eux-mêmes sont en pause pendant que le site se construit — les dons ouvriront ici bientôt, et les partenaires mensuels pourront mettre en pause ou annuler en tout temps. D’ici là, merci de soutenir l’œuvre dans la prière.",
             "Las donaciones están en pausa mientras se construye el sitio: las donaciones abrirán aquí pronto y los socios mensuales podrán pausar o cancelar en cualquier momento. Hasta entonces, gracias por apoyar la obra en oración.",
             "As doações estão em pausa enquanto o site é construído — as doações abrirão aqui em breve e os parceiros mensais poderão pausar ou cancelar a qualquer momento. Até lá, obrigado por apoiar a obra em oração."],
+          grKicker: ["Give, and It Shall Be Given","Donnez, et il vous sera donné","Dad, y se os dará","Dai, e dar-se-vos-á"],
+          grLede: ["Here the platform receives your support, and here the platform gives you support to be blessed. Give, and receive — both movements of one blessing.",
+            "Ici, la plateforme reçoit votre soutien, et ici, la plateforme vous donne son soutien pour vous bénir. Donner et recevoir — les deux mouvements d’une même bénédiction.",
+            "Aquí la plataforma recibe tu apoyo, y aquí la plataforma te da su apoyo para bendecirte. Dar y recibir: los dos movimientos de una misma bendición.",
+            "Aqui a plataforma recebe o seu apoio, e aqui a plataforma dá-lhe o seu apoio para o abençoar. Dar e receber — os dois movimentos de uma mesma bênção."],
+          giveHead: ["Give — the platform receives your support","Donner — la plateforme reçoit votre soutien","Dar: la plataforma recibe tu apoyo","Dar — a plataforma recebe o seu apoio"],
+          receiveHead: ["Receive — the platform gives you support to be blessed","Recevoir — la plateforme vous donne son soutien pour vous bénir","Recibir: la plataforma te da su apoyo para bendecirte","Receber — a plataforma dá-lhe o seu apoio para o abençoar"],
+          receiveLede: ["The blessing flows both ways. From what partners give, a blessing and support fund is set aside so users of this platform can also receive donations and practical help from us — food, clothing, urgent needs, and encouragement in prayer. Together with Help the Poor, this is how the House of JESUS cares for its own and for neighbours in need.",
+            "La bénédiction circule dans les deux sens. À partir de ce que les partenaires donnent, un fonds de bénédiction et de soutien est mis de côté pour que les utilisateurs de cette plateforme puissent aussi recevoir des dons et une aide concrète de notre part — nourriture, vêtements, besoins urgents et encouragement dans la prière. Avec Aider les pauvres, c’est ainsi que la maison de JESUS prend soin des siens et des voisins dans le besoin.",
+            "La bendición fluye en ambos sentidos. De lo que dan los socios, se aparta un fondo de bendición y apoyo para que los usuarios de esta plataforma también puedan recibir donaciones y ayuda práctica de nosotros: comida, ropa, necesidades urgentes y ánimo en oración. Junto con Ayudar a los pobres, así es como la casa de JESUS cuida de los suyos y de los vecinos necesitados.",
+            "A bênção flui nos dois sentidos. A partir do que os parceiros dão, um fundo de bênção e apoio é reservado para que os utilizadores desta plataforma também possam receber doações e ajuda prática de nós — comida, roupa, necessidades urgentes e encorajamento em oração. Juntamente com Ajudar os pobres, é assim que a casa de JESUS cuida dos seus e dos vizinhos necessitados."],
+          seeHelpPoor: ["See Help the Poor →","Voir Aider les pauvres →","Ver Ayudar a los pobres →","Ver Ajudar os pobres →"],
+          requestHead: ["Request support / Receive help","Demander du soutien / Recevoir de l’aide","Solicitar apoyo / Recibir ayuda","Pedir apoio / Receber ajuda"],
+          requestPausedTitle: ["Requests are paused for now","Les demandes sont en pause pour le moment","Las solicitudes están en pausa por ahora","Os pedidos estão em pausa por agora"],
+          requestPausedText: ["Requesting support is paused while the site is being built out, and will open here soon. Nothing is saved or submitted on this public copy — when it opens, you will be able to ask for help here and our team will pray over every request.",
+            "Les demandes de soutien sont en pause pendant que le site se construit, et elles ouvriront ici bientôt. Rien n’est enregistré ni envoyé sur cette copie publique — quand elles ouvriront, vous pourrez demander de l’aide ici et notre équipe priera pour chaque demande.",
+            "Las solicitudes de apoyo están en pausa mientras se construye el sitio y abrirán aquí pronto. Nada se guarda ni se envía en esta copia pública: cuando abran, podrás pedir ayuda aquí y nuestro equipo orará por cada solicitud.",
+            "Os pedidos de apoio estão em pausa enquanto o site é construído e abrirão aqui em breve. Nada é guardado nem enviado nesta cópia pública — quando abrirem, poderá pedir ajuda aqui e a nossa equipa orará por cada pedido."],
+          reqName: ["Your name","Votre nom","Tu nombre","O seu nome"],
+          reqContact: ["Email or phone","Courriel ou téléphone","Correo o teléfono","E-mail ou telefone"],
+          reqNeed: ["Your need","Votre besoin","Tu necesidad","A sua necessidade"],
+          yourMessage: ["Your message","Votre message","Tu mensaje","A sua mensagem"],
+          phReqName: ["Your full name…","Votre nom complet…","Tu nombre completo…","O seu nome completo…"],
+          phReqContact: ["How can we reach you?…","Comment pouvons-nous vous joindre ?…","¿Cómo podemos contactarte?…","Como podemos contactá-lo?…"],
+          phReqNeed: ["Food, clothing, rent, prayer…","Nourriture, vêtements, loyer, prière…","Comida, ropa, alquiler, oración…","Comida, roupa, renda, oração…"],
+          phReqMessage: ["Tell us how we can bless and support you…","Dites-nous comment nous pouvons vous bénir et vous soutenir…","Cuéntanos cómo podemos bendecirte y apoyarte…","Diga-nos como podemos abençoá-lo e apoiá-lo…"],
+          requestBtn: ["Request support","Demander du soutien","Solicitar apoyo","Pedir apoio"],
+          requestSoonNote: ["Requests will open here soon.","Les demandes ouvriront ici bientôt.","Las solicitudes abrirán aquí pronto.","Os pedidos abrirão aqui em breve."],
+          charityNote: ["JESUS is a ministry of faith and is not a registered charity yet, so gifts are not tax-deductible and no official receipts are issued. Every gift is received with gratitude and stewarded for the Gospel and for blessing people in need.",
+            "JESUS est un ministère de foi et n’est pas encore un organisme de bienfaisance enregistré, donc les dons ne sont pas déductibles d’impôt et aucun reçu officiel n’est émis. Chaque don est reçu avec gratitude et géré pour l’Évangile et pour bénir les personnes dans le besoin.",
+            "JESUS es un ministerio de fe y aún no es una organización benéfica registrada, por lo que las donaciones no son deducibles de impuestos y no se emiten recibos oficiales. Cada donación se recibe con gratitud y se administra para el Evangelio y para bendecir a las personas necesitadas.",
+            "O JESUS é um ministério de fé e ainda não é uma instituição de caridade registada, por isso as doações não são dedutíveis nos impostos e não são emitidos recibos oficiais. Cada doação é recebida com gratidão e administrada para o Evangelho e para abençoar pessoas necessitadas."],
+          poorGiveHead: ["Give through Give and Receive","Donner via Donner et Recevoir","Dar a través de Dar y Recibir","Dar através de Dar e Receber"],
+          poorCtaNote: ["See the monthly partnership levels and one-time giving in the Give and Receive section — and if you need help yourself, you can also receive support there.",
+            "Voyez les niveaux de partenariat mensuel et les dons uniques dans la section Donner et Recevoir — et si vous avez vous-même besoin d’aide, vous pouvez aussi y recevoir du soutien.",
+            "Mira los niveles de asociación mensual y las ofrendas únicas en la sección Dar y Recibir, y si tú mismo necesitas ayuda, también puedes recibir apoyo allí.",
+            "Veja os níveis de parceria mensal e as ofertas únicas na secção Dar e Receber — e se você próprio precisar de ajuda, também pode receber apoio lá."],
           monthlyLevels: ["Monthly partnership levels","Niveaux de partenariat mensuel","Niveles de asociación mensual","Níveis de parceria mensal"],
           perMonth: ["USD / month","USD / mois","USD / mes","USD / mês"],
           tierPremium: ["The fullest monthly partnership","Le partenariat mensuel le plus complet","La asociación mensual más completa","A parceria mensal mais completa"],
@@ -3144,10 +3240,11 @@
       (function () {
         "use strict";
         /* ---------- Multi-page routing: one page visible at a time ---------- */
-        var PAGES = ["feed","bible","about","blog","media","messages","community","prophetic","prayers","churches","evangelist","help-the-poor","support"];
+        var PAGES = ["feed","bible","about","blog","media","messages","community","prophetic","prayers","churches","evangelist","help-the-poor","give-and-receive"];
         var nav = document.getElementById("site-nav");
         function pageFromHash() {
           var hash = (window.location.hash || "").replace(/^#/, "");
+          if (hash === "support") hash = "give-and-receive"; /* old Support link */
           return PAGES.indexOf(hash) >= 0 ? hash : "feed";
         }
         function showPage(name, scrollTop) {
@@ -3173,6 +3270,7 @@
         document.querySelectorAll('a[href^="#"]').forEach(function (link) {
           link.addEventListener("click", function () {
             var target = link.getAttribute("href").slice(1);
+            if (target === "support") target = "give-and-receive"; /* old Support link */
             if (PAGES.indexOf(target) < 0) return;
             if (window.location.hash === "#" + target) showPage(target, true);
           });
@@ -3181,7 +3279,7 @@
 
         /* Composer publishing and portfolio creation are paused on this
            public copy: never submit. */
-        ["composer-form", "portfolio-form"].forEach(function (id) {
+        ["composer-form", "portfolio-form", "request-form"].forEach(function (id) {
           var form = document.getElementById(id);
           if (form) form.addEventListener("submit", function (event) { event.preventDefault(); });
         });
@@ -5220,7 +5318,7 @@
         });
 
 
-        /* ================= Support: partnership levels ================= */
+        /* ================= Give and Receive: partnership levels ================= */
         var TIERS = [
           { name: "Premium", price: "$99.95", noteKey: "tierPremium" },
           { name: "Diamond", price: "$49.95", noteKey: "tierDiamond" },
