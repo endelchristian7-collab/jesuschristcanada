@@ -1142,6 +1142,73 @@
       @media (min-width: 861px) { .toast { bottom: 2rem; } }
       .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+      /* ===== Language selector, Bible modes, Simple Reader ===== */
+      .lang-select {
+        flex: 0 0 auto; margin-left: .5rem; padding: .42rem .5rem;
+        border: 1px solid var(--border); border-radius: 999px;
+        background: var(--surface); color: var(--text);
+        font: 700 .88rem var(--font-body); cursor: pointer; min-height: 2.4rem;
+      }
+      @media (max-width: 560px) {
+        .menu-btn .menu-btn-text { display: none; }
+        .menu-btn { padding: .45rem .7rem; }
+        .lang-select { margin-left: .35rem; padding: .42rem .3rem; }
+        .theme-toggle { margin-left: .35rem; }
+        .brand { font-size: 1.55rem; margin-right: .3rem; }
+      }
+      .mode-toggle {
+        display: flex; gap: 4px; margin-top: 1.6rem; padding: 4px;
+        border: 1px solid var(--border); border-radius: 999px; background: var(--surface-alt);
+      }
+      .mode-btn {
+        flex: 1; border: 0; border-radius: 999px; background: transparent; cursor: pointer;
+        padding: .65rem .8rem; font: 800 .98rem var(--font-body); color: var(--dim);
+        min-height: 2.9rem; transition: background .18s ease, color .18s ease;
+      }
+      .mode-btn[aria-pressed="true"] { background: var(--surface); color: var(--red); box-shadow: var(--shadow-sm); }
+      .version-suggest {
+        display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
+        margin-top: 1rem; padding: .85rem 1.05rem; border-radius: 18px;
+        background: var(--accent-soft); border: 1px solid var(--border);
+        font-weight: 700; color: var(--text);
+      }
+      .version-suggest[hidden] { display: none; }
+      .version-suggest p { margin: 0; flex: 1 1 12rem; }
+      .version-suggest .btn { padding: .55rem 1rem; }
+      .picker-grid .version-field { grid-column: 1 / -1; }
+      .reader-toolbar { margin-top: 1.1rem; padding: 1.25rem; }
+      .reader-toolbar .field-group { margin-bottom: 0; }
+      .reader-tools {
+        display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: 1.1rem;
+      }
+      .reader-tools .font-label { font-weight: 700; color: var(--dim); font-size: .92rem; }
+      .font-btn {
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        border-radius: 999px; padding: .45rem .95rem; cursor: pointer; min-height: 2.6rem;
+        font: 800 1rem var(--font-body);
+      }
+      .font-btn:hover { border-color: var(--text); }
+      .reader-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-left: auto; }
+      .reader-card { margin-top: 1.1rem; padding: clamp(1.4rem, 5vw, 2.4rem); }
+      .reader-title {
+        margin: 0; font-family: var(--font-serif); font-weight: 700;
+        font-size: clamp(2rem, 7vw, 2.7rem); line-height: 1.15; color: var(--text);
+      }
+      .reader-version { margin: .45rem 0 0; color: var(--red); font-weight: 800; font-size: .92rem; letter-spacing: .04em; }
+      .reader-rule { width: 3rem; height: 2px; background: var(--red); border-radius: 2px; margin: 1.2rem 0 1.4rem; }
+      .reader-text {
+        font-family: var(--font-serif); font-weight: 500; color: var(--text);
+        font-size: var(--reader-font, 1.25rem); line-height: 1.85; margin: 0;
+      }
+      .reader-text .rv sup {
+        color: var(--red); font-family: var(--font-body); font-weight: 800;
+        font-size: .62em; margin-right: .28em; vertical-align: super;
+      }
+      .reader-status { text-align: center; color: var(--dim); padding: 1.6rem 1rem; font-weight: 600; }
+      .reader-status[hidden] { display: none; }
+      .reader-bottom-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1.4rem; }
+      .reader-bottom-nav .btn { flex: 1 1 10rem; }
+
     </style>
   </head>
   <body>
@@ -1162,12 +1229,18 @@
         <a class="support-pill" href="#support" data-nav="support">Support</a>
         <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="menu-panel">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          Menu
+          <span class="menu-btn-text">Menu</span>
         </button>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" aria-label="Switch colour theme">
           <span class="tt-icon tt-sun" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></svg></span>
           <span class="tt-icon tt-moon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg></span>
         </button>
+        <select class="lang-select" id="lang-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="fr">FR</option>
+          <option value="es">ES</option>
+          <option value="pt">PT</option>
+        </select>
       </nav>
       <div class="menu-panel" id="menu-panel" hidden>
         <div class="menu-grid">
@@ -1223,7 +1296,7 @@
               <div class="bible-cta-text">
                 <p class="kicker">The Word of God</p>
                 <h2>Bible Reading</h2>
-                <p>Read any chapter of the King James Version — all 66 books.</p>
+                <p>Read any chapter of the Bible — many versions, in many languages.</p>
               </div>
               <a class="btn btn-red" href="#bible">Open Bible Reading &rarr;</a>
             </div>
@@ -1418,7 +1491,19 @@
           <div class="bible-shell">
             <p class="kicker">The Word of God</p>
             <h2 class="section-title">Bible Reading</h2>
-            <p class="section-lede">Scroll the Bible like a feed — verse after verse, chapter after chapter, book after book. The King James Version, all 66 books. Like, say Amen, share and save as you read.</p>
+            <p class="section-lede">Scroll the Bible like a feed, or read it simply, chapter by chapter — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.</p>
+
+            <div class="mode-toggle" role="group" aria-label="Bible reading mode">
+              <button type="button" class="mode-btn" id="mode-scroll" aria-pressed="true" data-i18n="modeScroll">Scroll Feed</button>
+              <button type="button" class="mode-btn" id="mode-reader" aria-pressed="false" data-i18n="modeReader">Simple Reader</button>
+            </div>
+            <div class="version-suggest" id="version-suggest" hidden>
+              <p id="version-suggest-text"></p>
+              <button type="button" class="btn btn-gold" id="version-suggest-use" data-i18n="useVersion">Use this version</button>
+              <button type="button" class="btn btn-ghost" id="version-suggest-dismiss" data-i18n="noThanks">No thanks</button>
+            </div>
+
+            <div id="bible-scroll-mode">
 
             <div class="streak-pill" aria-live="polite">
               <span class="streak-flame">
@@ -1431,16 +1516,20 @@
 
             <div class="card picker-card" id="bible-picker">
               <div class="picker-grid">
+                <div class="field-group version-field">
+                  <label class="field-label" for="bible-version" data-i18n="versionLabel">Version</label>
+                  <select class="field" id="bible-version"></select>
+                </div>
                 <div class="field-group">
-                  <label class="field-label" for="bible-book">Book</label>
+                  <label class="field-label" for="bible-book" data-i18n="bookLabel">Book</label>
                   <select class="field" id="bible-book"></select>
                 </div>
                 <div class="field-group">
-                  <label class="field-label" for="bible-chapter">Chapter</label>
+                  <label class="field-label" for="bible-chapter" data-i18n="chapterLabel">Chapter</label>
                   <select class="field" id="bible-chapter"></select>
                 </div>
               </div>
-              <p class="field-label" id="quick-label" style="margin-top:1.1rem">Start here</p>
+              <p class="field-label" id="quick-label" style="margin-top:1.1rem" data-i18n="startHere">Start here</p>
               <div class="quick-list" role="group" aria-labelledby="quick-label" id="quick-list"></div>
               <div class="picker-actions">
                 <button type="button" class="btn btn-gold continue-btn" id="continue-btn" hidden>Continue reading</button>
@@ -1454,6 +1543,46 @@
             <div id="bible-sentinel" aria-hidden="true" style="height:1px"></div>
             <div class="load-more-wrap">
               <button type="button" class="btn btn-ghost" id="bible-load-more">Keep reading — load more verses</button>
+            </div>
+            </div>
+
+            <div id="bible-reader-mode" hidden>
+              <div class="card reader-toolbar" id="reader-picker">
+                <div class="picker-grid">
+                  <div class="field-group version-field">
+                    <label class="field-label" for="reader-version" data-i18n="versionLabel">Version</label>
+                    <select class="field" id="reader-version"></select>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="reader-book" data-i18n="bookLabel">Book</label>
+                    <select class="field" id="reader-book"></select>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="reader-chapter" data-i18n="chapterLabel">Chapter</label>
+                    <select class="field" id="reader-chapter"></select>
+                  </div>
+                </div>
+                <div class="reader-tools">
+                  <span class="font-label" data-i18n="textSize">Text size</span>
+                  <button type="button" class="font-btn" id="font-smaller" aria-label="Smaller text">A−</button>
+                  <button type="button" class="font-btn" id="font-larger" aria-label="Larger text" style="font-size:1.25rem">A+</button>
+                  <div class="reader-nav">
+                    <button type="button" class="btn btn-ghost" id="reader-prev-top">&larr; Previous chapter</button>
+                    <button type="button" class="btn btn-ghost" id="reader-next-top">Next chapter &rarr;</button>
+                  </div>
+                </div>
+              </div>
+              <article class="card reader-card" id="reader-article">
+                <h3 class="reader-title" id="reader-title"></h3>
+                <p class="reader-version" id="reader-version-name"></p>
+                <div class="reader-rule" aria-hidden="true"></div>
+                <div class="reader-status" id="reader-status" hidden></div>
+                <p class="reader-text" id="reader-text"></p>
+                <div class="reader-bottom-nav">
+                  <button type="button" class="btn btn-ghost" id="reader-prev">&larr; Previous chapter</button>
+                  <button type="button" class="btn btn-ghost" id="reader-next">Next chapter &rarr;</button>
+                </div>
+              </article>
             </div>
           </div>
         </div>
@@ -1491,7 +1620,7 @@
               </div>
               <h4 class="about-sub">Our Mission</h4>
               <p class="about-mission">JESUS is a Christian social media platform with Bible reading at its heart — a community gathering to be edified and perfected in faith, in the knowledge of God, and in love for one another. We are reaching the world with the Good News of Jesus Christ, with the love of God.</p>
-              <p class="about-created">Created <time datetime="2026-12-03">December 3, 2026</time></p>
+              <p class="about-created"><span data-i18n="createdOn">Created</span> <time datetime="2026-12-03">December 3, 2026</time></p>
               <p class="fav-verse">Favourite Scripture — John 3:16</p>
             </div>
           </div>
@@ -2027,7 +2156,7 @@
     <footer class="site">
       <div class="wrap">
         <img class="foot-logo" src="https://jesuschristcanada.com/assets/logo-final-256.svg" alt="JESUS logo — white JESUS lettering on deep red, the J topped by a thin white line" width="140" height="140" loading="lazy" decoding="async" />
-        <p class="foot-created">JESUS platform created <time datetime="2026-12-03">December 3, 2026</time></p>
+        <p class="foot-created"><span data-i18n="platformCreated">JESUS platform created</span> <time datetime="2026-12-03">December 3, 2026</time></p>
         <div class="foot-cross" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M11 2h2v7h7v2h-7v11h-2V11H4V9h7z"/></svg>
         </div>
@@ -2035,7 +2164,7 @@
         <p class="foot-ref">John 14:6 (KJV)</p>
         <div class="foot-rule" aria-hidden="true"></div>
         <p class="foot-mission">JESUS is a Christian social media platform with Bible reading at its heart — a community gathering to be edified and perfected in faith, in the knowledge of God, and in love for one another. We are reaching the world with the Good News of Jesus Christ, with the love of God.</p>
-        <p class="foot-line">JESUS — founded by Endel E Christian Achelus · <a href="https://jesuschristcanada.com" target="_blank" rel="noreferrer">jesuschristcanada.com</a><br />Bible text: King James Version, public domain, via bible-api.com.</p>
+        <p class="foot-line"><span data-i18n="foundedLine">JESUS — founded by Endel E Christian Achelus · </span><a href="https://jesuschristcanada.com" target="_blank" rel="noreferrer">jesuschristcanada.com</a><br /><span data-i18n="bibleTextLine">Bible text: public-domain versions via bible-api.com and getbible.net.</span></p>
         <div class="install-app" id="install-app" hidden>
           <button type="button" class="btn btn-gold" id="install-btn">Install the app</button>
           <p class="install-instructions" id="install-instructions" hidden></p>
@@ -2045,6 +2174,444 @@
     </footer>
 
 
+    <script>
+      (function () {
+        "use strict";
+        /* ===== Site language: English / Français / Español / Português =====
+           Chrome (menus, buttons, titles, notices) is translated; posts and
+           Scripture stay as written. First visit follows the browser language. */
+        var D = {
+          pageTitle: ["JESUS — Bible Reading, Daily Verse & Christian Fellowship","JESUS — Lecture de la Bible, verset du jour et communion chrétienne","JESUS — Lectura de la Biblia, versículo diario y comunión cristiana","JESUS — Leitura da Bíblia, versículo diário e comunhão cristã"],
+          feed: ["Feed","Fil","Inicio","Feed"],
+          bibleNav: ["Bible Reading","Lecture de la Bible","Lectura de la Biblia","Leitura da Bíblia"],
+          aboutNav: ["Portfolio/About","Portfolio/À propos","Portafolio/Acerca de","Portfólio/Sobre"],
+          blog: ["Blog","Blogue","Blog","Blog"],
+          mediaNav: ["Christian Media","Médias chrétiens","Medios cristianos","Mídia cristã"],
+          community: ["Community","Communauté","Comunidad","Comunidade"],
+          prophetic: ["Prophetic","Prophétique","Profético","Profético"],
+          prayers: ["Prayers","Prières","Oraciones","Orações"],
+          churches: ["Churches","Églises","Iglesias","Igrejas"],
+          evangelist: ["Evangelist","Évangéliste","Evangelista","Evangelista"],
+          helpPoor: ["Help the Poor","Aider les pauvres","Ayudar a los pobres","Ajudar os pobres"],
+          support: ["Support","Soutenir","Apoyar","Apoiar"],
+          menu: ["Menu","Menu","Menú","Menu"],
+          search: ["Search","Rechercher","Buscar","Buscar"],
+          profile: ["Profile","Profil","Perfil","Perfil"],
+          bibleShort: ["Bible","Bible","Biblia","Bíblia"],
+          language: ["Language","Langue","Idioma","Idioma"],
+          siteSections: ["Site sections","Sections du site","Secciones del sitio","Seções do site"],
+          mainNav: ["Main","Principal","Principal","Principal"],
+          welcomeHouse: ["Welcome to the house of","Bienvenue dans la maison de","Bienvenido a la casa de","Bem-vindo à casa de"],
+          mission: ["JESUS is a Christian social media platform with Bible reading at its heart — a community gathering to be edified and perfected in faith, in the knowledge of God, and in love for one another. We are reaching the world with the Good News of Jesus Christ, with the love of God.",
+            "JESUS est une plateforme chrétienne de médias sociaux avec la lecture de la Bible au cœur — une communauté rassemblée pour être édifiée et perfectionnée dans la foi, dans la connaissance de Dieu et dans l’amour les uns pour les autres. Nous rejoignons le monde avec la Bonne Nouvelle de Jésus-Christ, avec l’amour de Dieu.",
+            "JESUS es una plataforma cristiana de redes sociales con la lectura de la Biblia en su corazón: una comunidad reunida para ser edificada y perfeccionada en la fe, en el conocimiento de Dios y en el amor mutuo. Alcanzamos al mundo con las Buenas Nuevas de Jesucristo, con el amor de Dios.",
+            "JESUS é uma plataforma cristã de mídia social com a leitura da Bíblia no coração — uma comunidade reunida para ser edificada e aperfeiçoada na fé, no conhecimento de Deus e no amor uns pelos outros. Alcançamos o mundo com as Boas Novas de Jesus Cristo, com o amor de Deus."],
+          readBible: ["Read the Bible","Lire la Bible","Leer la Biblia","Ler a Bíblia"],
+          meetFounder: ["Meet the founder","Rencontrer le fondateur","Conocer al fundador","Conhecer o fundador"],
+          partnerSupport: ["Partner & support","Partenaire et soutien","Ser socio y apoyar","Ser parceiro e apoiar"],
+          wordOfGod: ["The Word of God","La Parole de Dieu","La Palabra de Dios","A Palavra de Deus"],
+          ctaText: ["Read any chapter of the Bible — many versions, in many languages.","Lisez n’importe quel chapitre de la Bible — plusieurs versions, en plusieurs langues.","Lee cualquier capítulo de la Biblia: muchas versiones, en muchos idiomas.","Leia qualquer capítulo da Bíblia — muitas versões, em muitos idiomas."],
+          openBible: ["Open Bible Reading →","Ouvrir la lecture de la Bible →","Abrir la lectura de la Biblia →","Abrir a leitura da Bíblia →"],
+          christianContent: ["Christian Content","Contenu chrétien","Contenido cristiano","Conteúdo cristão"],
+          shareTitle: ["Share a word, picture or video…","Partagez une parole, une image ou une vidéo…","Comparte una palabra, imagen o video…","Partilhe uma palavra, imagem ou vídeo…"],
+          shareGuide: ["Share Scripture, testimonies, worship and encouragement","Partagez des Écritures, des témoignages, de l’adoration et de l’encouragement","Comparte Escrituras, testimonios, adoración y ánimo","Partilhe Escrituras, testemunhos, adoração e encorajamento"],
+          pubPausedTitle: ["Publishing is paused for now","La publication est en pause pour le moment","La publicación está en pausa por ahora","A publicação está em pausa por agora"],
+          pubPausedText: ["Publishing is paused while the site is being built out, and will open here soon. Nothing is saved or submitted on this public copy.",
+            "La publication est en pause pendant que le site se construit, et elle ouvrira ici bientôt. Rien n’est enregistré ni envoyé sur cette copie publique.",
+            "La publicación está en pausa mientras se construye el sitio y abrirá aquí pronto. Nada se guarda ni se envía en esta copia pública.",
+            "A publicação está em pausa enquanto o site é construído e abrirá aqui em breve. Nada é guardado nem enviado nesta cópia pública."],
+          nameOpt: ["Name (optional)","Nom (facultatif)","Nombre (opcional)","Nome (opcional)"],
+          videoLink: ["Video / reel link","Lien vidéo / reel","Enlace de video / reel","Link de vídeo / reel"],
+          videoHelp: ["Paste a reel, short or video link from Instagram, Facebook, TikTok or YouTube — it will play embedded in your post. Facebook and Instagram embeds play only for public posts.",
+            "Collez un lien de reel, de short ou de vidéo d’Instagram, Facebook, TikTok ou YouTube — il jouera intégré à votre publication. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Pega un enlace de reel, short o video de Instagram, Facebook, TikTok o YouTube: se reproducirá integrado en tu publicación. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "Cole um link de reel, short ou vídeo do Instagram, Facebook, TikTok ou YouTube — ele tocará incorporado na sua publicação. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          yourWord: ["Your word","Votre parole","Tu palabra","A sua palavra"],
+          picture: ["Picture","Image","Imagen","Imagem"],
+          publish: ["Publish","Publier","Publicar","Publicar"],
+          pubSoonNote: ["Publishing will open here soon.","La publication ouvrira ici bientôt.","La publicación abrirá aquí pronto.","A publicação abrirá aqui em breve."],
+          phNameOpt: ["Your name (optional)","Votre nom (facultatif)","Tu nombre (opcional)","O seu nome (opcional)"],
+          phVideo: ["Instagram, Facebook, TikTok or YouTube link…","Lien Instagram, Facebook, TikTok ou YouTube…","Enlace de Instagram, Facebook, TikTok o YouTube…","Link do Instagram, Facebook, TikTok ou YouTube…"],
+          dailyVerseBlog: ["Daily Verse & Blog","Verset du jour et blogue","Versículo diario y blog","Versículo diário e blog"],
+          feedLede: ["Daily verses and blog posts together, newest first — all history kept.","Les versets du jour et les articles de blogue ensemble, du plus récent au plus ancien — tout l’historique est conservé.","Versículos diarios y artículos del blog juntos, del más reciente al más antiguo: todo el historial se conserva.","Versículos diários e artigos do blog juntos, do mais recente ao mais antigo — todo o histórico é guardado."],
+          verseOfDay: ["Verse of the Day","Verset du jour","Versículo del día","Versículo do dia"],
+          byEndel: ["By Endel","Par Endel","Por Endel","Por Endel"],
+          christmas: ["Christmas","Noël","Navidad","Natal"],
+          bibleLede: ["Scroll the Bible like a feed, or read it simply, chapter by chapter — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.",
+            "Faites défiler la Bible comme un fil, ou lisez-la simplement, chapitre par chapitre — plusieurs versions, en plusieurs langues, les 66 livres. Aimez, dites Amen, partagez et enregistrez pendant votre lecture.",
+            "Desliza la Biblia como un feed, o léela de forma sencilla, capítulo por capítulo: muchas versiones, en muchos idiomas, los 66 libros. Da Me gusta, di Amén, comparte y guarda mientras lees.",
+            "Deslize a Bíblia como um feed, ou leia-a de forma simples, capítulo por capítulo — muitas versões, em muitos idiomas, os 66 livros. Goste, diga Amém, partilhe e guarde enquanto lê."],
+          modeScroll: ["Scroll Feed","Fil défilant","Feed deslizante","Feed deslizante"],
+          modeReader: ["Simple Reader","Lecture simple","Lector sencillo","Leitor simples"],
+          versionLabel: ["Version","Version","Versión","Versão"],
+          bookLabel: ["Book","Livre","Libro","Livro"],
+          chapterLabel: ["Chapter","Chapitre","Capítulo","Capítulo"],
+          chapterWord: ["Chapter {n}","Chapitre {n}","Capítulo {n}","Capítulo {n}"],
+          startHere: ["Start here","Commencez ici","Empieza aquí","Comece aqui"],
+          continueReading: ["Continue reading","Continuer la lecture","Seguir leyendo","Continuar a ler"],
+          continueTo: ["Continue {ref} →","Continuer {ref} →","Seguir en {ref} →","Continuar em {ref} →"],
+          prevChapter: ["← Previous chapter","← Chapitre précédent","← Capítulo anterior","← Capítulo anterior"],
+          nextChapter: ["Next chapter →","Chapitre suivant →","Capítulo siguiente →","Capítulo seguinte →"],
+          loadMore: ["Keep reading — load more verses","Continuer — charger plus de versets","Seguir leyendo: cargar más versículos","Continuar — carregar mais versículos"],
+          loadingChapter: ["Loading {ref}…","Chargement de {ref}…","Cargando {ref}…","A carregar {ref}…"],
+          loadError: ["The passage could not be loaded. Check your connection and try again.","Le passage n’a pas pu être chargé. Vérifiez votre connexion et réessayez.","No se pudo cargar el pasaje. Revisa tu conexión e inténtalo de nuevo.","Não foi possível carregar a passagem. Verifique a sua ligação e tente outra vez."],
+          tryAgain: ["Try again","Réessayer","Intentar de nuevo","Tentar outra vez"],
+          endBible: ["Amen. You have reached the end of the Bible — Revelation 22.","Amen. Vous êtes arrivé à la fin de la Bible — Apocalypse 22.","Amén. Has llegado al final de la Biblia: Apocalipsis 22.","Amém. Chegou ao fim da Bíblia — Apocalipse 22."],
+          restartGenesis: ["Start again in Genesis 1","Recommencer à Genèse 1","Empezar de nuevo en Génesis 1","Recomeçar em Gênesis 1"],
+          readingStreak: ["Reading streak","Série de lecture","Racha de lectura","Sequência de leitura"],
+          streakDay1: ["Day 1 reading streak","Jour 1 de lecture","Día 1 de lectura","Dia 1 de leitura"],
+          streakDays: ["{n}-day reading streak","{n} jours de lecture de suite","Racha de lectura de {n} días","Sequência de leitura de {n} dias"],
+          pctBible: ["{p}% of the Bible","{p} % de la Bible","{p}% de la Biblia","{p}% da Bíblia"],
+          versesKeep: ["{n} verses. Keep scrolling and read the chapter verse by verse.","{n} versets. Continuez à défiler et lisez le chapitre verset par verset.","{n} versículos. Sigue deslizando y lee el capítulo versículo por versículo.","{n} versículos. Continue a deslizar e leia o capítulo versículo por versículo."],
+          versesCount: ["{n} verses","{n} versets","{n} versículos","{n} versículos"],
+          textSize: ["Text size","Taille du texte","Tamaño del texto","Tamanho do texto"],
+          fontSmaller: ["Smaller text","Texte plus petit","Texto más pequeño","Texto menor"],
+          fontLarger: ["Larger text","Texte plus grand","Texto más grande","Texto maior"],
+          suggestVersion: ["Read the Bible in {lang} — {version}?","Lire la Bible en {lang} — {version} ?","¿Leer la Biblia en {lang}: {version}?","Ler a Bíblia em {lang} — {version}?"],
+          useVersion: ["Use this version","Utiliser cette version","Usar esta versión","Usar esta versão"],
+          noThanks: ["No thanks","Non merci","No, gracias","Não, obrigado"],
+          bibleVersesAria: ["Bible verses, scrolling","Versets de la Bible, en défilement","Versículos de la Biblia, deslizando","Versículos da Bíblia, a deslizar"],
+          qWord: ["In the beginning was the Word","Au commencement était la Parole","En el principio era el Verbo","No princípio era o Verbo"],
+          qShepherd: ["The Lord is my shepherd","L’Éternel est mon berger","Jehová es mi pastor","O Senhor é o meu pastor"],
+          qCreation: ["Creation","La création","La creación","A criação"],
+          qSermon: ["The Sermon on the Mount","Le sermon sur la montagne","El sermón del monte","O sermão do monte"],
+          qBornAgain: ["Born again","Né de nouveau","Nacer de nuevo","Nascer de novo"],
+          qSpirit: ["Life in the Spirit","La vie dans l’Esprit","La vida en el Espíritu","A vida no Espírito"],
+          like: ["Like","J’aime","Me gusta","Gosto"],
+          amen: ["Amen","Amen","Amén","Amém"],
+          comment: ["Comment","Commenter","Comentar","Comentar"],
+          share: ["Share","Partager","Compartir","Partilhar"],
+          save: ["Save","Enregistrer","Guardar","Guardar"],
+          addToPost: ["{label} this post","{label} cette publication","{label} esta publicación","{label} esta publicação"],
+          removeFromPost: ["Remove your {label} from this post","Retirer votre {label} de cette publication","Quitar tu {label} de esta publicación","Retirar o seu {label} desta publicação"],
+          commentOnPost: ["Comment on this post","Commenter cette publication","Comentar esta publicación","Comentar esta publicação"],
+          sharePost: ["Share this post","Partager cette publication","Compartir esta publicación","Partilhar esta publicação"],
+          commentNote: ["Comments will open here soon. Until then, say Amen in your heart — and share this word with someone who needs it.",
+            "Les commentaires ouvriront ici bientôt. D’ici là, dites Amen dans votre cœur — et partagez cette parole avec quelqu’un qui en a besoin.",
+            "Los comentarios abrirán aquí pronto. Hasta entonces, di Amén en tu corazón y comparte esta palabra con alguien que la necesite.",
+            "Os comentários abrirão aqui em breve. Até lá, diga Amém no seu coração — e partilhe esta palavra com alguém que precisa dela."],
+          savedDevice: ["Saved on this device.","Enregistré sur cet appareil.","Guardado en este dispositivo.","Guardado neste aparelho."],
+          removedSaved: ["Removed from your saved posts.","Retiré de vos publications enregistrées.","Eliminado de tus publicaciones guardadas.","Removido das suas publicações guardadas."],
+          copiedShare: ["Copied — share the Word with someone today.","Copié — partagez la Parole avec quelqu’un aujourd’hui.","Copiado: comparte la Palabra con alguien hoy.","Copiado — partilhe a Palavra com alguém hoje."],
+          readMore: ["Read more","Lire la suite","Leer más","Ler mais"],
+          showLess: ["Show less","Afficher moins","Mostrar menos","Mostrar menos"],
+          kindVerse: ["Verse","Verset","Versículo","Versículo"],
+          kindBlog: ["Blog","Blogue","Blog","Blog"],
+          kindBible: ["Bible","Bible","Biblia","Bíblia"],
+          kindChapter: ["Chapter","Chapitre","Capítulo","Capítulo"],
+          christianPortfolios: ["Christian Portfolios","Portfolios chrétiens","Portafolios cristianos","Portfólios cristãos"],
+          portfolioAbout: ["Portfolio / About","Portfolio / À propos","Portafolio / Acerca de","Portfólio / Sobre"],
+          aboutLede: ["The heart behind this house — the founder’s story first, then the Christian portfolios of the community: testimonies, channels, websites, blogs and featured content, gathered in one place.",
+            "Le cœur derrière cette maison — d’abord l’histoire du fondateur, puis les portfolios chrétiens de la communauté : témoignages, chaînes, sites web, blogues et contenu en vedette, rassemblés en un seul endroit.",
+            "El corazón detrás de esta casa: primero la historia del fundador, luego los portafolios cristianos de la comunidad: testimonios, canales, sitios web, blogs y contenido destacado, reunidos en un solo lugar.",
+            "O coração por trás desta casa — primeiro a história do fundador, depois os portfólios cristãos da comunidade: testemunhos, canais, sites, blogs e conteúdo em destaque, reunidos num só lugar."],
+          founderRole: ["Founder / Evangelist","Fondateur / Évangéliste","Fundador / Evangelista","Fundador / Evangelista"],
+          founderBio: ["Founder of the JESUS website — a place for Bible reading, Christian media, fellowship, encouragement and the sharing of the Gospel.",
+            "Fondateur du site JESUS — un lieu de lecture de la Bible, de médias chrétiens, de communion, d’encouragement et de partage de l’Évangile.",
+            "Fundador del sitio JESUS: un lugar para la lectura de la Biblia, medios cristianos, comunión, ánimo y compartir el Evangelio.",
+            "Fundador do site JESUS — um lugar de leitura da Bíblia, mídia cristã, comunhão, encorajamento e partilha do Evangelho."],
+          ourMission: ["Our Mission","Notre mission","Nuestra misión","A nossa missão"],
+          createdOn: ["Created","Créé le","Creado el","Criado em"],
+          favScripture: ["Favourite Scripture — John 3:16","Écriture préférée — Jean 3:16","Escritura favorita: Juan 3:16","Escritura favorita — João 3:16"],
+          memberPortfolios: ["Member Portfolios","Portfolios des membres","Portafolios de miembros","Portfólios dos membros"],
+          memberLede: ["Every believer has a testimony and a ministry to share. Member portfolios will stand here as cards — profile picture, name, bio and testimony, links to Instagram, Facebook, TikTok, YouTube, website and blog, and featured reels and videos playing right inside the portfolio.",
+            "Chaque croyant a un témoignage et un ministère à partager. Les portfolios des membres se tiendront ici en cartes — photo de profil, nom, bio et témoignage, liens Instagram, Facebook, TikTok, YouTube, site web et blogue, et reels et vidéos en vedette jouant directement dans le portfolio.",
+            "Cada creyente tiene un testimonio y un ministerio para compartir. Los portafolios de los miembros estarán aquí como tarjetas: foto de perfil, nombre, bio y testimonio, enlaces a Instagram, Facebook, TikTok, YouTube, sitio web y blog, y reels y videos destacados reproduciéndose dentro del portafolio.",
+            "Cada crente tem um testemunho e um ministério para partilhar. Os portfólios dos membros estarão aqui como cartões — foto de perfil, nome, bio e testemunho, links para Instagram, Facebook, TikTok, YouTube, site e blog, e reels e vídeos em destaque a tocar dentro do portfólio."],
+          yourPortfolioHere: ["Your portfolio could stand here","Votre portfolio pourrait se tenir ici","Tu portafolio podría estar aquí","O seu portfólio poderia estar aqui"],
+          memberEmptyText: ["You are warmly invited to be among the first. When portfolio creation opens, your card will appear here with your picture, your testimony, and all your Christian content gathered in one place — so the family can find you, follow you, and be blessed by what God is doing through you.",
+            "Vous êtes chaleureusement invité à être parmi les premiers. Quand la création de portfolios ouvrira, votre carte apparaîtra ici avec votre photo, votre témoignage et tout votre contenu chrétien rassemblé en un seul endroit — pour que la famille puisse vous trouver, vous suivre et être bénie par ce que Dieu fait à travers vous.",
+            "Estás cordialmente invitado a ser de los primeros. Cuando abra la creación de portafolios, tu tarjeta aparecerá aquí con tu foto, tu testimonio y todo tu contenido cristiano reunido en un solo lugar, para que la familia pueda encontrarte, seguirte y ser bendecida por lo que Dios hace a través de ti.",
+            "É calorosamente convidado a ser um dos primeiros. Quando a criação de portfólios abrir, o seu cartão aparecerá aqui com a sua foto, o seu testemunho e todo o seu conteúdo cristão reunido num só lugar — para que a família o possa encontrar, seguir e ser abençoada pelo que Deus faz através de si."],
+          chipProfilePic: ["Profile picture","Photo de profil","Foto de perfil","Foto de perfil"],
+          chipBio: ["Bio & testimony","Bio et témoignage","Bio y testimonio","Bio e testemunho"],
+          chipWebsite: ["Website","Site web","Sitio web","Site"],
+          chipFeatured: ["Featured reels & videos","Reels et vidéos en vedette","Reels y videos destacados","Reels e vídeos em destaque"],
+          joinDirectory: ["Join the Directory","Rejoindre l’annuaire","Unirse al directorio","Juntar-se ao diretório"],
+          createPortfolioTitle: ["Create your Christian portfolio","Créez votre portfolio chrétien","Crea tu portafolio cristiano","Crie o seu portfólio cristão"],
+          portfolioGuide: ["Share your name, picture and testimony, connect your Instagram, Facebook, TikTok, YouTube, website and blog, and feature your best Christian reels and videos — they will play right inside your portfolio.",
+            "Partagez votre nom, votre photo et votre témoignage, connectez votre Instagram, Facebook, TikTok, YouTube, site web et blogue, et mettez en vedette vos meilleurs reels et vidéos chrétiens — ils joueront directement dans votre portfolio.",
+            "Comparte tu nombre, foto y testimonio, conecta tu Instagram, Facebook, TikTok, YouTube, sitio web y blog, y destaca tus mejores reels y videos cristianos: se reproducirán dentro de tu portafolio.",
+            "Partilhe o seu nome, foto e testemunho, ligue o seu Instagram, Facebook, TikTok, YouTube, site e blog, e destaque os seus melhores reels e vídeos cristãos — eles tocarão dentro do seu portfólio."],
+          portfolioPausedTitle: ["Creating a portfolio is paused for now","La création de portfolio est en pause pour le moment","La creación de portafolios está en pausa por ahora","A criação de portfólios está em pausa por agora"],
+          portfolioPausedText: ["Creating a portfolio is paused while the site is being built out, and will open here soon. Nothing is saved or submitted on this public copy.",
+            "La création de portfolio est en pause pendant que le site se construit, et elle ouvrira ici bientôt. Rien n’est enregistré ni envoyé sur cette copie publique.",
+            "La creación de portafolios está en pausa mientras se construye el sitio y abrirá aquí pronto. Nada se guarda ni se envía en esta copia pública.",
+            "A criação de portfólios está em pausa enquanto o site é construído e abrirá aqui em breve. Nada é guardado nem enviado nesta cópia pública."],
+          nameLabel: ["Name","Nom","Nombre","Nome"],
+          profilePicture: ["Profile picture","Photo de profil","Foto de perfil","Foto de perfil"],
+          shortBio: ["Short bio / testimony","Courte bio / témoignage","Bio corta / testimonio","Bio curta / testemunho"],
+          personalWebsite: ["Personal website","Site web personnel","Sitio web personal","Site pessoal"],
+          featuredLinks: ["Featured content links (optional)","Liens de contenu en vedette (facultatif)","Enlaces de contenido destacado (opcional)","Links de conteúdo em destaque (opcional)"],
+          featuredHelp: ["Featured links will play embedded in your portfolio, loaded only when tapped. Facebook and Instagram embeds play only for public posts.",
+            "Les liens en vedette joueront intégrés à votre portfolio, chargés seulement au toucher. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Los enlaces destacados se reproducirán integrados en tu portafolio, cargados solo al tocarlos. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "Os links em destaque tocarão incorporados no seu portfólio, carregados apenas ao tocar. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          createMyPortfolio: ["Create my portfolio","Créer mon portfolio","Crear mi portafolio","Criar o meu portfólio"],
+          phYourName: ["Your name","Votre nom","Tu nombre","O seu nome"],
+          phBio: ["Tell the family who you are and what Jesus has done in your life…","Dites à la famille qui vous êtes et ce que Jésus a fait dans votre vie…","Cuéntale a la familia quién eres y lo que Jesús ha hecho en tu vida…","Diga à família quem é e o que Jesus fez na sua vida…"],
+          phFeatured: ["One reel, short or video link per line — Instagram, Facebook, TikTok or YouTube…","Un lien de reel, short ou vidéo par ligne — Instagram, Facebook, TikTok ou YouTube…","Un enlace de reel, short o video por línea: Instagram, Facebook, TikTok o YouTube…","Um link de reel, short ou vídeo por linha — Instagram, Facebook, TikTok ou YouTube…"],
+          linkComingSoon: ["Link coming soon","Lien à venir bientôt","Enlace próximamente","Link em breve"],
+          reflections: ["Reflections & Teaching","Réflexions et enseignement","Reflexiones y enseñanza","Reflexões e ensino"],
+          blogLede: ["Articles, devotionals and updates from the ministry.","Articles, dévotions et nouvelles du ministère.","Artículos, devocionales y novedades del ministerio.","Artigos, devocionais e novidades do ministério."],
+          watchListenRead: ["Watch · Listen · Read","Regarder · Écouter · Lire","Ver · Escuchar · Leer","Ver · Ouvir · Ler"],
+          mediaLede: ["Music, books, podcasts, videos, documentaries and movies that feed the faith.","Musique, livres, balados, vidéos, documentaires et films qui nourrissent la foi.","Música, libros, pódcasts, videos, documentales y películas que alimentan la fe.","Música, livros, podcasts, vídeos, documentários e filmes que alimentam a fé."],
+          chipMusic: ["Music","Musique","Música","Música"],
+          chipBooks: ["Books","Livres","Libros","Livros"],
+          chipPodcasts: ["Podcasts","Balados","Pódcasts","Podcasts"],
+          chipVideo: ["Video","Vidéo","Video","Vídeo"],
+          chipDocs: ["Documentaries","Documentaires","Documentales","Documentários"],
+          chipMovies: ["Movies","Films","Películas","Filmes"],
+          bookKind: ["Book","Livre","Libro","Livro"],
+          byAuthor: ["by Endel E Christian Achelus","par Endel E Christian Achelus","por Endel E Christian Achelus","por Endel E Christian Achelus"],
+          openLink: ["Open ↗","Ouvrir ↗","Abrir ↗","Abrir ↗"],
+          reelsVideos: ["Reels & Videos","Reels et vidéos","Reels y videos","Reels e vídeos"],
+          reelsLede: ["Christian reels, shorts and videos from Endel’s channels — and, when publishing opens, shared links from the community, played right here on the platform.",
+            "Reels, shorts et vidéos chrétiens des chaînes d’Endel — et, quand la publication ouvrira, les liens partagés par la communauté, joués ici même sur la plateforme.",
+            "Reels, shorts y videos cristianos de los canales de Endel y, cuando abra la publicación, enlaces compartidos por la comunidad, reproducidos aquí en la plataforma.",
+            "Reels, shorts e vídeos cristãos dos canais do Endel — e, quando a publicação abrir, links partilhados pela comunidade, a tocar aqui na plataforma."],
+          ytText: ["Videos and shorts from Endel’s YouTube channel.","Vidéos et shorts de la chaîne YouTube d’Endel.","Videos y shorts del canal de YouTube de Endel.","Vídeos e shorts do canal de YouTube do Endel."],
+          igText: ["Reels and posts from Endel on Instagram.","Reels et publications d’Endel sur Instagram.","Reels y publicaciones de Endel en Instagram.","Reels e publicações do Endel no Instagram."],
+          fbText: ["Reels and videos from Endel on Facebook. The profile link will be added here soon.","Reels et vidéos d’Endel sur Facebook. Le lien du profil sera ajouté ici bientôt.","Reels y videos de Endel en Facebook. El enlace del perfil se añadirá aquí pronto.","Reels e vídeos do Endel no Facebook. O link do perfil será adicionado aqui em breve."],
+          ttText: ["Videos from Endel on TikTok.","Vidéos d’Endel sur TikTok.","Videos de Endel en TikTok.","Vídeos do Endel no TikTok."],
+          watchYT: ["Watch on YouTube ↗","Regarder sur YouTube ↗","Ver en YouTube ↗","Ver no YouTube ↗"],
+          followIG: ["Follow on Instagram ↗","Suivre sur Instagram ↗","Seguir en Instagram ↗","Seguir no Instagram ↗"],
+          followTT: ["Follow on TikTok ↗","Suivre sur TikTok ↗","Seguir en TikTok ↗","Seguir no TikTok ↗"],
+          goComposer: ["Go to the Feed composer →","Aller au compositeur du fil →","Ir al compositor del inicio →","Ir ao compositor do feed →"],
+          reelsNote: ["Facebook and Instagram embeds play only for public posts. Publishing on this public copy is paused and will open here soon.",
+            "Les intégrations Facebook et Instagram ne jouent que pour les publications publiques. La publication sur cette copie publique est en pause et ouvrira ici bientôt.",
+            "Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas. La publicación en esta copia pública está en pausa y abrirá aquí pronto.",
+            "As incorporações do Facebook e do Instagram só funcionam para publicações públicas. A publicação nesta cópia pública está em pausa e abrirá aqui em breve."],
+          fellowship: ["Fellowship","Communion","Comunión","Comunhão"],
+          communityLede: ["This is the people’s wall — a place to share a testimony, ask for prayer, or leave a word that lifts someone today.",
+            "C’est le mur du peuple — un lieu pour partager un témoignage, demander la prière ou laisser une parole qui relève quelqu’un aujourd’hui.",
+            "Este es el muro del pueblo: un lugar para compartir un testimonio, pedir oración o dejar una palabra que levante a alguien hoy.",
+            "Este é o muro do povo — um lugar para partilhar um testemunho, pedir oração ou deixar uma palavra que levante alguém hoje."],
+          wallPausedTitle: ["The community wall is paused for now","Le mur de la communauté est en pause pour le moment","El muro de la comunidad está en pausa por ahora","O muro da comunidade está em pausa por agora"],
+          wallPausedText: ["Posting to the wall is paused while the site is being built out, and will open here soon. You are still welcome in the fellowship — say hello in the comments on YouTube.",
+            "Publier sur le mur est en pause pendant que le site se construit, et cela ouvrira ici bientôt. Vous êtes toujours bienvenu dans la communion — dites bonjour dans les commentaires sur YouTube.",
+            "Publicar en el muro está en pausa mientras se construye el sitio y abrirá aquí pronto. Sigues siendo bienvenido en la comunión: saluda en los comentarios de YouTube.",
+            "Publicar no muro está em pausa enquanto o site é construído e abrirá aqui em breve. Continua a ser bem-vindo na comunhão — diga olá nos comentários do YouTube."],
+          joinYT: ["Join in on YouTube","Participer sur YouTube","Participar en YouTube","Participar no YouTube"],
+          sharedReels: ["Shared Reels & Videos","Reels et vidéos partagés","Reels y videos compartidos","Reels e vídeos partilhados"],
+          sharedReelsLede: ["Reels and shorts shared from Instagram, Facebook, TikTok and YouTube will play here in the community wall when publishing opens. Facebook and Instagram embeds play only for public posts.",
+            "Les reels et shorts partagés depuis Instagram, Facebook, TikTok et YouTube joueront ici sur le mur de la communauté quand la publication ouvrira. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Los reels y shorts compartidos desde Instagram, Facebook, TikTok y YouTube se reproducirán aquí en el muro de la comunidad cuando abra la publicación. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "Os reels e shorts partilhados do Instagram, Facebook, TikTok e YouTube tocarão aqui no muro da comunidade quando a publicação abrir. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          encouragement: ["Encouragement","Encouragement","Ánimo","Encorajamento"],
+          propheticLede: ["Words of encouragement to strengthen, comfort and build you up — weigh every word against Scripture, and be blessed.",
+            "Des paroles d’encouragement pour vous fortifier, vous consoler et vous édifier — pesez chaque parole à la lumière des Écritures, et soyez béni.",
+            "Palabras de ánimo para fortalecerte, consolarte y edificarte: pesa cada palabra con la Escritura y sé bendecido.",
+            "Palavras de encorajamento para o fortalecer, consolar e edificar — pese cada palavra com a Escritura e seja abençoado."],
+          wordEncouragement: ["A Word of Encouragement","Une parole d’encouragement","Una palabra de ánimo","Uma palavra de encorajamento"],
+          wordStandOn: ["A word to stand on","Une parole sur laquelle s’appuyer","Una palabra en la que apoyarse","Uma palavra em que se apoiar"],
+          sharingPausedTitle: ["Sharing words is paused for now","Le partage de paroles est en pause pour le moment","Compartir palabras está en pausa por ahora","A partilha de palavras está em pausa por agora"],
+          sharingPausedText: ["New words of encouragement are paused while the site is being built out. Meditate on the Scripture above today — and more words will stand here soon.",
+            "Les nouvelles paroles d’encouragement sont en pause pendant que le site se construit. Méditez l’Écriture ci-dessus aujourd’hui — et d’autres paroles se tiendront ici bientôt.",
+            "Las nuevas palabras de ánimo están en pausa mientras se construye el sitio. Medita hoy en la Escritura de arriba: más palabras estarán aquí pronto.",
+            "As novas palavras de encorajamento estão em pausa enquanto o site é construído. Medite hoje na Escritura acima — e mais palavras estarão aqui em breve."],
+          alwaysThank: ["Always Thank, Praise & Worship God","Toujours remercier, louer et adorer Dieu","Siempre dar gracias, alabar y adorar a Dios","Sempre agradecer, louvar e adorar a Deus"],
+          prayersLede: ["Begin with the prayer for today, pray the written prayers aloud from your heart, and bring your requests before the Lord — He hears you.",
+            "Commencez par la prière du jour, priez les prières écrites à voix haute du fond du cœur, et apportez vos demandes devant le Seigneur — Il vous entend.",
+            "Comienza con la oración de hoy, ora las oraciones escritas en voz alta desde tu corazón y trae tus peticiones ante el Señor: Él te escucha.",
+            "Comece com a oração de hoje, ore as orações escritas em voz alta do fundo do coração e traga os seus pedidos diante do Senhor — Ele ouve-o."],
+          prayerToday: ["Prayer for Today","Prière du jour","Oración de hoy","Oração de hoje"],
+          writtenPrayers: ["Written Prayers","Prières écrites","Oraciones escritas","Orações escritas"],
+          prayerRequests: ["Prayer Requests","Demandes de prière","Peticiones de oración","Pedidos de oração"],
+          prayerReqPausedTitle: ["Prayer requests are paused for now","Les demandes de prière sont en pause pour le moment","Las peticiones de oración están en pausa por ahora","Os pedidos de oração estão em pausa por agora"],
+          prayerReqPausedText: ["Leaving a prayer request is paused while the site is being built out, and will open here soon. Until then, bring your requests to the Lord in prayer — and stand in prayer for one another.",
+            "Laisser une demande de prière est en pause pendant que le site se construit, et cela ouvrira ici bientôt. D’ici là, apportez vos demandes au Seigneur dans la prière — et priez les uns pour les autres.",
+            "Dejar una petición de oración está en pausa mientras se construye el sitio y abrirá aquí pronto. Hasta entonces, trae tus peticiones al Señor en oración y orad unos por otros.",
+            "Deixar um pedido de oração está em pausa enquanto o site é construído e abrirá aqui em breve. Até lá, traga os seus pedidos ao Senhor em oração — e orem uns pelos outros."],
+          findFamily: ["Find Your Family","Trouvez votre famille","Encuentra tu familia","Encontre a sua família"],
+          churchesLede: ["Churches connecting with people — a directory where visitors can find a church family, know its service times, and reach out.",
+            "Des églises qui rejoignent les gens — un annuaire où les visiteurs peuvent trouver une famille d’église, connaître ses heures de culte et la contacter.",
+            "Iglesias que conectan con las personas: un directorio donde los visitantes pueden encontrar una familia de iglesia, conocer sus horarios y contactarla.",
+            "Igrejas que ligam pessoas — um diretório onde os visitantes podem encontrar uma família de igreja, conhecer os horários e contactá-la."],
+          churchPausedTitle: ["Church registration is paused for now","L’inscription des églises est en pause pour le moment","El registro de iglesias está en pausa por ahora","O registo de igrejas está em pausa por agora"],
+          churchPausedText: ["Sign-ups for the church directory are paused while the site is being built out, and will open here soon. Churches will be able to register here so people can find them.",
+            "Les inscriptions à l’annuaire des églises sont en pause pendant que le site se construit, et elles ouvriront ici bientôt. Les églises pourront s’inscrire ici pour que les gens les trouvent.",
+            "Las inscripciones al directorio de iglesias están en pausa mientras se construye el sitio y abrirán aquí pronto. Las iglesias podrán registrarse aquí para que la gente las encuentre.",
+            "As inscrições no diretório de igrejas estão em pausa enquanto o site é construído e abrirão aqui em breve. As igrejas poderão registar-se aqui para que as pessoas as encontrem."],
+          goTell: ["Go & Tell","Allez et annoncez","Ve y anuncia","Ide e anunciai"],
+          evangelistLede: ["The Gospel, carried to streets, cities and screens — outreach reports, salvation testimonies, resources and evangelism events.",
+            "L’Évangile, porté dans les rues, les villes et les écrans — rapports d’évangélisation, témoignages de salut, ressources et événements d’évangélisation.",
+            "El Evangelio, llevado a calles, ciudades y pantallas: informes de alcance, testimonios de salvación, recursos y eventos de evangelismo.",
+            "O Evangelho, levado às ruas, cidades e ecrãs — relatórios de evangelismo, testemunhos de salvação, recursos e eventos de evangelismo."],
+          goodNewsSimply: ["The Good News, simply","La Bonne Nouvelle, simplement","Las Buenas Nuevas, sencillamente","As Boas Novas, simplesmente"],
+          outreachPausedTitle: ["Outreach reports are paused for now","Les rapports d’évangélisation sont en pause pour le moment","Los informes de alcance están en pausa por ahora","Os relatórios de evangelismo estão em pausa por agora"],
+          outreachPausedText: ["Reports and testimonies from the field are paused while the site is being built out. The first stories from the streets will be published here soon.",
+            "Les rapports et témoignages du terrain sont en pause pendant que le site se construit. Les premières histoires des rues seront publiées ici bientôt.",
+            "Los informes y testimonios del campo están en pausa mientras se construye el sitio. Las primeras historias de las calles se publicarán aquí pronto.",
+            "Os relatórios e testemunhos do terreno estão em pausa enquanto o site é construído. As primeiras histórias das ruas serão publicadas aqui em breve."],
+          loveNeighbour: ["Love Your Neighbour","Aime ton prochain","Ama a tu prójimo","Ama o teu próximo"],
+          poorLede: ["Jesus’ heart is always turned toward the poor. He preached good news to them, fed the hungry, and calls us to love our neighbours in practical ways — with open hands, open hearts, and prayer.",
+            "Le cœur de Jésus est toujours tourné vers les pauvres. Il leur a annoncé la bonne nouvelle, nourri ceux qui avaient faim, et Il nous appelle à aimer notre prochain de façon concrète — les mains ouvertes, le cœur ouvert, et dans la prière.",
+            "El corazón de Jesús siempre está vuelto hacia los pobres. Les predicó las buenas nuevas, alimentó a los hambrientos y nos llama a amar a nuestro prójimo de maneras prácticas: con manos abiertas, corazones abiertos y oración.",
+            "O coração de Jesus está sempre voltado para os pobres. Ele pregou-lhes as boas novas, alimentou os famintos e chama-nos a amar o próximo de forma prática — com mãos abertas, corações abertos e oração."],
+          waysToHelp: ["Ways to Help","Façons d’aider","Formas de ayudar","Formas de ajudar"],
+          supportMission: ["Support the mission →","Soutenir la mission →","Apoyar la misión →","Apoiar a missão →"],
+          partnerMission: ["Partner With the Mission","Partenaire de la mission","Socio de la misión","Parceiro da missão"],
+          supportLede: ["Sow into the work: a one-time gift, or a monthly partnership that keeps the Gospel going out every month. Choose a partnership level to see what it means:",
+            "Semez dans l’œuvre : un don unique, ou un partenariat mensuel qui fait avancer l’Évangile chaque mois. Choisissez un niveau de partenariat pour voir ce qu’il signifie :",
+            "Siembra en la obra: una ofrenda única o una asociación mensual que mantiene el Evangelio avanzando cada mes. Elige un nivel de asociación para ver lo que significa:",
+            "Semeie na obra: uma oferta única ou uma parceria mensal que mantém o Evangelho a avançar todos os meses. Escolha um nível de parceria para ver o que significa:"],
+          supportNote: ["Giving itself is paused while the site is being built out — donations will open here soon, and monthly partners will be able to pause or cancel at any time. Until then, thank you for standing with the work in prayer.",
+            "Les dons eux-mêmes sont en pause pendant que le site se construit — les dons ouvriront ici bientôt, et les partenaires mensuels pourront mettre en pause ou annuler en tout temps. D’ici là, merci de soutenir l’œuvre dans la prière.",
+            "Las donaciones están en pausa mientras se construye el sitio: las donaciones abrirán aquí pronto y los socios mensuales podrán pausar o cancelar en cualquier momento. Hasta entonces, gracias por apoyar la obra en oración.",
+            "As doações estão em pausa enquanto o site é construído — as doações abrirão aqui em breve e os parceiros mensais poderão pausar ou cancelar a qualquer momento. Até lá, obrigado por apoiar a obra em oração."],
+          monthlyLevels: ["Monthly partnership levels","Niveaux de partenariat mensuel","Niveles de asociación mensual","Níveis de parceria mensal"],
+          perMonth: ["USD / month","USD / mois","USD / mes","USD / mês"],
+          tierPremium: ["The fullest monthly partnership","Le partenariat mensuel le plus complet","La asociación mensual más completa","A parceria mensal mais completa"],
+          tierDiamond: ["A brilliant monthly commitment","Un engagement mensuel éclatant","Un compromiso mensual brillante","Um compromisso mensal brilhante"],
+          tierPlatinum: ["A strong monthly commitment","Un engagement mensuel solide","Un compromiso mensual fuerte","Um compromisso mensal forte"],
+          tierGold: ["A faithful monthly gift","Un don mensuel fidèle","Una ofrenda mensual fiel","Uma oferta mensal fiel"],
+          tierBronze: ["Every gift matters — start here","Chaque don compte — commencez ici","Cada ofrenda importa: empieza aquí","Cada oferta importa — comece aqui"],
+          summaryMonth: ["{name} — {price} USD every month. ","{name} — {price} USD chaque mois. ","{name}: {price} USD cada mes. ","{name} — {price} USD todos os meses. "],
+          summaryOneTime: ["One-time gifts of any amount will also be welcome when giving opens.","Les dons uniques de tout montant seront aussi bienvenus quand les dons ouvriront.","Las ofrendas únicas de cualquier cantidad también serán bienvenidas cuando abran las donaciones.","Ofertas únicas de qualquer valor também serão bem-vindas quando as doações abrirem."],
+          platformCreated: ["JESUS platform created","Plateforme JESUS créée le","Plataforma JESUS creada el","Plataforma JESUS criada em"],
+          foundedLine: ["JESUS — founded by Endel E Christian Achelus · ","JESUS — fondé par Endel E Christian Achelus · ","JESUS: fundado por Endel E Christian Achelus · ","JESUS — fundado por Endel E Christian Achelus · "],
+          bibleTextLine: ["Bible text: public-domain versions via bible-api.com and getbible.net.","Texte biblique : versions du domaine public via bible-api.com et getbible.net.","Texto bíblico: versiones de dominio público vía bible-api.com y getbible.net.","Texto bíblico: versões de domínio público via bible-api.com e getbible.net."],
+          installApp: ["Install the app","Installer l’application","Instalar la aplicación","Instalar a aplicação"],
+          privacyPolicy: ["Privacy Policy","Politique de confidentialité","Política de privacidad","Política de privacidade"],
+          installIOS1: ["To install JESUS on your iPhone or iPad, tap the ","Pour installer JESUS sur votre iPhone ou iPad, touchez le bouton ","Para instalar JESUS en tu iPhone o iPad, toca el botón ","Para instalar o JESUS no seu iPhone ou iPad, toque no botão "],
+          installIOS2: [" button in Safari, then choose "," dans Safari, puis choisissez "," en Safari y luego elige "," no Safari e depois escolha "],
+          shareWord: ["Share","Partager","Compartir","Partilhar"],
+          addHome: ["“Add to Home Screen”","« Sur l’écran d’accueil »","«Añadir a pantalla de inicio»","«Adicionar ao ecrã principal»"],
+          installOther1: ["To install JESUS, open your browser menu and choose ","Pour installer JESUS, ouvrez le menu de votre navigateur et choisissez ","Para instalar JESUS, abre el menú de tu navegador y elige ","Para instalar o JESUS, abra o menu do navegador e escolha "],
+          installOther2: [" or "," ou "," o "," ou "],
+          installQuote: ["“Install app”","« Installer l’application »","«Instalar aplicación»","«Instalar aplicação»"],
+          themeDarkOn: ["Dark mode on. Switch to light mode","Mode sombre activé. Passer au mode clair","Modo oscuro activado. Cambiar a modo claro","Modo escuro ativado. Mudar para modo claro"],
+          themeLightOn: ["Light mode on. Switch to dark mode","Mode clair activé. Passer au mode sombre","Modo claro activado. Cambiar a modo oscuro","Modo claro ativado. Mudar para modo escuro"],
+          embedPlay: ["Play","Lire","Reproducir","Reproduzir"],
+          embedOpen: ["Open","Ouvrir","Abrir","Abrir"],
+          embedReel: ["reel / short","reel / short","reel / short","reel / short"],
+          embedVideo: ["video","vidéo","video","vídeo"],
+          embedLoads: ["The player loads from {p} when you tap play.","Le lecteur se charge depuis {p} quand vous touchez Lire.","El reproductor se carga desde {p} cuando tocas reproducir.","O leitor carrega de {p} quando toca em reproduzir."],
+          embedPublic: [" Public posts only."," Publications publiques seulement."," Solo publicaciones públicas."," Apenas publicações públicas."],
+          embedShortLink: ["This short link opens in TikTok.","Ce lien court s’ouvre dans TikTok.","Este enlace corto se abre en TikTok.","Este link curto abre no TikTok."],
+          openOn: ["Open on {p} ↗","Ouvrir sur {p} ↗","Abrir en {p} ↗","Abrir no {p} ↗"],
+          playAria: ["Play this {p} video","Lire cette vidéo {p}","Reproducir este video de {p}","Reproduzir este vídeo do {p}"]
+        };
+        var LANGS = ["en", "fr", "es", "pt"];
+        var LOCALES = { en: "en-CA", fr: "fr-CA", es: "es", pt: "pt-BR" };
+        function detect() {
+          var stored = null;
+          try { stored = window.localStorage.getItem("jesus-lang"); } catch (e) {}
+          if (LANGS.indexOf(stored) >= 0) return stored;
+          var nav = (window.navigator.language || "en").slice(0, 2).toLowerCase();
+          return LANGS.indexOf(nav) >= 0 ? nav : "en";
+        }
+        var lang = detect();
+        function t(key, params) {
+          var entry = D[key];
+          var text = entry ? (entry[LANGS.indexOf(lang)] || entry[0]) : key;
+          if (params) {
+            Object.keys(params).forEach(function (name) {
+              text = text.split("{" + name + "}").join(String(params[name]));
+            });
+          }
+          return text;
+        }
+        function fmtDate(iso) {
+          var d = new Date(iso + "T12:00:00");
+          try {
+            return new Intl.DateTimeFormat(LOCALES[lang], { month: "long", day: "numeric", year: "numeric" }).format(d);
+          } catch (e) { return iso; }
+        }
+        /* Reverse lookup: English chrome text -> key, for elements already in the page. */
+        var byEnglish = {};
+        Object.keys(D).forEach(function (key) { byEnglish[D[key][0]] = key; });
+        var SELECTOR = [
+          "header a[data-nav]", ".menu-panel a", ".bottom-nav a", ".menu-btn",
+          ".kicker", ".section-title", ".section-lede", ".subhead",
+          ".paused h3", ".paused p", ".field-label", ".field-help",
+          ".stand-label", ".blog-category", ".composer h2", ".composer-guide",
+          ".composer-note", ".portfolio-guide", ".portfolio-form > h3",
+          ".bible-cta h2", ".bible-cta-text p", ".hero .mission", ".about-mission",
+          ".foot-mission", ".about-role", ".about-bio", ".about-sub", ".fav-verse",
+          ".member-empty h4", ".member-empty > p", ".chip", ".media-kind",
+          ".media-byline", ".reels-lede", ".platform-text", ".reels-note p",
+          ".support-note", ".prayer-today-label", ".deep-byline", "h3.font-display", "footer .foot-line a", ".btn"
+        ].join(",");
+        var SKIP_IDS = { "prev-chapter": 1, "next-chapter": 1, "continue-btn": 1, "bible-load-more": 1,
+          "reader-prev": 1, "reader-next": 1, "reader-prev-top": 1, "reader-next-top": 1 };
+        function applyToElement(el) {
+          if (SKIP_IDS[el.id]) return;
+          var key = el.getAttribute("data-i18n");
+          if (key && D[key]) { el.textContent = t(key); return; }
+          key = el.dataset ? el.dataset.i18nKey : null;
+          if (!key) {
+            var whole = (el.textContent || "").replace(/\s+/g, " ").trim();
+            if (byEnglish[whole] && el.children.length === 0) key = byEnglish[whole];
+          }
+          if (key && D[key]) {
+            el.dataset.i18nKey = key;
+            el.textContent = t(key);
+            return;
+          }
+          /* Elements with an icon plus a text node (menu, bottom nav). */
+          Array.prototype.forEach.call(el.childNodes, function (node) {
+            if (node.nodeType !== 3) return;
+            var text = node.textContent.replace(/\s+/g, " ").trim();
+            var k = node._i18nKey || byEnglish[text];
+            if (k && D[k]) {
+              node._i18nKey = k;
+              node.textContent = node.textContent.replace(text, t(k));
+            }
+          });
+        }
+        function apply() {
+          document.documentElement.setAttribute("lang", lang);
+          document.title = t("pageTitle");
+          document.querySelectorAll(SELECTOR).forEach(applyToElement);
+          document.querySelectorAll("[data-i18n]").forEach(function (el) {
+            var key = el.getAttribute("data-i18n");
+            if (D[key]) el.textContent = t(key);
+          });
+          document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach(function (el) {
+            var key = el.dataset.i18nPh || byEnglish[el.getAttribute("placeholder")];
+            if (key && D[key]) { el.dataset.i18nPh = key; el.setAttribute("placeholder", t(key)); }
+          });
+          document.querySelectorAll("time[datetime]").forEach(function (el) {
+            el.textContent = fmtDate(el.getAttribute("datetime"));
+          });
+          var nav = document.getElementById("site-nav");
+          if (nav) nav.setAttribute("aria-label", t("siteSections"));
+          var bottom = document.querySelector(".bottom-nav");
+          if (bottom) bottom.setAttribute("aria-label", t("mainNav"));
+          var tiers = document.getElementById("tier-grid");
+          if (tiers) tiers.setAttribute("aria-label", t("monthlyLevels"));
+          var feed = document.getElementById("bible-feed");
+          if (feed) feed.setAttribute("aria-label", t("bibleVersesAria"));
+          var select = document.getElementById("lang-select");
+          if (select) { select.value = lang; select.setAttribute("aria-label", t("language")); }
+        }
+        function setLang(next, source) {
+          if (LANGS.indexOf(next) < 0) return;
+          lang = next;
+          try { window.localStorage.setItem("jesus-lang", lang); } catch (e) {}
+          apply();
+          var event;
+          try { event = new CustomEvent("jesus-lang", { detail: { lang: lang, source: source || "user" } }); }
+          catch (e) { event = document.createEvent("Event"); event.initEvent("jesus-lang", true, false); }
+          document.dispatchEvent(event);
+        }
+        var select = document.getElementById("lang-select");
+        if (select) {
+          select.addEventListener("change", function () { setLang(select.value, "user"); });
+        }
+        window.JesusI18n = {
+          t: t,
+          lang: function () { return lang; },
+          locale: function () { return LOCALES[lang]; },
+          fmtDate: fmtDate,
+          setLang: setLang,
+          apply: apply
+        };
+        apply();
+      })();
+    </script>
     <script>
       (function () {
         "use strict";
@@ -2066,11 +2633,15 @@
         var dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
         var index = ((dayNumber % DAILY_PRAYERS.length) + DAILY_PRAYERS.length) % DAILY_PRAYERS.length;
         textEl.textContent = "\u201C" + DAILY_PRAYERS[index] + "\u201D";
-        if (dateEl) {
-          dateEl.textContent = now.toLocaleDateString(undefined, {
+        function paintDate() {
+          if (!dateEl) return;
+          var locale = window.JesusI18n ? window.JesusI18n.locale() : undefined;
+          dateEl.textContent = now.toLocaleDateString(locale, {
             weekday: "long", month: "long", day: "numeric", year: "numeric"
           });
         }
+        paintDate();
+        document.addEventListener("jesus-lang", paintDate);
       })();
     </script>
     <script>
@@ -2129,6 +2700,7 @@
            renderer turns it into a click-to-play embedded player for YouTube,
            Instagram, Facebook or TikTok. No platform script or iframe loads
            until the reader taps play, so the page stays fast. */
+        var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
         var scriptCache = {};
         function loadScript(src) {
           if (scriptCache[src]) return scriptCache[src];
@@ -2177,7 +2749,7 @@
           p.className = "embed-open";
           var a = document.createElement("a");
           a.href = info.url; a.target = "_blank"; a.rel = "noreferrer";
-          a.textContent = "Open on " + info.platform + " \u2197";
+          a.textContent = T("openOn", { p: info.platform });
           p.appendChild(a);
           return p;
         }
@@ -2228,7 +2800,7 @@
           var facade = document.createElement("button");
           facade.type = "button";
           facade.className = "embed-facade";
-          facade.setAttribute("aria-label", "Play this " + info.platform + " video");
+          facade.setAttribute("aria-label", T("playAria", { p: info.platform }));
           var playIcon = document.createElement("span");
           playIcon.className = "embed-play";
           playIcon.setAttribute("aria-hidden", "true");
@@ -2237,12 +2809,13 @@
           var title = document.createElement("span");
           title.className = "embed-facade-title";
           var opensOut = info.kind === "tiktok" && !info.id;
-          title.textContent = (opensOut ? "Open " : "Play ") + info.platform + (info.vertical ? " reel / short" : " video");
+          title.textContent = T(opensOut ? "embedOpen" : "embedPlay") + " " + info.platform + " " +
+            T(info.vertical ? "embedReel" : "embedVideo");
           var sub = document.createElement("span");
           sub.className = "embed-facade-sub";
-          sub.textContent = (opensOut ? "This short link opens in TikTok." :
-            "The player loads from " + info.platform + " when you tap play.") +
-            (info.kind === "instagram" || info.kind === "facebook" ? " Public posts only." : "");
+          sub.textContent = (opensOut ? T("embedShortLink") :
+            T("embedLoads", { p: info.platform })) +
+            (info.kind === "instagram" || info.kind === "facebook" ? T("embedPublic") : "");
           labels.appendChild(title);
           labels.appendChild(sub);
           facade.appendChild(playIcon);
@@ -2253,6 +2826,11 @@
         }
         document.querySelectorAll("[data-social-embed]").forEach(function (el) {
           if (el.getAttribute("data-social-embed")) render(el);
+        });
+        document.addEventListener("jesus-lang", function () {
+          document.querySelectorAll("[data-social-embed]").forEach(function (el) {
+            if (el.getAttribute("data-social-embed") && el.querySelector(".embed-facade")) render(el);
+          });
         });
         window.JesusSocialEmbed = { render: render, detect: detect };
       })();
@@ -2267,6 +2845,7 @@
                          window.navigator.standalone === true;
         if (standalone) return;
 
+        var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
         var wrap = document.getElementById("install-app");
         var btn = document.getElementById("install-btn");
         var instructions = document.getElementById("install-instructions");
@@ -2303,23 +2882,23 @@
           }
           instructions.innerHTML = "";
           if (isIOS) {
-            instructions.appendChild(document.createTextNode("To install JESUS on your iPhone or iPad, tap the "));
+            instructions.appendChild(document.createTextNode(T("installIOS1")));
             var share = document.createElement("strong");
-            share.textContent = "Share";
+            share.textContent = T("shareWord");
             instructions.appendChild(share);
-            instructions.appendChild(document.createTextNode(" button in Safari, then choose "));
+            instructions.appendChild(document.createTextNode(T("installIOS2")));
             var add = document.createElement("strong");
-            add.textContent = "“Add to Home Screen”";
+            add.textContent = T("addHome");
             instructions.appendChild(add);
             instructions.appendChild(document.createTextNode("."));
           } else {
-            instructions.appendChild(document.createTextNode("To install JESUS, open your browser menu and choose "));
+            instructions.appendChild(document.createTextNode(T("installOther1")));
             var install = document.createElement("strong");
-            install.textContent = "“Install app”";
+            install.textContent = T("installQuote");
             instructions.appendChild(install);
-            instructions.appendChild(document.createTextNode(" or "));
+            instructions.appendChild(document.createTextNode(T("installOther2")));
             var home = document.createElement("strong");
-            home.textContent = "“Add to Home Screen”";
+            home.textContent = T("addHome");
             instructions.appendChild(home);
             instructions.appendChild(document.createTextNode("."));
           }
@@ -2331,6 +2910,8 @@
       (function () {
         "use strict";
 
+        var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
+
         /* ================= Theme: light / dark by user preference ================= */
         var themeToggle = document.getElementById("theme-toggle");
         function currentTheme() {
@@ -2341,7 +2922,7 @@
           if (themeToggle) {
             themeToggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
             themeToggle.setAttribute("aria-label",
-              theme === "dark" ? "Dark mode on. Switch to light mode" : "Light mode on. Switch to dark mode");
+              theme === "dark" ? T("themeDarkOn") : T("themeLightOn"));
           }
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
             meta.setAttribute("content", theme === "dark" ? "#0a0a0a" : "#ffffff");
@@ -2425,20 +3006,25 @@
           var bar = document.createElement("div");
           bar.className = "action-bar";
           var state = actions[postId] || {};
-          function toggleButton(kind, label, showLabel, onToggle) {
+          function toggleButton(kind, labelKey, showLabel, onToggle) {
             var btn = document.createElement("button");
             btn.type = "button";
             btn.className = "action-btn " + kind;
+            btn.setAttribute("data-action-kind", kind);
             btn.innerHTML = ICONS[kind] +
-              (showLabel ? '<span class="action-label">' + label + "</span>" : "") +
+              (showLabel ? '<span class="action-label"></span>' : "") +
               '<span class="count"></span>';
             var countEl = btn.querySelector(".count");
+            var labelEl = btn.querySelector(".action-label");
             function paint() {
               var on = !!(actions[postId] && actions[postId][kind]);
+              var label = T(labelKey);
+              if (labelEl) labelEl.textContent = label;
               btn.setAttribute("aria-pressed", on ? "true" : "false");
-              btn.setAttribute("aria-label", (on ? "Remove your " : "") + label + (on ? " from" : " this") + " post");
+              btn.setAttribute("aria-label", T(on ? "removeFromPost" : "addToPost", { label: label }));
               countEl.textContent = on ? "1" : "0";
             }
+            btn._paint = paint;
             btn.addEventListener("click", function () {
               if (!actions[postId]) actions[postId] = {};
               actions[postId][kind] = !actions[postId][kind];
@@ -2450,40 +3036,42 @@
             paint();
             return btn;
           }
-          bar.appendChild(toggleButton("like", "Like", false));
-          bar.appendChild(toggleButton("amen", "Amen", true));
+          bar.appendChild(toggleButton("like", "like", false));
+          bar.appendChild(toggleButton("amen", "amen", true));
           var commentBtn = document.createElement("button");
           commentBtn.type = "button";
           commentBtn.className = "action-btn comment";
-          commentBtn.innerHTML = ICONS.comment + '<span class="action-label">Comment</span>';
-          commentBtn.setAttribute("aria-label", "Comment on this post");
+          commentBtn.innerHTML = ICONS.comment + '<span class="action-label"></span>';
+          commentBtn.querySelector(".action-label").textContent = T("comment");
+          commentBtn.setAttribute("aria-label", T("commentOnPost"));
           commentBtn.setAttribute("aria-expanded", "false");
           bar.appendChild(commentBtn);
           var shareBtn = document.createElement("button");
           shareBtn.type = "button";
           shareBtn.className = "action-btn share";
-          shareBtn.innerHTML = ICONS.share + '<span class="action-label">Share</span>';
-          shareBtn.setAttribute("aria-label", "Share this post");
+          shareBtn.innerHTML = ICONS.share + '<span class="action-label"></span>';
+          shareBtn.querySelector(".action-label").textContent = T("share");
+          shareBtn.setAttribute("aria-label", T("sharePost"));
           shareBtn.addEventListener("click", function () {
             var payload = { title: shareTitle, text: shareText, url: shareUrl };
             if (navigator.share) {
               navigator.share(payload).catch(function () {});
             } else if (navigator.clipboard && navigator.clipboard.writeText) {
               navigator.clipboard.writeText(shareText + "\n" + shareUrl).then(function () {
-                toast("Copied — share the Word with someone today.");
+                toast(T("copiedShare"));
               }).catch(function () { toast(shareText); });
             } else {
               toast(shareText);
             }
           });
           bar.appendChild(shareBtn);
-          bar.appendChild(toggleButton("save", "Save", true, function (on) {
-            toast(on ? "Saved on this device." : "Removed from your saved posts.");
+          bar.appendChild(toggleButton("save", "save", true, function (on) {
+            toast(on ? T("savedDevice") : T("removedSaved"));
           }));
           var note = document.createElement("p");
           note.className = "comment-note";
           note.hidden = true;
-          note.textContent = "Comments will open here soon. Until then, say Amen in your heart — and share this word with someone who needs it.";
+          note.textContent = T("commentNote");
           commentBtn.addEventListener("click", function () {
             note.hidden = !note.hidden;
             commentBtn.setAttribute("aria-expanded", note.hidden ? "false" : "true");
@@ -2613,10 +3201,16 @@
           tags.className = "hashtags";
           tags.textContent = "#DailyVerse " + refHashtag(refText) + " #KJV #Faith";
           legend.appendChild(tags);
-          var meta = (label ? label.textContent.trim() : "Verse of the Day") + (dateText ? " · " + dateText : "");
+          var labelKey = (label && label.dataset && label.dataset.i18nKey) || "verseOfDay";
+          var timeEl = date ? date.querySelector("time[datetime]") : null;
+          var iso = timeEl ? timeEl.getAttribute("datetime") : "";
+          var meta = T(labelKey) + (iso && window.JesusI18n ? " · " + window.JesusI18n.fmtDate(iso) : (dateText ? " · " + dateText : ""));
           card.classList.add("post");
+          card.dataset.iso = iso;
+          card.dataset.labelKey = labelKey;
+          card.dataset.kindKey = "kindVerse";
           card.innerHTML = "";
-          card.appendChild(buildHead(meta, "Verse"));
+          card.appendChild(buildHead(meta, T("kindVerse")));
           card.appendChild(buildMedia(img, verseText, refChip(refText)));
           card.appendChild(buildActionBar(postId,
             refText + " — JESUS",
@@ -2650,11 +3244,11 @@
           var readMore = document.createElement("button");
           readMore.type = "button";
           readMore.className = "read-more";
-          readMore.textContent = "Read more";
+          readMore.textContent = T("readMore");
           readMore.setAttribute("aria-expanded", "false");
           readMore.addEventListener("click", function () {
             var clamped = body.classList.toggle("clamped");
-            readMore.textContent = clamped ? "Read more" : "Show less";
+            readMore.textContent = clamped ? T("readMore") : T("showLess");
             readMore.setAttribute("aria-expanded", clamped ? "false" : "true");
           });
           legend.appendChild(readMore);
@@ -2664,10 +3258,20 @@
             ? "#Blog #Welcome #Faith #Jesus"
             : "#Blog #" + categoryText.replace(/[^A-Za-z0-9]+/g, "") + " #Faith #Jesus";
           legend.appendChild(tags);
+          var categoryKey = (category && category.dataset && category.dataset.i18nKey) || null;
+          var blogTime = date ? date.querySelector("time[datetime]") : null;
+          var blogIso = blogTime ? blogTime.getAttribute("datetime") : "";
+          var categoryLabel = categoryKey ? T(categoryKey) : categoryText;
+          var dateLabel = blogIso && window.JesusI18n ? window.JesusI18n.fmtDate(blogIso) : dateText;
           card.classList.add("post");
+          card.dataset.iso = blogIso;
+          card.dataset.labelKey = categoryKey || "";
+          card.dataset.labelText = categoryText;
+          card.dataset.kindKey = "kindBlog";
+          card.dataset.dateChip = "1";
           card.innerHTML = "";
-          card.appendChild(buildHead(categoryText + (dateText ? " · " + dateText : ""), "Blog"));
-          card.appendChild(buildMedia(img, titleText, categoryText + (dateText ? " · " + dateText : "")));
+          card.appendChild(buildHead(categoryLabel + (dateLabel ? " · " + dateLabel : ""), T("kindBlog")));
+          card.appendChild(buildMedia(img, titleText, categoryLabel + (dateLabel ? " · " + dateLabel : "")));
           card.appendChild(buildActionBar(postId,
             titleText + " — JESUS",
             titleText + " — " + firstText,
@@ -2700,13 +3304,53 @@
           ["2 Peter",3],["1 John",5],["2 John",1],["3 John",1],["Jude",1],["Revelation",22]
         ];
         var QUICK = [
-          { label: "John 1 — In the beginning was the Word", book: "John", chapter: 1 },
-          { label: "Psalm 23 — The Lord is my shepherd", book: "Psalms", chapter: 23 },
-          { label: "Genesis 1 — Creation", book: "Genesis", chapter: 1 },
-          { label: "Matthew 5 — The Sermon on the Mount", book: "Matthew", chapter: 5 },
-          { label: "John 3 — Born again", book: "John", chapter: 3 },
-          { label: "Romans 8 — Life in the Spirit", book: "Romans", chapter: 8 }
+          { descKey: "qWord", book: "John", chapter: 1 },
+          { descKey: "qShepherd", book: "Psalms", chapter: 23 },
+          { descKey: "qCreation", book: "Genesis", chapter: 1 },
+          { descKey: "qSermon", book: "Matthew", chapter: 5 },
+          { descKey: "qBornAgain", book: "John", chapter: 3 },
+          { descKey: "qSpirit", book: "Romans", chapter: 8 }
         ];
+        /* Universal book codes: they resolve in every bible-api.com version,
+           whatever the language (e.g. PSA 23 in Reina Valera 1909). */
+        var CODES = ["GEN","EXO","LEV","NUM","DEU","JOS","JDG","RUT","1SA","2SA","1KI","2KI","1CH","2CH","EZR","NEH","EST","JOB","PSA","PRO","ECC","SNG","ISA","JER","LAM","EZK","DAN","HOS","JOL","AMO","OBA","JON","MIC","NAM","HAB","ZEP","HAG","ZEC","MAL","MAT","MRK","LUK","JHN","ACT","ROM","1CO","2CO","GAL","EPH","PHP","COL","1TH","2TH","1TI","2TI","TIT","PHM","HEB","JAS","1PE","2PE","1JN","2JN","3JN","JUD","REV"];
+        var SINGLE_CHAPTER_VERSES = { "Obadiah": 21, "Philemon": 25, "2 John": 13, "3 John": 14, "Jude": 25 };
+        var BOOK_NAMES = {
+          fr: ["Genèse","Exode","Lévitique","Nombres","Deutéronome","Josué","Juges","Ruth","1 Samuel","2 Samuel","1 Rois","2 Rois","1 Chroniques","2 Chroniques","Esdras","Néhémie","Esther","Job","Psaumes","Proverbes","Ecclésiaste","Cantique des cantiques","Ésaïe","Jérémie","Lamentations","Ézéchiel","Daniel","Osée","Joël","Amos","Abdias","Jonas","Michée","Nahum","Habacuc","Sophonie","Aggée","Zacharie","Malachie","Matthieu","Marc","Luc","Jean","Actes","Romains","1 Corinthiens","2 Corinthiens","Galates","Éphésiens","Philippiens","Colossiens","1 Thessaloniciens","2 Thessaloniciens","1 Timothée","2 Timothée","Tite","Philémon","Hébreux","Jacques","1 Pierre","2 Pierre","1 Jean","2 Jean","3 Jean","Jude","Apocalypse"],
+          es: ["Génesis","Éxodo","Levítico","Números","Deuteronomio","Josué","Jueces","Rut","1 Samuel","2 Samuel","1 Reyes","2 Reyes","1 Crónicas","2 Crónicas","Esdras","Nehemías","Ester","Job","Salmos","Proverbios","Eclesiastés","Cantares","Isaías","Jeremías","Lamentaciones","Ezequiel","Daniel","Oseas","Joel","Amós","Abdías","Jonás","Miqueas","Nahúm","Habacuc","Sofonías","Hageo","Zacarías","Malaquías","Mateo","Marcos","Lucas","Juan","Hechos","Romanos","1 Corintios","2 Corintios","Gálatas","Efesios","Filipenses","Colosenses","1 Tesalonicenses","2 Tesalonicenses","1 Timoteo","2 Timoteo","Tito","Filemón","Hebreos","Santiago","1 Pedro","2 Pedro","1 Juan","2 Juan","3 Juan","Judas","Apocalipsis"],
+          pt: ["Gênesis","Êxodo","Levítico","Números","Deuteronômio","Josué","Juízes","Rute","1 Samuel","2 Samuel","1 Reis","2 Reis","1 Crônicas","2 Crônicas","Esdras","Neemias","Ester","Jó","Salmos","Provérbios","Eclesiastes","Cantares","Isaías","Jeremias","Lamentações","Ezequiel","Daniel","Oseias","Joel","Amós","Obadias","Jonas","Miqueias","Naum","Habacuque","Sofonias","Ageu","Zacarias","Malaquias","Mateus","Marcos","Lucas","João","Atos","Romanos","1 Coríntios","2 Coríntios","Gálatas","Efésios","Filipenses","Colossenses","1 Tessalonicenses","2 Tessalonicenses","1 Timóteo","2 Timóteo","Tito","Filemom","Hebreus","Tiago","1 Pedro","2 Pedro","1 João","2 João","3 João","Judas","Apocalipse"]
+        };
+        /* Public-domain versions, grouped by language. */
+        var VERSIONS = [
+          { code: "kjv", short: "KJV", name: "King James Version", lang: "en", group: "English" },
+          { code: "web", short: "WEB", name: "World English Bible", lang: "en", group: "English" },
+          { code: "asv", short: "ASV", name: "American Standard Version (1901)", lang: "en", group: "English" },
+          { code: "bsb", short: "BSB", name: "Berean Standard Bible", lang: "en", group: "English" },
+          { code: "darby", short: "Darby", name: "Darby Translation", lang: "en", group: "English" },
+          { code: "ls1910", short: "LS1910", name: "Louis Segond (1910)", lang: "fr", group: "Français" },
+          { code: "rv1909", short: "RV1909", name: "Reina Valera (1909)", lang: "es", group: "Español" },
+          { code: "arc1911", short: "ARC1911", name: "Almeida Revisada (1911)", lang: "pt", group: "Português" },
+          { code: "luther1912", short: "Luther 1912", name: "Lutherbibel (1912)", lang: "de", group: "Deutsch" },
+          { code: "riveduta", short: "Riveduta", name: "Riveduta (1924)", lang: "it", group: "Italiano" }
+        ];
+        var SUGGESTED = { en: "kjv", fr: "ls1910", es: "rv1909", pt: "arc1911" };
+        var LANG_NATIVE = { en: "English", fr: "Français", es: "Español", pt: "Português" };
+        function versionByCode(code) {
+          for (var i = 0; i < VERSIONS.length; i++) if (VERSIONS[i].code === code) return VERSIONS[i];
+          return VERSIONS[0];
+        }
+        var currentVersion = (function () {
+          var stored = null;
+          try { stored = window.localStorage.getItem("jesus-bible-version"); } catch (e) {}
+          if (stored && VERSIONS.some(function (v) { return v.code === stored; })) return stored;
+          var uiLang = window.JesusI18n ? window.JesusI18n.lang() : "en";
+          return SUGGESTED[uiLang] || "kjv";
+        })();
+        function ver() { return versionByCode(currentVersion); }
+        function dispBook(book) {
+          var names = BOOK_NAMES[ver().lang];
+          return names ? names[bookIndex(book)] : book;
+        }
         var TOTAL_CHAPTERS = BOOKS.reduce(function (sum, b) { return sum + b[1]; }, 0);
         function bookIndex(name) {
           for (var i = 0; i < BOOKS.length; i++) if (BOOKS[i][0] === name) return i;
@@ -2742,6 +3386,24 @@
         var streakText = document.getElementById("streak-text");
         var streakPos = document.getElementById("streak-pos");
         var progressFill = document.getElementById("progress-fill");
+        var versionSel = document.getElementById("bible-version");
+        var readerVersionSel = document.getElementById("reader-version");
+        var readerBookSel = document.getElementById("reader-book");
+        var readerChapSel = document.getElementById("reader-chapter");
+        var scrollModeEl = document.getElementById("bible-scroll-mode");
+        var readerModeEl = document.getElementById("bible-reader-mode");
+        var modeScrollBtn = document.getElementById("mode-scroll");
+        var modeReaderBtn = document.getElementById("mode-reader");
+        var readerTitle = document.getElementById("reader-title");
+        var readerVersionName = document.getElementById("reader-version-name");
+        var readerText = document.getElementById("reader-text");
+        var readerStatus = document.getElementById("reader-status");
+        var suggestEl = document.getElementById("version-suggest");
+        var suggestText = document.getElementById("version-suggest-text");
+        var bibleMode = "scroll";
+        try {
+          if (window.localStorage.getItem("jesus-bible-mode") === "reader") bibleMode = "reader";
+        } catch (e) {}
 
         /* Reading streak, kept on this device. */
         function todayKey(offsetDays) {
@@ -2762,10 +3424,14 @@
             streak.last = todayKey(0);
           }
           try { window.localStorage.setItem("jesus-reading-streak", JSON.stringify(streak)); } catch (e) {}
-          if (streakText) {
-            streakText.textContent = streak.count <= 1 ? "Day 1 reading streak" : streak.count + "-day reading streak";
-          }
+          lastStreakCount = streak.count || 0;
+          paintStreak();
           return streak;
+        }
+        var lastStreakCount = 0;
+        function paintStreak() {
+          if (!streakText) return;
+          streakText.textContent = lastStreakCount <= 1 ? T("streakDay1") : T("streakDays", { n: lastStreakCount });
         }
         function savedPosition() {
           try {
@@ -2779,8 +3445,8 @@
         function updateProgress(pos) {
           currentPos = pos;
           if (streakPos) {
-            streakPos.textContent = pos.book + " " + pos.chapter + (pos.verse ? ":" + pos.verse : "") +
-              " · " + Math.round((chapterNumber(pos.book, pos.chapter) / TOTAL_CHAPTERS) * 100) + "% of the Bible";
+            streakPos.textContent = dispBook(pos.book) + " " + pos.chapter + (pos.verse ? ":" + pos.verse : "") +
+              " · " + T("pctBible", { p: Math.round((chapterNumber(pos.book, pos.chapter) / TOTAL_CHAPTERS) * 100) });
           }
           if (progressFill) {
             progressFill.style.width = Math.max(1, (chapterNumber(pos.book, pos.chapter) / TOTAL_CHAPTERS) * 100) + "%";
@@ -2793,14 +3459,27 @@
 
         var chapterCache = {};
         function fetchChapter(book, chapter) {
-          var key = book + " " + chapter;
+          var code = currentVersion;
+          var key = code + "|" + book + " " + chapter;
           if (chapterCache[key]) return Promise.resolve(chapterCache[key]);
-          return fetch("https://bible-api.com/" + encodeURIComponent(key) + "?translation=kjv")
+          var url;
+          if (code === "ls1910") {
+            url = "https://api.getbible.net/v2/ls1910/" + (bookIndex(book) + 1) + "/" + chapter + ".json";
+          } else {
+            var ref = CODES[bookIndex(book)] + " " + chapter;
+            if (SINGLE_CHAPTER_VERSES[book]) ref += ":1-" + SINGLE_CHAPTER_VERSES[book];
+            url = "https://bible-api.com/" + encodeURIComponent(ref) + "?translation=" + code;
+          }
+          return fetch(url)
             .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
             .then(function (data) {
               if (!data || !data.verses || !data.verses.length) throw new Error("empty");
-              chapterCache[key] = data;
-              return data;
+              var normalized = {
+                verses: data.verses,
+                bookName: data.book_name || (data.verses[0] && data.verses[0].book_name) || dispBook(book)
+              };
+              chapterCache[key] = normalized;
+              return normalized;
             });
         }
 
@@ -2815,10 +3494,12 @@
           statusEl.hidden = false;
           statusEl.innerHTML = html;
         }
-        function versePost(book, chapter, verse) {
-          var refText = book + " " + chapter + ":" + verse.verse + " (KJV)";
+        function versePost(book, chapter, verse, bookName) {
+          var disp = bookName || dispBook(book);
+          var refText = disp + " " + chapter + ":" + verse.verse + " (" + ver().short + ")";
           var text = String(verse.text || "").replace(/\s+/g, " ").trim();
-          var postId = "bible-" + slugify(book) + "-" + chapter + "-" + verse.verse;
+          var postId = "bible-" + slugify(book) + "-" + chapter + "-" + verse.verse +
+            (currentVersion === "kjv" ? "" : "-" + currentVersion);
           var article = document.createElement("article");
           article.className = "post bible-post";
           article.setAttribute("data-book", book);
@@ -2835,23 +3516,25 @@
           var main = document.createElement("p");
           main.style.marginTop = "0";
           var strong = document.createElement("strong");
-          strong.textContent = book + " " + chapter + ":" + verse.verse + " — ";
+          strong.textContent = disp + " " + chapter + ":" + verse.verse + " — ";
           main.appendChild(strong);
           main.appendChild(document.createTextNode(text));
           legend.appendChild(main);
           var tags = document.createElement("p");
           tags.className = "hashtags";
-          tags.textContent = "#BibleReading " + refHashtag(refText) + " #KJV #WordOfGod";
+          tags.textContent = "#BibleReading " + refHashtag(refText) + " #" + ver().short.replace(/[^A-Za-z0-9]+/g, "") + " #WordOfGod";
           legend.appendChild(tags);
-          article.appendChild(buildHead(book + " " + chapter + " · King James Version", "Bible"));
-          article.appendChild(buildMedia(img, text, book + " " + chapter + ":" + verse.verse + " KJV"));
+          article.appendChild(buildHead(disp + " " + chapter + " · " + ver().name, T("kindBible")));
+          article.appendChild(buildMedia(img, text, disp + " " + chapter + ":" + verse.verse + " " + ver().short));
           article.appendChild(buildActionBar(postId, refText + " — JESUS",
             "\u201C" + text + "\u201D — " + refText, "https://jesuschristcanada.com/#bible"));
           article.appendChild(legend);
           return article;
         }
         function chapterPost(book, chapter, data) {
-          var postId = "bible-chapter-" + slugify(book) + "-" + chapter;
+          var disp = data.bookName || dispBook(book);
+          var postId = "bible-chapter-" + slugify(book) + "-" + chapter +
+            (currentVersion === "kjv" ? "" : "-" + currentVersion);
           var first = data.verses[0];
           var firstText = String(first.text || "").replace(/\s+/g, " ").trim();
           var article = document.createElement("article");
@@ -2870,19 +3553,20 @@
           var main = document.createElement("p");
           main.style.marginTop = "0";
           var strong = document.createElement("strong");
-          strong.textContent = book + " " + chapter + " — ";
+          strong.textContent = disp + " " + chapter + " — ";
           main.appendChild(strong);
           main.appendChild(document.createTextNode(
-            data.verses.length + " verses. Keep scrolling and read the chapter verse by verse. \u201C" + firstText + "\u201D"));
+            T("versesKeep", { n: data.verses.length }) + " \u201C" + firstText + "\u201D"));
           legend.appendChild(main);
           var tags = document.createElement("p");
           tags.className = "hashtags";
-          tags.textContent = "#BibleReading #" + (book + chapter).replace(/[^A-Za-z0-9]+/g, "") + " #KJV";
+          tags.textContent = "#BibleReading #" + (disp + chapter).replace(/[^A-Za-z0-9]+/g, "") +
+            " #" + ver().short.replace(/[^A-Za-z0-9]+/g, "");
           legend.appendChild(tags);
-          article.appendChild(buildHead("Chapter " + chapter + " · King James Version", "Chapter"));
-          article.appendChild(buildMedia(img, book + " " + chapter, book + " " + chapter + " KJV", "chapter-title"));
-          article.appendChild(buildActionBar(postId, book + " " + chapter + " — JESUS",
-            book + " " + chapter + " (KJV) — \u201C" + firstText + "\u201D", "https://jesuschristcanada.com/#bible"));
+          article.appendChild(buildHead(T("chapterWord", { n: chapter }) + " · " + ver().name, T("kindChapter")));
+          article.appendChild(buildMedia(img, disp + " " + chapter, disp + " " + chapter + " " + ver().short, "chapter-title"));
+          article.appendChild(buildActionBar(postId, disp + " " + chapter + " — JESUS",
+            disp + " " + chapter + " (" + ver().short + ") — \u201C" + firstText + "\u201D", "https://jesuschristcanada.com/#bible"));
           article.appendChild(legend);
           return article;
         }
@@ -2907,7 +3591,7 @@
         function renderBatch(count) {
           var rendered = 0;
           while (rendered < count && feedState.verses && feedState.nextVerse < feedState.verses.length) {
-            appendPost(versePost(feedState.book, feedState.chapter, feedState.verses[feedState.nextVerse]));
+            appendPost(versePost(feedState.book, feedState.chapter, feedState.verses[feedState.nextVerse], feedState.bookName));
             feedState.nextVerse++;
             rendered++;
           }
@@ -2926,22 +3610,23 @@
             : { book: feedState.book, chapter: feedState.chapter };
           if (!target) {
             feedState.done = true;
-            setStatus("<p><strong>Amen.</strong> You have reached the end of the Bible — Revelation 22.</p>" +
-              '<button type="button" class="btn btn-ghost" id="bible-restart">Start again in Genesis 1</button>');
+            setStatus("<p><strong>" + T("endBible") + "</strong></p>" +
+              '<button type="button" class="btn btn-ghost" id="bible-restart">' + T("restartGenesis") + "</button>");
             var restart = document.getElementById("bible-restart");
             if (restart) restart.addEventListener("click", function () { jumpTo("Genesis", 1, 1, true); });
             if (loadMoreBtn) loadMoreBtn.hidden = true;
             return Promise.resolve();
           }
           feedState.loading = true;
-          setStatus('<div class="spinner" aria-hidden="true"></div><p>Loading ' +
-            target.book + " " + target.chapter + "&hellip;</p>");
+          setStatus('<div class="spinner" aria-hidden="true"></div><p>' +
+            T("loadingChapter", { ref: dispBook(target.book) + " " + target.chapter }) + "</p>");
           return fetchChapter(target.book, target.chapter).then(function (data) {
             if (generation !== feedState.generation) return;
             feedState.loading = false;
             feedState.book = target.book;
             feedState.chapter = target.chapter;
             feedState.verses = data.verses;
+            feedState.bookName = data.bookName;
             feedState.nextVerse = 0;
             syncPicker(target.book, target.chapter);
             appendPost(chapterPost(target.book, target.chapter, data));
@@ -2952,33 +3637,43 @@
           }).catch(function () {
             if (generation !== feedState.generation) return;
             feedState.loading = false;
-            setStatus("<p>The passage could not be loaded. Check your connection and try again.</p>" +
-              '<button type="button" class="btn btn-ghost" id="bible-retry">Try again</button>');
+            setStatus("<p>" + T("loadError") + "</p>" +
+              '<button type="button" class="btn btn-ghost" id="bible-retry">' + T("tryAgain") + "</button>");
             var retry = document.getElementById("bible-retry");
             if (retry) retry.addEventListener("click", function () { loadMore(); });
           });
         }
-        function syncPicker(book, chapter) {
-          if (!bookSel || !chapSel) return;
-          bookSel.value = book;
-          chapSel.innerHTML = "";
+        function fillChapters(select, book, chapter) {
+          if (!select) return;
+          select.innerHTML = "";
           for (var i = 1; i <= chaptersOf(book); i++) {
             var opt = document.createElement("option");
             opt.value = String(i);
-            opt.textContent = "Chapter " + i;
-            chapSel.appendChild(opt);
+            opt.textContent = T("chapterWord", { n: i });
+            select.appendChild(opt);
           }
-          chapSel.value = String(chapter);
+          select.value = String(chapter);
+        }
+        function paintPrevNext(book, chapter) {
           var prev = prevChapter(book, chapter);
           var next = nextChapter(book, chapter);
-          [["prev-chapter", prev, "← "], ["next-chapter", next, ""]].forEach(function (pair) {
+          [["prev-chapter", prev], ["reader-prev", prev], ["reader-prev-top", prev],
+           ["next-chapter", next], ["reader-next", next], ["reader-next-top", next]].forEach(function (pair) {
             var el = document.getElementById(pair[0]);
             if (!el) return;
+            var isPrev = pair[0].indexOf("prev") >= 0;
             el.disabled = !pair[1];
             el.textContent = pair[1]
-              ? pair[2] + pair[1].book + " " + pair[1].chapter + (pair[0] === "next-chapter" ? " →" : "")
-              : (pair[0] === "prev-chapter" ? "← Previous chapter" : "Next chapter →");
+              ? (isPrev ? "← " : "") + dispBook(pair[1].book) + " " + pair[1].chapter + (isPrev ? "" : " →")
+              : T(isPrev ? "prevChapter" : "nextChapter");
           });
+        }
+        function syncPicker(book, chapter) {
+          if (bookSel) bookSel.value = book;
+          if (readerBookSel) readerBookSel.value = book;
+          fillChapters(chapSel, book, chapter);
+          fillChapters(readerChapSel, book, chapter);
+          paintPrevNext(book, chapter);
           if (quickList) {
             quickList.querySelectorAll(".quick-btn").forEach(function (btn) {
               var current = btn.getAttribute("data-book") === book &&
@@ -2996,6 +3691,7 @@
           feedState.verses = null;
           feedState.nextVerse = 0;
           feedState.started = true;
+          feedState.version = currentVersion;
           if (feedEl) feedEl.innerHTML = "";
           if (loadMoreBtn) loadMoreBtn.hidden = false;
           syncPicker(book, chapter);
@@ -3027,42 +3723,224 @@
         }
         function openBible() {
           markReadingToday();
-          if (!feedState.started) {
+          if (bibleMode === "reader") {
+            if (!readerState.rendered) renderReader(currentPos.book, currentPos.chapter, false);
+          } else if (!feedState.started) {
             jumpTo(currentPos.book, currentPos.chapter, currentPos.verse || 1, false);
           }
         }
         window.JesusBible = { open: openBible, jumpTo: jumpTo };
 
-        if (bookSel && chapSel && feedEl) {
+        /* ================= Simple Reader + modes + versions ================= */
+        var readerState = { book: null, chapter: 0, version: null, rendered: false, bookName: "", count: 0 };
+        var readerGen = 0;
+        function bibleVisible() {
+          var section = document.getElementById("bible");
+          return section && !section.hidden;
+        }
+        function setReaderStatus(html) {
+          if (!readerStatus) return;
+          if (!html) { readerStatus.hidden = true; readerStatus.innerHTML = ""; return; }
+          readerStatus.hidden = false;
+          readerStatus.innerHTML = html;
+        }
+        function renderReader(book, chapter, scroll) {
+          var gen = ++readerGen;
+          readerState.book = book;
+          readerState.chapter = chapter;
+          readerState.version = currentVersion;
+          readerState.rendered = false;
+          syncPicker(book, chapter);
+          updateProgress({ book: book, chapter: chapter, verse: 1 });
+          markReadingToday();
+          if (readerTitle) readerTitle.textContent = dispBook(book) + " " + chapter;
+          if (readerVersionName) readerVersionName.textContent = ver().name;
+          if (readerText) readerText.innerHTML = "";
+          setReaderStatus('<div class="spinner" aria-hidden="true"></div><p>' +
+            T("loadingChapter", { ref: dispBook(book) + " " + chapter }) + "</p>");
+          return fetchChapter(book, chapter).then(function (data) {
+            if (gen !== readerGen) return;
+            readerState.rendered = true;
+            readerState.bookName = data.bookName;
+            readerState.count = data.verses.length;
+            if (readerTitle) readerTitle.textContent = data.bookName + " " + chapter;
+            if (readerVersionName) {
+              readerVersionName.textContent = ver().name + " · " + T("versesCount", { n: data.verses.length });
+            }
+            if (readerText) {
+              readerText.innerHTML = "";
+              data.verses.forEach(function (verse) {
+                var span = document.createElement("span");
+                span.className = "rv";
+                var sup = document.createElement("sup");
+                sup.textContent = String(verse.verse);
+                span.appendChild(sup);
+                span.appendChild(document.createTextNode(
+                  String(verse.text || "").replace(/\s+/g, " ").trim() + " "));
+                readerText.appendChild(span);
+              });
+            }
+            setReaderStatus("");
+            if (scroll) {
+              var article = document.getElementById("reader-article");
+              if (article) {
+                var y = article.getBoundingClientRect().top + window.pageYOffset - 130;
+                window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+              }
+            }
+          }).catch(function () {
+            if (gen !== readerGen) return;
+            readerState.rendered = false;
+            setReaderStatus("<p>" + T("loadError") + "</p>" +
+              '<button type="button" class="btn btn-ghost" id="reader-retry">' + T("tryAgain") + "</button>");
+            var retry = document.getElementById("reader-retry");
+            if (retry) retry.addEventListener("click", function () { renderReader(book, chapter, false); });
+          });
+        }
+        function applyModeUI() {
+          if (scrollModeEl) scrollModeEl.hidden = bibleMode !== "scroll";
+          if (readerModeEl) readerModeEl.hidden = bibleMode !== "reader";
+          if (modeScrollBtn) modeScrollBtn.setAttribute("aria-pressed", bibleMode === "scroll" ? "true" : "false");
+          if (modeReaderBtn) modeReaderBtn.setAttribute("aria-pressed", bibleMode === "reader" ? "true" : "false");
+        }
+        function setMode(mode) {
+          bibleMode = mode === "reader" ? "reader" : "scroll";
+          try { window.localStorage.setItem("jesus-bible-mode", bibleMode); } catch (e) {}
+          applyModeUI();
+          if (!bibleVisible()) return;
+          if (bibleMode === "reader") {
+            if (!readerState.rendered || readerState.book !== currentPos.book ||
+                readerState.chapter !== currentPos.chapter || readerState.version !== currentVersion) {
+              renderReader(currentPos.book, currentPos.chapter, false);
+            }
+          } else if (!feedState.started || feedState.book !== currentPos.book ||
+                     feedState.chapter !== currentPos.chapter || feedState.version !== currentVersion) {
+            jumpTo(currentPos.book, currentPos.chapter, currentPos.verse || 1, false);
+          }
+        }
+        function fillBooks(select) {
+          if (!select) return;
+          var value = select.value;
+          select.innerHTML = "";
           BOOKS.forEach(function (b) {
             var opt = document.createElement("option");
             opt.value = b[0];
-            opt.textContent = b[0];
-            bookSel.appendChild(opt);
+            opt.textContent = dispBook(b[0]);
+            select.appendChild(opt);
           });
+          if (value) select.value = value;
+        }
+        function fillVersions(select) {
+          if (!select) return;
+          select.innerHTML = "";
+          var groups = {};
+          VERSIONS.forEach(function (v) {
+            if (!groups[v.group]) {
+              var group = document.createElement("optgroup");
+              group.label = v.group;
+              groups[v.group] = group;
+              select.appendChild(group);
+            }
+            var opt = document.createElement("option");
+            opt.value = v.code;
+            opt.textContent = v.name;
+            groups[v.group].appendChild(opt);
+          });
+          select.value = currentVersion;
+        }
+        function paintQuick() {
+          if (!quickList) return;
+          quickList.querySelectorAll(".quick-btn").forEach(function (btn) {
+            btn.textContent = dispBook(btn.getAttribute("data-book")) + " " +
+              btn.getAttribute("data-chapter") + " — " + T(btn.getAttribute("data-desc"));
+          });
+        }
+        function paintContinue() {
+          var saved = savedPosition();
+          if (!continueBtn || !saved) return;
+          continueBtn.hidden = false;
+          continueBtn.textContent = T("continueTo", {
+            ref: dispBook(saved.book) + " " + saved.chapter + (saved.verse ? ":" + saved.verse : "")
+          });
+        }
+        var suggestDismissed = {};
+        function checkSuggestion(lang) {
+          if (!suggestEl || !suggestText) return;
+          var code = SUGGESTED[lang];
+          if (!code || code === currentVersion || suggestDismissed[lang + "|" + code]) {
+            suggestEl.hidden = true;
+            return;
+          }
+          suggestText.textContent = T("suggestVersion", {
+            lang: LANG_NATIVE[lang] || lang, version: versionByCode(code).name
+          });
+          suggestEl.hidden = false;
+          suggestEl.dataset.code = code;
+          suggestEl.dataset.lang = lang;
+        }
+        function setVersion(code) {
+          if (!VERSIONS.some(function (v) { return v.code === code; })) return;
+          currentVersion = code;
+          try { window.localStorage.setItem("jesus-bible-version", code); } catch (e) {}
+          if (versionSel) versionSel.value = code;
+          if (readerVersionSel) readerVersionSel.value = code;
+          fillBooks(bookSel);
+          fillBooks(readerBookSel);
+          paintQuick();
+          paintContinue();
+          updateProgress(currentPos);
+          if (suggestEl && suggestEl.dataset.code === code) suggestEl.hidden = true;
+          if (!bibleVisible()) return;
+          if (bibleMode === "reader") {
+            renderReader(currentPos.book, currentPos.chapter, false);
+          } else if (feedState.started) {
+            jumpTo(currentPos.book, currentPos.chapter, currentPos.verse || 1, false);
+          }
+        }
+        var FONT_STEPS = [1.05, 1.15, 1.25, 1.4, 1.55];
+        var fontIndex = 2;
+        try {
+          var storedFont = parseInt(window.localStorage.getItem("jesus-bible-font"), 10);
+          if (storedFont >= 0 && storedFont < FONT_STEPS.length) fontIndex = storedFont;
+        } catch (e) {}
+        function applyFont() {
+          if (readerText) readerText.style.setProperty("--reader-font", FONT_STEPS[fontIndex] + "rem");
+          try { window.localStorage.setItem("jesus-bible-font", String(fontIndex)); } catch (e) {}
+        }
+
+        if (bookSel && chapSel && feedEl) {
+          fillBooks(bookSel);
+          fillBooks(readerBookSel);
+          fillVersions(versionSel);
+          fillVersions(readerVersionSel);
           QUICK.forEach(function (q) {
             var btn = document.createElement("button");
             btn.type = "button";
             btn.className = "quick-btn";
-            btn.textContent = q.label;
             btn.setAttribute("data-book", q.book);
             btn.setAttribute("data-chapter", String(q.chapter));
+            btn.setAttribute("data-desc", q.descKey);
             btn.addEventListener("click", function () { jumpTo(q.book, q.chapter, 1, true); });
             quickList.appendChild(btn);
           });
+          paintQuick();
           syncPicker(currentPos.book, currentPos.chapter);
           updateProgress(currentPos);
-          var saved = savedPosition();
-          if (continueBtn && saved) {
-            continueBtn.hidden = false;
-            continueBtn.textContent = "Continue " + saved.book + " " + saved.chapter +
-              (saved.verse ? ":" + saved.verse : "") + " →";
+          paintContinue();
+          if (continueBtn) {
             continueBtn.addEventListener("click", function () {
-              jumpTo(saved.book, saved.chapter, saved.verse || 1, true);
+              var saved = savedPosition();
+              if (saved) jumpTo(saved.book, saved.chapter, saved.verse || 1, true);
             });
           }
           bookSel.addEventListener("change", function () { jumpTo(bookSel.value, 1, 1, true); });
           chapSel.addEventListener("change", function () { jumpTo(bookSel.value, Number(chapSel.value), 1, true); });
+          if (readerBookSel) readerBookSel.addEventListener("change", function () {
+            renderReader(readerBookSel.value, 1, true);
+          });
+          if (readerChapSel) readerChapSel.addEventListener("change", function () {
+            renderReader(readerBookSel.value, Number(readerChapSel.value), true);
+          });
           var prevBtn = document.getElementById("prev-chapter");
           var nextBtn = document.getElementById("next-chapter");
           if (prevBtn) prevBtn.addEventListener("click", function () {
@@ -3073,36 +3951,136 @@
             var n = nextChapter(feedState.book, feedState.chapter);
             if (n) jumpTo(n.book, n.chapter, 1, true);
           });
-          if (loadMoreBtn) loadMoreBtn.addEventListener("click", function () { loadMore(); });
+          ["reader-prev", "reader-prev-top"].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.addEventListener("click", function () {
+              var p = prevChapter(currentPos.book, currentPos.chapter);
+              if (p) renderReader(p.book, p.chapter, true);
+            });
+          });
+          ["reader-next", "reader-next-top"].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.addEventListener("click", function () {
+              var n = nextChapter(currentPos.book, currentPos.chapter);
+              if (n) renderReader(n.book, n.chapter, true);
+            });
+          });
+          if (modeScrollBtn) modeScrollBtn.addEventListener("click", function () { setMode("scroll"); });
+          if (modeReaderBtn) modeReaderBtn.addEventListener("click", function () { setMode("reader"); });
+          if (versionSel) versionSel.addEventListener("change", function () { setVersion(versionSel.value); });
+          if (readerVersionSel) readerVersionSel.addEventListener("change", function () {
+            setVersion(readerVersionSel.value);
+          });
+          var fontSmaller = document.getElementById("font-smaller");
+          var fontLarger = document.getElementById("font-larger");
+          if (fontSmaller) fontSmaller.addEventListener("click", function () {
+            fontIndex = Math.max(0, fontIndex - 1); applyFont();
+          });
+          if (fontLarger) fontLarger.addEventListener("click", function () {
+            fontIndex = Math.min(FONT_STEPS.length - 1, fontIndex + 1); applyFont();
+          });
+          applyFont();
+          var suggestUse = document.getElementById("version-suggest-use");
+          var suggestDismiss = document.getElementById("version-suggest-dismiss");
+          if (suggestUse) suggestUse.addEventListener("click", function () {
+            if (suggestEl && suggestEl.dataset.code) setVersion(suggestEl.dataset.code);
+          });
+          if (suggestDismiss) suggestDismiss.addEventListener("click", function () {
+            if (suggestEl) {
+              suggestDismissed[suggestEl.dataset.lang + "|" + suggestEl.dataset.code] = true;
+              suggestEl.hidden = true;
+            }
+          });
+          if (loadMoreBtn) {
+            loadMoreBtn.textContent = T("loadMore");
+            loadMoreBtn.addEventListener("click", function () { loadMore(); });
+          }
+          applyModeUI();
           if ("IntersectionObserver" in window && sentinelEl) {
             new IntersectionObserver(function (entries) {
               entries.forEach(function (entry) {
-                if (entry.isIntersecting && feedState.started) loadMore();
+                if (entry.isIntersecting && feedState.started && bibleMode === "scroll") loadMore();
               });
             }, { rootMargin: "1400px 0px" }).observe(sentinelEl);
           }
           if ((window.location.hash || "") === "#bible") openBible();
         }
 
+        /* Language change: repaint everything the scripts generated. */
+        document.addEventListener("jesus-lang", function (event) {
+          applyTheme(currentTheme(), false);
+          document.querySelectorAll(".action-btn[data-action-kind]").forEach(function (btn) {
+            if (btn._paint) btn._paint();
+          });
+          document.querySelectorAll(".action-btn.comment").forEach(function (btn) {
+            var label = btn.querySelector(".action-label");
+            if (label) label.textContent = T("comment");
+            btn.setAttribute("aria-label", T("commentOnPost"));
+          });
+          document.querySelectorAll(".action-btn.share").forEach(function (btn) {
+            var label = btn.querySelector(".action-label");
+            if (label) label.textContent = T("share");
+            btn.setAttribute("aria-label", T("sharePost"));
+          });
+          document.querySelectorAll(".comment-note").forEach(function (note) {
+            note.textContent = T("commentNote");
+          });
+          document.querySelectorAll(".read-more").forEach(function (btn) {
+            btn.textContent = btn.getAttribute("aria-expanded") === "true" ? T("showLess") : T("readMore");
+          });
+          document.querySelectorAll(".post[data-kind-key]").forEach(function (card) {
+            var label = card.dataset.labelKey ? T(card.dataset.labelKey) : (card.dataset.labelText || "");
+            var dateLabel = card.dataset.iso && window.JesusI18n ? window.JesusI18n.fmtDate(card.dataset.iso) : "";
+            var meta = card.querySelector(".post-meta");
+            if (meta) meta.textContent = label + (dateLabel ? " · " + dateLabel : "");
+            var kind = card.querySelector(".post-kind");
+            if (kind) kind.textContent = T(card.dataset.kindKey);
+            if (card.dataset.dateChip) {
+              var chip = card.querySelector(".post-chip");
+              if (chip) chip.textContent = label + (dateLabel ? " · " + dateLabel : "");
+            }
+          });
+          paintStreak();
+          updateProgress(currentPos);
+          paintQuick();
+          paintContinue();
+          fillChapters(chapSel, feedState.started ? feedState.book : currentPos.book,
+            feedState.started ? feedState.chapter : currentPos.chapter);
+          fillChapters(readerChapSel, currentPos.book, currentPos.chapter);
+          paintPrevNext(currentPos.book, currentPos.chapter);
+          if (loadMoreBtn) loadMoreBtn.textContent = T("loadMore");
+          var fs = document.getElementById("font-smaller");
+          var fl = document.getElementById("font-larger");
+          if (fs) fs.setAttribute("aria-label", T("fontSmaller"));
+          if (fl) fl.setAttribute("aria-label", T("fontLarger"));
+          if (readerState.rendered && readerVersionName) {
+            readerVersionName.textContent = ver().name + " · " + T("versesCount", { n: readerState.count });
+          }
+          renderTiers();
+          if (event.detail && event.detail.source === "user") checkSuggestion(event.detail.lang);
+          else if (suggestEl && !suggestEl.hidden) checkSuggestion(suggestEl.dataset.lang);
+        });
+
         /* Bottom navigation: Search opens the Bible book picker. */
         var searchLink = document.getElementById("bottom-search");
         if (searchLink) {
           searchLink.addEventListener("click", function () {
             window.setTimeout(function () {
-              var picker = document.getElementById("bible-picker");
+              var picker = document.getElementById(bibleMode === "reader" ? "reader-picker" : "bible-picker");
               if (picker) picker.scrollIntoView({ behavior: "smooth", block: "start" });
-              if (bookSel) bookSel.focus({ preventScroll: true });
+              var target = bibleMode === "reader" ? readerBookSel : bookSel;
+              if (target) target.focus({ preventScroll: true });
             }, 380);
           });
         }
 
         /* ================= Support: partnership levels ================= */
         var TIERS = [
-          { name: "Premium", price: "$99.95", note: "The fullest monthly partnership" },
-          { name: "Diamond", price: "$49.95", note: "A brilliant monthly commitment" },
-          { name: "Platinum", price: "$24.95", note: "A strong monthly commitment" },
-          { name: "Gold", price: "$9.95", note: "A faithful monthly gift" },
-          { name: "Bronze", price: "$1.95", note: "Every gift matters — start here" }
+          { name: "Premium", price: "$99.95", noteKey: "tierPremium" },
+          { name: "Diamond", price: "$49.95", noteKey: "tierDiamond" },
+          { name: "Platinum", price: "$24.95", noteKey: "tierPlatinum" },
+          { name: "Gold", price: "$9.95", noteKey: "tierGold" },
+          { name: "Bronze", price: "$1.95", noteKey: "tierBronze" }
         ];
         var tierGrid = document.getElementById("tier-grid");
         var summary = document.getElementById("support-summary");
@@ -3115,20 +4093,21 @@
             btn.type = "button";
             btn.className = "tier";
             btn.setAttribute("aria-pressed", t.name === selected ? "true" : "false");
-            btn.innerHTML = '<p class="tier-name"></p><p class="tier-price"></p><p class="tier-per">USD / month</p><p class="tier-note"></p>';
+            btn.innerHTML = '<p class="tier-name"></p><p class="tier-price"></p><p class="tier-per"></p><p class="tier-note"></p>';
             btn.querySelector(".tier-name").textContent = t.name;
             btn.querySelector(".tier-price").textContent = t.price;
-            btn.querySelector(".tier-note").textContent = t.note;
+            btn.querySelector(".tier-per").textContent = T("perMonth");
+            btn.querySelector(".tier-note").textContent = T(t.noteKey);
             btn.addEventListener("click", function () { selected = t.name; renderTiers(); });
             tierGrid.appendChild(btn);
           });
           var chosen = TIERS.find(function (x) { return x.name === selected; });
           summary.innerHTML = "";
           var strong = document.createElement("strong");
-          strong.textContent = chosen.name + " — " + chosen.price + " USD every month. ";
+          strong.textContent = T("summaryMonth", { name: chosen.name, price: chosen.price });
           summary.appendChild(strong);
           summary.appendChild(document.createTextNode(
-            chosen.note + ". One-time gifts of any amount will also be welcome when giving opens."));
+            T(chosen.noteKey) + ". " + T("summaryOneTime")));
         }
         renderTiers();
       })();
