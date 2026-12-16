@@ -901,12 +901,12 @@
         border: 1px solid var(--border); display: flex; align-items: center; min-height: 2.75rem;
       }
       .menu-panel a.active { color: var(--red); border-color: var(--red); }
-      @media (max-width: 1120px) {
+      @media (max-width: 1240px) {
         nav.site a.navlink, nav.site a.support-pill { display: none; }
         .menu-btn { display: inline-flex; }
         .theme-toggle { margin-left: .5rem; }
       }
-      @media (min-width: 1121px) { .menu-panel { display: none !important; } }
+      @media (min-width: 1241px) { .menu-panel { display: none !important; } }
 
       /* Hero: themed, no red background */
       .hero { background: var(--bg); min-height: 0; display: block; }
@@ -1234,6 +1234,98 @@
       .reader-bottom-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 2rem; }
       .reader-bottom-nav .btn { flex: 1 1 10rem; }
 
+
+      /* ===== Smaller titles + Messages (approved 2026-12-16) =====
+         Title words a little smaller across the platform; body and
+         verse reading text stay comfortable. Light and dark alike. */
+      nav.site.wrap { max-width: 82rem; }
+      nav.site a.navlink { padding: .42rem .3rem; font-size: .78rem; }
+      nav.site a.support-pill { padding: .5rem .95rem; font-size: .88rem; margin-left: .3rem; }
+      .theme-toggle { margin-left: .35rem; }
+      .theme-toggle .tt-icon { width: 1.7rem; height: 1.7rem; }
+      .lang-select { margin-left: .35rem; padding: .42rem .35rem; font-size: .84rem; }
+      @media (min-width: 561px) { .brand { font-size: 1.65rem; margin-right: .35rem; } }
+      .hero h1 { font-size: clamp(3.7rem, 11.5vw, 6.6rem); }
+      h2.section-title { font-size: clamp(2.15rem, 4.9vw, 3rem); }
+      .subhead { font-size: clamp(1.45rem, 2.7vw, 1.8rem); }
+      .bible-cta h2 { font-size: clamp(1.55rem, 3.1vw, 1.95rem); }
+      .composer h2, .portfolio-form h3 { font-size: clamp(1.45rem, 3.1vw, 1.9rem); }
+      .blog-post h3, .deep-card .deep-title { font-size: clamp(1.7rem, 3.6vw, 2.3rem); }
+      .legend .deep-title, .legend h3 { font-size: 1.22rem; }
+      .media-item h3, .member-empty h4 { font-size: clamp(1.35rem, 3.1vw, 1.8rem); }
+      .about-name { font-size: clamp(1.8rem, 3.6vw, 2.25rem); }
+      .about-sub, .prayer-card h3 { font-size: 1.28rem; }
+      .member-name { font-size: 1.32rem; }
+      .platform-card h4 { font-size: 1.24rem; }
+      .paused h3, .poor-way h3 { font-size: 1.2rem; }
+      .passage-ref { font-size: clamp(1.8rem, 3.6vw, 2.25rem); }
+      .reader-title { font-size: clamp(1.8rem, 6.2vw, 2.4rem); }
+
+      /* Messages: group, team and DM tabs (paused on this public copy) */
+      .msg-shell { max-width: 54rem; }
+      .msg-tabs {
+        display: flex; gap: 6px; margin-top: 2rem; padding: 6px;
+        border: 1px solid var(--border); border-radius: 26px; background: var(--surface-alt);
+        box-shadow: var(--shadow-sm);
+      }
+      .msg-tab {
+        flex: 1; border: 0; border-radius: 20px; background: transparent; cursor: pointer;
+        padding: .85rem .5rem; color: var(--dim); min-height: 3.4rem;
+        font: 800 1rem/1.25 var(--font-body);
+        transition: background .18s ease, color .18s ease;
+      }
+      .msg-tab:hover { color: var(--text); }
+      .msg-tab[aria-selected="true"] { background: var(--text); color: var(--bg); box-shadow: var(--shadow-md); }
+      .msg-tab[aria-selected="true"]:hover { color: var(--bg); }
+      @media (max-width: 430px) { .msg-tab { font-size: .9rem; padding: .75rem .35rem; } }
+      .msg-panel { margin-top: 1.6rem; }
+      .msg-panel[hidden] { display: none; }
+      .msg-panel-lede { margin: 0; max-width: 42rem; font-size: 1.02rem; line-height: 1.7; color: var(--dim); }
+      .msg-grid { display: grid; gap: 1.1rem; margin-top: 1.4rem; }
+      @media (min-width: 720px) { .msg-grid { grid-template-columns: 1fr 1fr; } }
+      .msg-card { display: flex; flex-direction: column; padding: 1.4rem; }
+      .msg-card-head { display: flex; gap: .9rem; align-items: center; }
+      .msg-avatar {
+        flex: 0 0 auto; width: 3.2rem; height: 3.2rem; border-radius: 999px;
+        background: var(--accent-soft); color: var(--red);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .msg-card h3 {
+        margin: 0; font-family: var(--font-display); font-size: 1.24rem; font-weight: 700;
+        letter-spacing: -0.02em; line-height: 1.2; color: var(--text);
+      }
+      .msg-kind {
+        margin: .2rem 0 0; font-size: .8rem; font-weight: 800;
+        letter-spacing: .08em; text-transform: uppercase; color: var(--red);
+      }
+      .msg-welcome { margin: 1rem 0 0; font-size: 1rem; line-height: 1.65; color: var(--dim); }
+      .msg-card .msg-actions { margin-top: auto; padding-top: 1.2rem; }
+      .msg-create { margin-top: 1.4rem; }
+      .msg-create .btn { display: inline-flex; align-items: center; gap: .45rem; }
+      .msg-composer { margin-top: 1.4rem; padding: 1.4rem; }
+      .msg-composer textarea[disabled] { opacity: 0.65; cursor: not-allowed; }
+      .msg-composer-actions { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .6rem; }
+      .msg-notice {
+        margin: 1.2rem 0 0; padding: 1rem 1.15rem; border-radius: 16px;
+        background: var(--accent-soft); border: 1px solid var(--border);
+        color: var(--text); font-weight: 600; line-height: 1.6;
+      }
+      .msg-notice[hidden] { display: none; }
+      .msg-privacy { display: flex; gap: 1rem; align-items: flex-start; margin-top: 1.4rem; padding: 1.4rem; }
+      .msg-privacy h3 {
+        margin: 0; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700;
+        letter-spacing: -0.02em; line-height: 1.2; color: var(--text);
+      }
+      .msg-privacy p { margin: .45rem 0 0; font-size: 1rem; line-height: 1.65; color: var(--dim); }
+      .msg-notes { display: grid; gap: 1.1rem; margin-top: 2.2rem; }
+      @media (min-width: 720px) { .msg-notes { grid-template-columns: 1fr 1fr; } }
+      .msg-note { padding: 1.4rem; }
+      .msg-note h3 {
+        margin: 0; font-family: var(--font-display); font-size: 1.2rem; font-weight: 700;
+        letter-spacing: -0.02em; line-height: 1.25; color: var(--text);
+      }
+      .msg-note p { margin: .55rem 0 0; font-size: 1rem; line-height: 1.65; color: var(--dim); }
+
     </style>
   </head>
   <body>
@@ -1246,6 +1338,7 @@
         <a class="navlink" href="#blog" data-nav="blog">Blog</a>
         <a class="navlink" href="#media" data-nav="media">Christian Media</a>
         <a class="navlink" href="#community" data-nav="community">Community</a>
+        <a class="navlink" href="#messages" data-nav="messages">Messages</a>
         <a class="navlink" href="#prophetic" data-nav="prophetic">Prophetic</a>
         <a class="navlink" href="#prayers" data-nav="prayers">Prayers</a>
         <a class="navlink" href="#churches" data-nav="churches">Churches</a>
@@ -1275,6 +1368,7 @@
           <a href="#blog" data-nav="blog">Blog</a>
           <a href="#media" data-nav="media">Christian Media</a>
           <a href="#community" data-nav="community">Community</a>
+          <a href="#messages" data-nav="messages">Messages</a>
           <a href="#prophetic" data-nav="prophetic">Prophetic</a>
           <a href="#prayers" data-nav="prayers">Prayers</a>
           <a href="#churches" data-nav="churches">Churches</a>
@@ -1509,23 +1603,23 @@
             <p class="kicker">The Word of God</p>
             <h2 class="section-title">Bible Reading</h2>
             <div class="mode-toggle" role="group" aria-label="Bible reading mode">
-              <button type="button" class="mode-btn" id="mode-scroll" aria-pressed="true">
-                <span class="mode-name" data-i18n="modeScroll">Scroll Bible</span>
-                <span class="mode-desc" data-i18n="modeScrollDesc">Verse after verse, like a feed</span>
-              </button>
-              <button type="button" class="mode-btn" id="mode-reader" aria-pressed="false">
+              <button type="button" class="mode-btn" id="mode-reader" aria-pressed="true">
                 <span class="mode-name" data-i18n="modeReader">Simple Reading</span>
                 <span class="mode-desc" data-i18n="modeReaderDesc">Clean chapters, like a Bible app</span>
               </button>
+              <button type="button" class="mode-btn" id="mode-scroll" aria-pressed="false">
+                <span class="mode-name" data-i18n="modeScroll">Scroll Bible</span>
+                <span class="mode-desc" data-i18n="modeScrollDesc">Verse after verse, like a feed</span>
+              </button>
             </div>
-            <p class="section-lede">Scroll the Bible like a feed, or read it simply, chapter by chapter — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.</p>
+            <p class="section-lede">Read it simply, chapter by chapter, or scroll the Bible like a feed — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.</p>
             <div class="version-suggest" id="version-suggest" hidden>
               <p id="version-suggest-text"></p>
               <button type="button" class="btn btn-gold" id="version-suggest-use" data-i18n="useVersion">Use this version</button>
               <button type="button" class="btn btn-ghost" id="version-suggest-dismiss" data-i18n="noThanks">No thanks</button>
             </div>
 
-            <div id="bible-scroll-mode">
+            <div id="bible-scroll-mode" hidden>
 
             <div class="streak-pill" aria-live="polite">
               <span class="streak-flame">
@@ -1568,7 +1662,7 @@
             </div>
             </div>
 
-            <div id="bible-reader-mode" hidden>
+            <div id="bible-reader-mode">
               <div class="card reader-toolbar" id="reader-picker">
                 <div class="picker-grid">
                   <div class="field-group version-field">
@@ -1936,6 +2030,151 @@
         </div>
       </section>
 
+      <!-- Messages: groups, teams and direct messages (paused on this public copy) -->
+      <section class="block page" id="messages" data-page="messages" hidden>
+        <div class="wrap reveal">
+          <div class="msg-shell">
+            <p class="kicker" data-i18n="msgKicker">Talk Together in Christ</p>
+            <h2 class="section-title" data-i18n="messagesNav">Messages</h2>
+            <p class="section-lede" data-i18n="msgLede">Groups for fellowship, teams for ministry, and direct messages between people — communication for the whole JESUS platform, in one place.</p>
+            <div class="paused">
+              <div class="paused-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="msgPausedTitle">Messaging is paused for now</h3>
+                <p data-i18n="msgPausedText">Group, team and direct messages are paused while the site is being built out, and will open here soon. Nothing is saved or submitted on this public copy.</p>
+              </div>
+            </div>
+
+            <div class="msg-tabs" role="tablist" aria-label="Message types" id="msg-tabs">
+              <button type="button" class="msg-tab" role="tab" id="msg-tab-groups" aria-controls="msg-panel-groups" aria-selected="true" data-msg-tab="groups" data-i18n="msgTabGroups">Group messages</button>
+              <button type="button" class="msg-tab" role="tab" id="msg-tab-teams" aria-controls="msg-panel-teams" aria-selected="false" tabindex="-1" data-msg-tab="teams" data-i18n="msgTabTeams">Team messages</button>
+              <button type="button" class="msg-tab" role="tab" id="msg-tab-dm" aria-controls="msg-panel-dm" aria-selected="false" tabindex="-1" data-msg-tab="dm" data-i18n="msgTabDm">DM messages</button>
+            </div>
+
+            <div class="msg-panel" role="tabpanel" id="msg-panel-groups" aria-labelledby="msg-tab-groups">
+              <p class="msg-panel-lede" data-i18n="msgGroupsLede">Fellowship groups where people pray, study the Bible and encourage one another. Join a group, or create your own when messaging opens.</p>
+              <div class="msg-grid">
+              <article class="card msg-card">
+                <div class="msg-card-head">
+                  <span class="msg-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.4 5 7.8 5c1.7 0 3.3.9 4.2 2.3C12.9 5.9 14.5 5 16.2 5c2.4 0 4.3 2 4.3 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></span>
+                  <div>
+                    <h3 data-i18n="msgPrayerGroup">Prayer Group</h3>
+                    <p class="msg-kind" data-i18n="msgPlatformGroup">JESUS platform group</p>
+                  </div>
+                </div>
+                <p class="msg-welcome" data-i18n="msgPrayerWelcome">Welcome to the Prayer Group. Bring your prayer requests, pray for one another, and stand together in faith. — JESUS platform</p>
+                <div class="msg-actions">
+                  <button type="button" class="btn btn-ghost" data-msg-paused data-i18n="msgJoinGroup">Join group</button>
+                </div>
+              </article>
+              <article class="card msg-card">
+                <div class="msg-card-head">
+                  <span class="msg-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-1.6-1.4-3.8-2-6.5-2-.8 0-1.7.1-2.5.3v15.2c.8-.2 1.7-.3 2.5-.3 2.7 0 4.9.6 6.5 2 1.6-1.4 3.8-2 6.5-2 .8 0 1.7.1 2.5.3V4.3c-.8-.2-1.7-.3-2.5-.3-2.7 0-4.9.6-6.5 2z"/><path d="M12 6v15.2"/></svg></span>
+                  <div>
+                    <h3 data-i18n="msgBibleStudyGroup">Bible Study Group</h3>
+                    <p class="msg-kind" data-i18n="msgPlatformGroup">JESUS platform group</p>
+                  </div>
+                </div>
+                <p class="msg-welcome" data-i18n="msgBibleWelcome">Welcome to the Bible Study Group. Read the Word together, ask questions, and grow in the knowledge of God. — JESUS platform</p>
+                <div class="msg-actions">
+                  <button type="button" class="btn btn-ghost" data-msg-paused data-i18n="msgJoinGroup">Join group</button>
+                </div>
+              </article>
+              </div>
+              <div class="msg-create">
+                <button type="button" class="btn btn-ghost" data-msg-paused><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="msgCreateGroup">Create a group</span></button>
+              </div>
+            <div class="card msg-composer">
+              <label class="field-label" for="msg-group-text" data-i18n="msgWriteLabel">Write a message</label>
+              <textarea class="field" id="msg-group-text" rows="3" placeholder="Write to the group…" disabled></textarea>
+              <div class="msg-composer-actions">
+                <button type="button" class="btn btn-red" data-msg-paused data-i18n="msgSend">Send message</button>
+              </div>
+            </div>
+            <p class="msg-notice" role="status" data-i18n="msgActionPaused" hidden>Messaging will open here soon. Nothing is saved or submitted on this public copy.</p>
+            </div>
+
+            <div class="msg-panel" role="tabpanel" id="msg-panel-teams" aria-labelledby="msg-tab-teams" hidden>
+              <p class="msg-panel-lede" data-i18n="msgTeamsLede">Ministry teams serving together — worship, evangelism, prayer and more. Join a team, or start one for your ministry when messaging opens.</p>
+              <div class="msg-grid">
+              <article class="card msg-card">
+                <div class="msg-card-head">
+                  <span class="msg-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+                  <div>
+                    <h3 data-i18n="msgWorshipTeam">Worship Team</h3>
+                    <p class="msg-kind" data-i18n="msgPlatformTeam">JESUS platform team</p>
+                  </div>
+                </div>
+                <p class="msg-welcome" data-i18n="msgWorshipWelcome">Welcome to the Worship Team. Share songs, testimonies and encouragement, and lift up the name of Jesus together. — JESUS platform</p>
+                <div class="msg-actions">
+                  <button type="button" class="btn btn-ghost" data-msg-paused data-i18n="msgJoinTeam">Join team</button>
+                </div>
+              </article>
+              <article class="card msg-card">
+                <div class="msg-card-head">
+                  <span class="msg-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5v3l4 .5v-4l-4 .5z"/><path d="M7 10l12-5v14L7 14"/><path d="M9.5 14.8V19a2 2 0 0 0 4 0v-2.6"/></svg></span>
+                  <div>
+                    <h3 data-i18n="msgEvangelismTeam">Evangelism Team</h3>
+                    <p class="msg-kind" data-i18n="msgPlatformTeam">JESUS platform team</p>
+                  </div>
+                </div>
+                <p class="msg-welcome" data-i18n="msgEvangelismWelcome">Welcome to the Evangelism Team. Reach the world with the Good News of Jesus Christ, with the love of God. — JESUS platform</p>
+                <div class="msg-actions">
+                  <button type="button" class="btn btn-ghost" data-msg-paused data-i18n="msgJoinTeam">Join team</button>
+                </div>
+              </article>
+              </div>
+              <div class="msg-create">
+                <button type="button" class="btn btn-ghost" data-msg-paused><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="msgCreateTeam">Create a team</span></button>
+              </div>
+            <div class="card msg-composer">
+              <label class="field-label" for="msg-team-text" data-i18n="msgWriteLabel">Write a message</label>
+              <textarea class="field" id="msg-team-text" rows="3" placeholder="Write to the team…" disabled></textarea>
+              <div class="msg-composer-actions">
+                <button type="button" class="btn btn-red" data-msg-paused data-i18n="msgSend">Send message</button>
+              </div>
+            </div>
+            <p class="msg-notice" role="status" data-i18n="msgActionPaused" hidden>Messaging will open here soon. Nothing is saved or submitted on this public copy.</p>
+            </div>
+
+            <div class="msg-panel" role="tabpanel" id="msg-panel-dm" aria-labelledby="msg-tab-dm" hidden>
+              <p class="msg-panel-lede" data-i18n="msgDmLede">Direct messages are private conversations between two people on the platform. You will find people by their display name and message them one to one.</p>
+              <div class="card msg-privacy">
+                <span class="msg-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                <div>
+                  <h3 data-i18n="msgDmPrivacyTitle">Private conversations</h3>
+                  <p data-i18n="msgDmPrivacy">Direct messages stay between you and the person you are writing to. They are not posted on the Feed or shown to groups or teams. Please never share passwords, banking details or other sensitive information in a message.</p>
+                </div>
+              </div>
+              <div class="msg-create">
+                <button type="button" class="btn btn-ghost" data-msg-paused><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="msgStartDm">Start a conversation</span></button>
+              </div>
+            <div class="card msg-composer">
+              <label class="field-label" for="msg-dm-text" data-i18n="msgWriteLabel">Write a message</label>
+              <textarea class="field" id="msg-dm-text" rows="3" placeholder="Write a direct message…" disabled></textarea>
+              <div class="msg-composer-actions">
+                <button type="button" class="btn btn-red" data-msg-paused data-i18n="msgSend">Send message</button>
+              </div>
+            </div>
+            <p class="msg-notice" role="status" data-i18n="msgActionPaused" hidden>Messaging will open here soon. Nothing is saved or submitted on this public copy.</p>
+            </div>
+
+            <div class="msg-notes">
+              <div class="card msg-note">
+                <h3 data-i18n="msgNameTitle">Your display name</h3>
+                <p data-i18n="msgNameText">There are no accounts yet. When messaging opens, you will choose a display name — the name people see in groups, teams and direct messages. Choose a name that is kind and clear, so others can recognize you.</p>
+              </div>
+              <div class="card msg-note">
+                <h3 data-i18n="msgConductTitle">Be kind, edify one another</h3>
+                <p data-i18n="msgConductText">Every message here should build up, not tear down. Speak with love, encourage one another in faith, and keep every conversation worthy of Christ.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Prophetic -->
       <section class="block deep page" id="prophetic" data-page="prophetic" hidden>
         <div class="wrap reveal">
@@ -2210,6 +2449,7 @@
           blog: ["Blog","Blogue","Blog","Blog"],
           mediaNav: ["Christian Media","Médias chrétiens","Medios cristianos","Mídia cristã"],
           community: ["Community","Communauté","Comunidad","Comunidade"],
+          messagesNav: ["Messages","Messages","Mensajes","Mensagens"],
           prophetic: ["Prophetic","Prophétique","Profético","Profético"],
           prayers: ["Prayers","Prières","Oraciones","Orações"],
           churches: ["Churches","Églises","Iglesias","Igrejas"],
@@ -2260,10 +2500,10 @@
           verseOfDay: ["Verse of the Day","Verset du jour","Versículo del día","Versículo do dia"],
           byEndel: ["By Endel","Par Endel","Por Endel","Por Endel"],
           christmas: ["Christmas","Noël","Navidad","Natal"],
-          bibleLede: ["Scroll the Bible like a feed, or read it simply, chapter by chapter — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.",
-            "Faites défiler la Bible comme un fil, ou lisez-la simplement, chapitre par chapitre — plusieurs versions, en plusieurs langues, les 66 livres. Aimez, dites Amen, partagez et enregistrez pendant votre lecture.",
-            "Desliza la Biblia como un feed, o léela de forma sencilla, capítulo por capítulo: muchas versiones, en muchos idiomas, los 66 libros. Da Me gusta, di Amén, comparte y guarda mientras lees.",
-            "Deslize a Bíblia como um feed, ou leia-a de forma simples, capítulo por capítulo — muitas versões, em muitos idiomas, os 66 livros. Goste, diga Amém, partilhe e guarde enquanto lê."],
+          bibleLede: ["Read it simply, chapter by chapter, or scroll the Bible like a feed — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.",
+            "Lisez-la simplement, chapitre par chapitre, ou faites défiler la Bible comme un fil — plusieurs versions, en plusieurs langues, les 66 livres. Aimez, dites Amen, partagez et enregistrez pendant votre lecture.",
+            "Léela de forma sencilla, capítulo por capítulo, o desliza la Biblia como un feed: muchas versiones, en muchos idiomas, los 66 libros. Da Me gusta, di Amén, comparte y guarda mientras lees.",
+            "Leia-a de forma simples, capítulo por capítulo, ou deslize a Bíblia como um feed — muitas versões, em muitos idiomas, os 66 livros. Goste, diga Amém, partilhe e guarde enquanto lê."],
           modeScroll: ["Scroll Bible","Bible défilante","Biblia deslizable","Bíblia deslizante"],
           modeScrollDesc: ["Verse after verse, like a feed","Verset après verset, comme un fil","Versículo tras versículo, como un feed","Versículo após versículo, como um feed"],
           modeReader: ["Simple Reading","Lecture simple","Lectura sencilla","Leitura simples"],
@@ -2417,6 +2657,83 @@
             "Publier sur le mur est en pause pendant que le site se construit, et cela ouvrira ici bientôt. Vous êtes toujours bienvenu dans la communion — dites bonjour dans les commentaires sur YouTube.",
             "Publicar en el muro está en pausa mientras se construye el sitio y abrirá aquí pronto. Sigues siendo bienvenido en la comunión: saluda en los comentarios de YouTube.",
             "Publicar no muro está em pausa enquanto o site é construído e abrirá aqui em breve. Continua a ser bem-vindo na comunhão — diga olá nos comentários do YouTube."],
+          msgKicker: ["Talk Together in Christ","Échanger ensemble en Christ","Hablar juntos en Cristo","Conversar juntos em Cristo"],
+          msgLede: ["Groups for fellowship, teams for ministry, and direct messages between people — communication for the whole JESUS platform, in one place.",
+            "Des groupes pour la communion, des équipes pour le ministère et des messages directs entre les personnes — la communication de toute la plateforme JESUS, au même endroit.",
+            "Grupos para la comunión, equipos para el ministerio y mensajes directos entre personas: la comunicación de toda la plataforma JESUS, en un solo lugar.",
+            "Grupos para a comunhão, equipas para o ministério e mensagens diretas entre pessoas — a comunicação de toda a plataforma JESUS, num só lugar."],
+          msgPausedTitle: ["Messaging is paused for now","La messagerie est en pause pour le moment","La mensajería está en pausa por ahora","As mensagens estão em pausa por agora"],
+          msgPausedText: ["Group, team and direct messages are paused while the site is being built out, and will open here soon. Nothing is saved or submitted on this public copy.",
+            "Les messages de groupe, d’équipe et directs sont en pause pendant que le site se construit, et ouvriront ici bientôt. Rien n’est enregistré ni envoyé sur cette copie publique.",
+            "Los mensajes de grupo, de equipo y directos están en pausa mientras se construye el sitio, y abrirán aquí pronto. Nada se guarda ni se envía en esta copia pública.",
+            "As mensagens de grupo, de equipa e diretas estão em pausa enquanto o site está a ser construído, e abrirão aqui em breve. Nada é guardado nem enviado nesta cópia pública."],
+          msgTabsAria: ["Message types","Types de messages","Tipos de mensajes","Tipos de mensagens"],
+          msgTabGroups: ["Group messages","Messages de groupe","Mensajes de grupo","Mensagens de grupo"],
+          msgTabTeams: ["Team messages","Messages d’équipe","Mensajes de equipo","Mensagens de equipa"],
+          msgTabDm: ["DM messages","Messages directs","Mensajes directos","Mensagens diretas"],
+          msgGroupsLede: ["Fellowship groups where people pray, study the Bible and encourage one another. Join a group, or create your own when messaging opens.",
+            "Des groupes de communion où l’on prie, où l’on étudie la Bible et où l’on s’encourage les uns les autres. Joignez-vous à un groupe, ou créez le vôtre quand la messagerie ouvrira.",
+            "Grupos de comunión donde las personas oran, estudian la Biblia y se animan unas a otras. Únete a un grupo o crea el tuyo cuando abra la mensajería.",
+            "Grupos de comunhão onde as pessoas oram, estudam a Bíblia e se encorajam umas às outras. Junte-se a um grupo ou crie o seu quando as mensagens abrirem."],
+          msgTeamsLede: ["Ministry teams serving together — worship, evangelism, prayer and more. Join a team, or start one for your ministry when messaging opens.",
+            "Des équipes de ministère qui servent ensemble — louange, évangélisation, prière et plus encore. Joignez-vous à une équipe, ou lancez-en une pour votre ministère quand la messagerie ouvrira.",
+            "Equipos de ministerio que sirven juntos: adoración, evangelismo, oración y más. Únete a un equipo o crea uno para tu ministerio cuando abra la mensajería.",
+            "Equipas de ministério a servir juntas — louvor, evangelismo, oração e muito mais. Junte-se a uma equipa ou crie uma para o seu ministério quando as mensagens abrirem."],
+          msgDmLede: ["Direct messages are private conversations between two people on the platform. You will find people by their display name and message them one to one.",
+            "Les messages directs sont des conversations privées entre deux personnes sur la plateforme. Vous trouverez les gens par leur nom d’affichage et vous pourrez leur écrire en privé, un à un.",
+            "Los mensajes directos son conversaciones privadas entre dos personas en la plataforma. Encontrarás a las personas por su nombre visible y podrás escribirles en privado, de uno en uno.",
+            "As mensagens diretas são conversas privadas entre duas pessoas na plataforma. Vai encontrar as pessoas pelo nome de exibição e escrever-lhes em privado, um a um."],
+          msgPlatformGroup: ["JESUS platform group","Groupe de la plateforme JESUS","Grupo de la plataforma JESUS","Grupo da plataforma JESUS"],
+          msgPlatformTeam: ["JESUS platform team","Équipe de la plateforme JESUS","Equipo de la plataforma JESUS","Equipa da plataforma JESUS"],
+          msgPrayerGroup: ["Prayer Group","Groupe de prière","Grupo de oración","Grupo de oração"],
+          msgBibleStudyGroup: ["Bible Study Group","Groupe d’étude biblique","Grupo de estudio bíblico","Grupo de estudo bíblico"],
+          msgWorshipTeam: ["Worship Team","Équipe de louange","Equipo de adoración","Equipa de louvor"],
+          msgEvangelismTeam: ["Evangelism Team","Équipe d’évangélisation","Equipo de evangelismo","Equipa de evangelismo"],
+          msgPrayerWelcome: ["Welcome to the Prayer Group. Bring your prayer requests, pray for one another, and stand together in faith. — JESUS platform",
+            "Bienvenue dans le Groupe de prière. Apportez vos demandes de prière, priez les uns pour les autres et tenez-vous ensemble dans la foi. — Plateforme JESUS",
+            "Bienvenido al Grupo de oración. Trae tus peticiones, ora unos por otros y manténganse juntos en la fe. — Plataforma JESUS",
+            "Bem-vindo ao Grupo de oração. Traga os seus pedidos de oração, ore uns pelos outros e permaneçam juntos na fé. — Plataforma JESUS"],
+          msgBibleWelcome: ["Welcome to the Bible Study Group. Read the Word together, ask questions, and grow in the knowledge of God. — JESUS platform",
+            "Bienvenue dans le Groupe d’étude biblique. Lisez la Parole ensemble, posez vos questions et grandissez dans la connaissance de Dieu. — Plateforme JESUS",
+            "Bienvenido al Grupo de estudio bíblico. Lean la Palabra juntos, hagan preguntas y crezcan en el conocimiento de Dios. — Plataforma JESUS",
+            "Bem-vindo ao Grupo de estudo bíblico. Leiam a Palavra juntos, façam perguntas e cresçam no conhecimento de Deus. — Plataforma JESUS"],
+          msgWorshipWelcome: ["Welcome to the Worship Team. Share songs, testimonies and encouragement, and lift up the name of Jesus together. — JESUS platform",
+            "Bienvenue dans l’Équipe de louange. Partagez des chants, des témoignages et des encouragements, et élevez ensemble le nom de Jésus. — Plateforme JESUS",
+            "Bienvenido al Equipo de adoración. Compartan canciones, testimonios y ánimo, y levanten juntos el nombre de Jesús. — Plataforma JESUS",
+            "Bem-vindo à Equipa de louvor. Partilhem cânticos, testemunhos e encorajamento, e exaltem juntos o nome de Jesus. — Plataforma JESUS"],
+          msgEvangelismWelcome: ["Welcome to the Evangelism Team. Reach the world with the Good News of Jesus Christ, with the love of God. — JESUS platform",
+            "Bienvenue dans l’Équipe d’évangélisation. Rejoignons le monde avec la Bonne Nouvelle de Jésus-Christ, avec l’amour de Dieu. — Plateforme JESUS",
+            "Bienvenido al Equipo de evangelismo. Alcancemos al mundo con las Buenas Nuevas de Jesucristo, con el amor de Dios. — Plataforma JESUS",
+            "Bem-vindo à Equipa de evangelismo. Alcançemos o mundo com as Boas Novas de Jesus Cristo, com o amor de Deus. — Plataforma JESUS"],
+          msgJoinGroup: ["Join group","Rejoindre le groupe","Unirse al grupo","Juntar-se ao grupo"],
+          msgJoinTeam: ["Join team","Rejoindre l’équipe","Unirse al equipo","Juntar-se à equipa"],
+          msgCreateGroup: ["Create a group","Créer un groupe","Crear un grupo","Criar um grupo"],
+          msgCreateTeam: ["Create a team","Créer une équipe","Crear un equipo","Criar uma equipa"],
+          msgWriteLabel: ["Write a message","Écrire un message","Escribir un mensaje","Escrever uma mensagem"],
+          msgPhGroup: ["Write to the group…","Écrire au groupe…","Escribir al grupo…","Escrever ao grupo…"],
+          msgPhTeam: ["Write to the team…","Écrire à l’équipe…","Escribir al equipo…","Escrever à equipa…"],
+          msgPhDm: ["Write a direct message…","Écrire un message direct…","Escribir un mensaje directo…","Escrever uma mensagem direta…"],
+          msgSend: ["Send message","Envoyer le message","Enviar mensaje","Enviar mensagem"],
+          msgStartDm: ["Start a conversation","Commencer une conversation","Iniciar una conversación","Iniciar uma conversa"],
+          msgDmPrivacyTitle: ["Private conversations","Des conversations privées","Conversaciones privadas","Conversas privadas"],
+          msgDmPrivacy: ["Direct messages stay between you and the person you are writing to. They are not posted on the Feed or shown to groups or teams. Please never share passwords, banking details or other sensitive information in a message.",
+            "Les messages directs restent entre vous et la personne à qui vous écrivez. Ils ne sont pas publiés dans le Fil ni montrés aux groupes ou aux équipes. Ne partagez jamais de mots de passe, de coordonnées bancaires ou d’autres renseignements sensibles dans un message.",
+            "Los mensajes directos quedan entre ti y la persona a la que escribes. No se publican en el Inicio ni se muestran a grupos o equipos. Nunca compartas contraseñas, datos bancarios ni otra información sensible en un mensaje.",
+            "As mensagens diretas ficam entre si e a pessoa a quem escreve. Não são publicadas no Feed nem mostradas a grupos ou equipas. Nunca partilhe palavras-passe, dados bancários ou outra informação sensível numa mensagem."],
+          msgNameTitle: ["Your display name","Votre nom d’affichage","Tu nombre visible","O seu nome de exibição"],
+          msgNameText: ["There are no accounts yet. When messaging opens, you will choose a display name — the name people see in groups, teams and direct messages. Choose a name that is kind and clear, so others can recognize you.",
+            "Il n’y a pas encore de comptes. Quand la messagerie ouvrira, vous choisirez un nom d’affichage — le nom que les gens verront dans les groupes, les équipes et les messages directs. Choisissez un nom bienveillant et clair, pour que les autres vous reconnaissent.",
+            "Todavía no hay cuentas. Cuando abra la mensajería, elegirás un nombre visible: el nombre que las personas verán en grupos, equipos y mensajes directos. Elige un nombre amable y claro, para que otros te reconozcan.",
+            "Ainda não há contas. Quando as mensagens abrirem, vai escolher um nome de exibição — o nome que as pessoas veem nos grupos, nas equipas e nas mensagens diretas. Escolha um nome amável e claro, para que os outros o reconheçam."],
+          msgConductTitle: ["Be kind, edify one another","Soyez bienveillants, édifiez-vous les uns les autres","Sé amable, edifíquense unos a otros","Seja amável, edifiquem-se uns aos outros"],
+          msgConductText: ["Every message here should build up, not tear down. Speak with love, encourage one another in faith, and keep every conversation worthy of Christ.",
+            "Chaque message ici devrait édifier, et non détruire. Parlez avec amour, encouragez-vous les uns les autres dans la foi, et gardez chaque conversation digne du Christ.",
+            "Cada mensaje aquí debe edificar, no destruir. Habla con amor, anímense unos a otros en la fe y mantengan cada conversación digna de Cristo.",
+            "Cada mensagem aqui deve edificar, não destruir. Fale com amor, encorajem-se uns aos outros na fé e mantenham cada conversa digna de Cristo."],
+          msgActionPaused: ["Messaging will open here soon. Nothing is saved or submitted on this public copy.",
+            "La messagerie ouvrira ici bientôt. Rien n’est enregistré ni envoyé sur cette copie publique.",
+            "La mensajería abrirá aquí pronto. Nada se guarda ni se envía en esta copia pública.",
+            "As mensagens abrirão aqui em breve. Nada é guardado nem enviado nesta cópia pública."],
           joinYT: ["Join in on YouTube","Participer sur YouTube","Participar en YouTube","Participar no YouTube"],
           sharedReels: ["Shared Reels & Videos","Reels et vidéos partagés","Reels y videos compartidos","Reels e vídeos partilhados"],
           sharedReelsLede: ["Reels and shorts shared from Instagram, Facebook, TikTok and YouTube will play here in the community wall when publishing opens. Facebook and Instagram embeds play only for public posts.",
@@ -2673,7 +2990,7 @@
       (function () {
         "use strict";
         /* ---------- Multi-page routing: one page visible at a time ---------- */
-        var PAGES = ["feed","bible","about","blog","media","community","prophetic","prayers","churches","evangelist","help-the-poor","support"];
+        var PAGES = ["feed","bible","about","blog","media","community","messages","prophetic","prayers","churches","evangelist","help-the-poor","support"];
         var nav = document.getElementById("site-nav");
         function pageFromHash() {
           var hash = (window.location.hash || "").replace(/^#/, "");
@@ -3425,9 +3742,11 @@
         var readerStatus = document.getElementById("reader-status");
         var suggestEl = document.getElementById("version-suggest");
         var suggestText = document.getElementById("version-suggest-text");
-        var bibleMode = "scroll";
+        /* Simple Reading is the first and default option; a saved
+           choice (including Scroll Bible) is still remembered. */
+        var bibleMode = "reader";
         try {
-          if (window.localStorage.getItem("jesus-bible-mode") === "reader") bibleMode = "reader";
+          if (window.localStorage.getItem("jesus-bible-mode") === "scroll") bibleMode = "scroll";
         } catch (e) {}
 
         /* Reading streak, kept on this device. */
@@ -4123,6 +4442,68 @@
             T(chosen.noteKey) + ". " + T("summaryOneTime")));
         }
         renderTiers();
+      })();
+    </script>
+    <script>
+      (function () {
+        "use strict";
+        /* ---------- Messages: group / team / DM tabs ----------
+           Messaging is paused on this public copy, like publishing:
+           joining, creating and sending show the paused notice and
+           nothing is saved or submitted. */
+        var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
+        var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-msg-tab]"));
+        if (!tabs.length) return;
+        function selectTab(name, focus) {
+          tabs.forEach(function (tab) {
+            var selected = tab.getAttribute("data-msg-tab") === name;
+            tab.setAttribute("aria-selected", selected ? "true" : "false");
+            tab.tabIndex = selected ? 0 : -1;
+            var panel = document.getElementById(tab.getAttribute("aria-controls"));
+            if (panel) panel.hidden = !selected;
+            if (selected && focus) tab.focus();
+          });
+        }
+        tabs.forEach(function (tab, i) {
+          tab.addEventListener("click", function () {
+            selectTab(tab.getAttribute("data-msg-tab"), false);
+          });
+          tab.addEventListener("keydown", function (event) {
+            var next = null;
+            if (event.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+            else if (event.key === "ArrowLeft") next = tabs[(i + tabs.length - 1) % tabs.length];
+            else if (event.key === "Home") next = tabs[0];
+            else if (event.key === "End") next = tabs[tabs.length - 1];
+            if (next) {
+              event.preventDefault();
+              selectTab(next.getAttribute("data-msg-tab"), true);
+            }
+          });
+        });
+        var toastEl = document.getElementById("toast");
+        var toastTimer = null;
+        function showPaused(panel) {
+          if (panel) {
+            var notice = panel.querySelector(".msg-notice");
+            if (notice) notice.hidden = false;
+          }
+          if (!toastEl) return;
+          toastEl.textContent = T("msgActionPaused");
+          toastEl.classList.add("show");
+          window.clearTimeout(toastTimer);
+          toastTimer = window.setTimeout(function () { toastEl.classList.remove("show"); }, 3400);
+        }
+        document.querySelectorAll("[data-msg-paused]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            showPaused(btn.closest ? btn.closest(".msg-panel") : null);
+          });
+        });
+        function paintAria() {
+          var list = document.getElementById("msg-tabs");
+          if (list) list.setAttribute("aria-label", T("msgTabsAria"));
+        }
+        paintAria();
+        document.addEventListener("jesus-lang", paintAria);
       })();
     </script>
   </body>
