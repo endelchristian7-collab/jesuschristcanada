@@ -21,6 +21,7 @@ const TABLES = {
   comments: 'post_comments',
   conversations: 'conversations',
   messages: 'messages',
+  'support-requests': 'support_requests',
 };
 
 function nowIso() {
@@ -180,6 +181,14 @@ const DDL = {
        text TEXT NOT NULL,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS support_requests (
+       id SERIAL PRIMARY KEY,
+       name TEXT NOT NULL,
+       contact TEXT NOT NULL,
+       need TEXT,
+       message TEXT,
+       created_at TEXT NOT NULL
+     )`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -280,6 +289,14 @@ const DDL = {
        text TEXT NOT NULL,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS support_requests (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       name TEXT NOT NULL,
+       contact TEXT NOT NULL,
+       need TEXT,
+       message TEXT,
+       created_at TEXT NOT NULL
+     )`,
   ],
 };
 
@@ -340,6 +357,16 @@ function buildAdapter(kind, query, runDdl) {
         [id]
       );
       return rows[0] || null;
+    },
+
+    // ---- Support requests (Give and Receive; private, never listed) ----
+    async createSupportRequest({ name, contact, need, message }) {
+      const rows = await query(
+        `INSERT INTO support_requests (name, contact, need, message, created_at)
+         VALUES (?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [name, contact, need, message, nowIso()]
+      );
+      return rows[0];
     },
 
     // ---- Church directory ----

@@ -49,7 +49,8 @@ welcome message from "JESUS platform").
 | POST | `/api/reactions` | `{ post_key, kind: like\|amen\|save, action?: add\|remove }` |
 | GET | `/api/comments?post_key=` | Comments for a post key, oldest first |
 | POST | `/api/comments` | Add comment `{ post_key, author_name?, text, website }` |
-| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`); requires header `x-admin-key` |
+| POST | `/api/support-requests` | Receive-help request `{ name, contact, need?, message?, website }` — private, never listed publicly |
+| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`, `support-requests`); requires header `x-admin-key` |
 
 > **Honeypot note:** every public form includes a hidden field that humans
 > leave empty and bots fill in. It is named `website` on the community,

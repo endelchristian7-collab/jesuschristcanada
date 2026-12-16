@@ -866,6 +866,29 @@ function createApp(db) {
     })
   );
 
+
+  // ---- Support requests (Give and Receive; private) ----
+  app.post(
+    '/api/support-requests',
+    createLimit,
+    honeypot(),
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const name = cleanText(body.name);
+      const contact = cleanText(body.contact);
+      if (name.length < 1 || name.length > 80) {
+        return res.status(400).json({ error: 'Name is required (max 80 characters).' });
+      }
+      if (contact.length < 3 || contact.length > 160) {
+        return res.status(400).json({ error: 'Contact is required so we can reach you.' });
+      }
+      const need = optionalText(body.need, 200);
+      const message = optionalText(body.message, 2000);
+      const created = await db.createSupportRequest({ name, contact, need, message });
+      res.status(201).json({ ok: true, id: created.id, created_at: created.created_at });
+    })
+  );
+
   // ---- Admin moderation ----
   app.delete(
     '/api/admin/:resource/:id',
@@ -879,7 +902,7 @@ function createApp(db) {
         return res.status(401).json({ error: 'Unauthorized.' });
       }
       const { resource } = req.params;
-      if (!['community', 'prayers', 'churches', 'posts', 'portfolios', 'comments', 'conversations', 'messages'].includes(resource)) {
+      if (!['community', 'prayers', 'churches', 'posts', 'portfolios', 'comments', 'conversations', 'messages', 'support-requests'].includes(resource)) {
         return res.status(400).json({ error: 'Unknown resource.' });
       }
       const id = Number.parseInt(req.params.id, 10);
