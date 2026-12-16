@@ -830,6 +830,165 @@
         .embed-facade:hover { transform: none; }
       }
 
+      /* ===== Vertical reels + fullscreen (shared/discovery media) =====
+         Reels and shared videos stand vertical 9:16, centered, at most
+         ~420px wide and 78vh tall; movies, documentaries and long
+         podcast video stand landscape 16:9. Every player carries a
+         fullscreen button; double-tap on the player goes fullscreen. */
+      .embed-stage.vertical, .embed-facade.vertical,
+      .shared-post .embed-facade.vertical {
+        width: min(26.25rem, 100%, calc(78vh * 9 / 16));
+        aspect-ratio: 9 / 16; min-height: 0;
+        margin-left: auto; margin-right: auto;
+      }
+      .embed-stage.landscape, .embed-facade.landscape,
+      .shared-post .embed-facade.landscape {
+        width: 100%; aspect-ratio: 16 / 9; min-height: 0;
+      }
+      .embed-facade.layout-auto, .shared-post .embed-facade.layout-auto {
+        width: min(26.25rem, 100%); aspect-ratio: 4 / 5; min-height: 0;
+        margin-left: auto; margin-right: auto;
+      }
+      .embed-stage.vertical > iframe, .embed-stage.landscape > iframe,
+      .embed-stage.vertical > blockquote, .embed-stage.landscape > blockquote,
+      .embed-stage.vertical > video, .embed-stage.landscape > video {
+        position: absolute; inset: 0;
+        width: 100% !important; height: 100% !important;
+        max-width: none !important; margin: 0 !important; border: 0;
+      }
+      .embed-stage > video.shared-video-file {
+        width: 100%; height: 100%; object-fit: cover; background: #000;
+      }
+      .embed-fullscreen-btn {
+        position: absolute; top: .85rem; right: .85rem; z-index: 4;
+        width: 2.75rem; height: 2.75rem; padding: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(255,255,255,.4); border-radius: 999px;
+        background: rgba(10,12,11,.72); color: #fff; cursor: pointer;
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 6px 20px rgba(0,0,0,.35);
+      }
+      .embed-fullscreen-btn:hover { background: rgba(10,12,11,.92); }
+      .embed-fullscreen-btn.on-facade.vertical {
+        right: calc(50% - min(13.125rem, 50%, 21.9375vh) + .85rem);
+      }
+      .embed-fullscreen-btn.on-facade.layout-auto {
+        right: calc(50% - min(13.125rem, 50%) + .85rem);
+      }
+      .embed-stage:fullscreen, .embed-stage:-webkit-full-screen {
+        width: 100%; height: 100%; max-width: none; max-height: none;
+        aspect-ratio: auto; background: #000; border-radius: 0;
+      }
+      .embed-stage:fullscreen > iframe, .embed-stage:-webkit-full-screen > iframe,
+      .embed-stage:fullscreen > blockquote, .embed-stage:-webkit-full-screen > blockquote,
+      .embed-stage:fullscreen > video, .embed-stage:-webkit-full-screen > video {
+        position: absolute; inset: 0;
+        width: 100% !important; height: 100% !important;
+        max-width: none !important; margin: 0 !important;
+      }
+
+      /* Spotify player + Amazon Music link card */
+      .embed-stage.audio { background: transparent; border-radius: 12px; }
+      .spotify-frame {
+        display: block; width: 100%; border: 0; border-radius: 12px;
+        background: #121212;
+      }
+      .embed-facade.spotify, .shared-post .embed-facade.spotify {
+        width: 100%; aspect-ratio: auto; min-height: 9.5rem;
+        background: linear-gradient(160deg, #1db954, #0b3d20);
+        border-radius: 16px;
+      }
+      .amazon-music-card {
+        display: flex; align-items: center; gap: 1rem; width: 100%;
+        text-align: left; text-decoration: none; color: #fff;
+        background: linear-gradient(160deg, #232f3e, #131921 60%, #0d1117);
+        border-radius: 16px; padding: 1.1rem 1.25rem; min-height: 6.5rem;
+      }
+      .amazon-music-card:hover { filter: brightness(1.12); }
+      .amazon-music-card .embed-play {
+        flex-shrink: 0; width: 3.4rem; height: 3.4rem; border-radius: 999px;
+        background: #ff9900; color: #131921;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .amazon-music-text { min-width: 0; }
+      .amazon-music-title {
+        display: block; font-weight: 700; font-size: 1.05rem; line-height: 1.35;
+      }
+      .amazon-music-sub {
+        display: block; margin-top: .2rem; font-size: .92rem;
+        color: rgba(255,255,255,.82); line-height: 1.45;
+      }
+
+      /* Media categories: filter chips, 4-hour note, category label */
+      button.chip { font-family: var(--font-body); cursor: pointer; }
+      .media-filter-row { margin-top: 1.25rem; }
+      .chip[aria-pressed="true"] {
+        background: var(--text); border-color: var(--text); color: var(--bg);
+      }
+      .media-refresh-note {
+        margin: 1.25rem 0 0; max-width: 46rem; padding: .9rem 1.1rem;
+        border: 1px solid var(--border); border-radius: 16px;
+        background: var(--surface-alt); color: var(--dim);
+        font-size: .98rem; line-height: 1.65;
+      }
+      .media-filter-empty { margin: 1.5rem 0 0; color: var(--dim); font-size: 1rem; }
+      .category-chip {
+        display: inline-flex; align-items: center; margin: 0 0 .7rem;
+        padding: .32rem .8rem; border-radius: 999px;
+        background: var(--accent-soft); color: var(--red);
+        font-size: .8rem; font-weight: 800; letter-spacing: .06em;
+        text-transform: uppercase;
+      }
+
+      /* Christian Books: typographic covers, Endel's book first */
+      .books-grid {
+        display: grid; gap: 1.25rem; margin-top: 1.75rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+      }
+      .book-card {
+        display: flex; flex-direction: column; overflow: hidden;
+        padding: 0 !important; margin-top: 0;
+      }
+      .book-cover {
+        aspect-ratio: 4 / 3; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: .65rem;
+        text-align: center; padding: 1.4rem 1.2rem; color: #fff;
+        background: linear-gradient(160deg, #3a3f3c, #141614);
+      }
+      .book-cover::before {
+        content: ""; width: 2.2rem; height: 2px;
+        background: rgba(255,255,255,.75);
+      }
+      .book-cover-title {
+        font-family: var(--font-serif); font-size: 1.45rem; font-weight: 700;
+        line-height: 1.2;
+      }
+      .book-cover-author {
+        font-size: .8rem; font-weight: 800; letter-spacing: .14em;
+        text-transform: uppercase; opacity: .85;
+      }
+      .book-cover.cover-founder { background: linear-gradient(160deg, #b30d26, #7d0818); }
+      .book-cover.cover-1 { background: linear-gradient(160deg, #1d3557, #0f1e33); }
+      .book-cover.cover-2 { background: linear-gradient(160deg, #1e4634, #0e2a1e); }
+      .book-cover.cover-3 { background: linear-gradient(160deg, #4a2545, #2a1430); }
+      .book-cover.cover-4 { background: linear-gradient(160deg, #7a5210, #4a3208); }
+      .book-cover.cover-5 { background: linear-gradient(160deg, #134e4a, #0a2e2b); }
+      .book-body {
+        display: flex; flex-direction: column; flex: 1;
+        padding: 1.15rem 1.2rem 1.3rem;
+      }
+      .book-body h4 {
+        margin: 0; font-family: var(--font-display); font-size: 1.18rem;
+        line-height: 1.25; color: var(--text);
+      }
+      .book-byline {
+        margin: .4rem 0 0; color: var(--dim); font-size: .94rem; font-weight: 600;
+      }
+      .book-desc {
+        margin: .7rem 0 0; color: var(--dim); font-size: .98rem; line-height: 1.65;
+      }
+      .book-actions { margin-top: auto; padding-top: 1.1rem; }
+
       /* Christian portfolios (Portfolio/About page) */
       .founder-channels { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
       .channel-link {
@@ -1646,9 +1805,9 @@
                     <input class="field js-display-name" id="composer-name" type="text" placeholder="Your name (optional)" autocomplete="name" maxlength="80" />
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="composer-video">Video / reel link</label>
-                    <input class="field" id="composer-video" type="url" inputmode="url" placeholder="Instagram, Facebook, TikTok or YouTube link&hellip;" aria-describedby="composer-video-help" />
-                    <p class="field-help" id="composer-video-help">Paste a reel, short or video link from Instagram, Facebook, TikTok or YouTube — it will play embedded in your post. Facebook and Instagram embeds play only for public posts.</p>
+                    <label class="field-label" for="composer-video">Video, reel or music link</label>
+                    <input class="field" id="composer-video" type="url" inputmode="url" placeholder="Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music link&hellip;" aria-describedby="composer-video-help" />
+                    <p class="field-help" id="composer-video-help">Paste a reel, short or video link from Instagram, Facebook, TikTok or YouTube, or a Spotify or Amazon Music link — it will play embedded in your post. Facebook and Instagram embeds play only for public posts.</p>
                   </div>
                 </div>
                 <div class="field-group">
@@ -2073,8 +2232,8 @@
               <input class="hp-field" id="portfolio-company" name="company" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
               <div class="field-group">
                 <label class="field-label" for="portfolio-featured">Featured content links (optional)</label>
-                <textarea class="field" id="portfolio-featured" rows="3" placeholder="One reel, short or video link per line — Instagram, Facebook, TikTok or YouTube&hellip;" aria-describedby="portfolio-featured-help"></textarea>
-                <p class="field-help" id="portfolio-featured-help">Featured links will play embedded in your portfolio, automatically when in view. Facebook and Instagram embeds play only for public posts.</p>
+                <textarea class="field" id="portfolio-featured" rows="3" placeholder="One reel, short, video or music link per line — Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music&hellip;" aria-describedby="portfolio-featured-help"></textarea>
+                <p class="field-help" id="portfolio-featured-help">Featured links will play embedded in your portfolio, automatically when in view — reels and videos vertical with full screen, Spotify and Amazon Music included. Facebook and Instagram embeds play only for public posts.</p>
               </div>
             </div>
             <div class="portfolio-actions">
@@ -2171,14 +2330,94 @@
             <span class="chip">Documentaries</span>
             <span class="chip">Movies</span>
           </div>
-          <article class="card media-item">
-            <p class="media-kind">Book</p>
-            <h3 lang="fr">Jésus, révélation de la connaissance de Dieu</h3>
-            <p class="media-byline">by Endel E Christian Achelus</p>
-            <div class="media-actions">
-              <a class="btn btn-ghost" href="https://share.google/WkhPDD7YIzfEFUOED" target="_blank" rel="noreferrer">Open ↗</a>
-            </div>
-          </article>
+          <h3 class="subhead" data-i18n="christianBooks">Christian Books</h3>
+          <p class="reels-lede" data-i18n="booksLede">Books that feed the faith — Endel&rsquo;s book first, then beloved Christian classics to read free.</p>
+          <div class="books-grid" id="books-grid">
+            <article class="card book-card">
+              <div class="book-cover cover-founder" aria-hidden="true">
+                <span class="book-cover-title" lang="fr">Jésus, révélation de la connaissance de Dieu</span>
+                <span class="book-cover-author">Endel E Christian Achelus</span>
+              </div>
+              <div class="book-body">
+                <h4 lang="fr">Jésus, révélation de la connaissance de Dieu</h4>
+                <p class="book-byline">by Endel E Christian Achelus</p>
+                <p class="book-desc">A revelation of the knowledge of God — Endel&rsquo;s book pointing hearts to Jesus Christ.</p>
+                <div class="book-actions">
+                  <a class="btn btn-ghost" href="https://share.google/WkhPDD7YIzfEFUOED" target="_blank" rel="noreferrer">Open ↗</a>
+                </div>
+              </div>
+            </article>
+            <article class="card book-card">
+              <div class="book-cover cover-1" aria-hidden="true">
+                <span class="book-cover-title">The Pilgrim&rsquo;s Progress</span>
+                <span class="book-cover-author">John Bunyan</span>
+              </div>
+              <div class="book-body">
+                <h4>The Pilgrim&rsquo;s Progress</h4>
+                <p class="book-byline">by John Bunyan</p>
+                <p class="book-desc">John Bunyan&rsquo;s beloved allegory of Christian&rsquo;s journey from the City of Destruction to the Celestial City.</p>
+                <div class="book-actions">
+                  <a class="btn btn-ghost" href="https://www.gutenberg.org/ebooks/131" target="_blank" rel="noreferrer">Read ↗</a>
+                </div>
+              </div>
+            </article>
+            <article class="card book-card">
+              <div class="book-cover cover-2" aria-hidden="true">
+                <span class="book-cover-title">The Imitation of Christ</span>
+                <span class="book-cover-author">Thomas à Kempis</span>
+              </div>
+              <div class="book-body">
+                <h4>The Imitation of Christ</h4>
+                <p class="book-byline">by Thomas à Kempis</p>
+                <p class="book-desc">Thomas à Kempis&rsquo;s timeless guide to following Jesus in humility, prayer and devotion.</p>
+                <div class="book-actions">
+                  <a class="btn btn-ghost" href="https://www.gutenberg.org/ebooks/1653" target="_blank" rel="noreferrer">Read ↗</a>
+                </div>
+              </div>
+            </article>
+            <article class="card book-card">
+              <div class="book-cover cover-3" aria-hidden="true">
+                <span class="book-cover-title">Morning and Evening</span>
+                <span class="book-cover-author">Charles Spurgeon</span>
+              </div>
+              <div class="book-body">
+                <h4>Morning and Evening</h4>
+                <p class="book-byline">by Charles Spurgeon</p>
+                <p class="book-desc">Charles Spurgeon&rsquo;s daily devotions — a word of Scripture and encouragement for every morning and evening.</p>
+                <div class="book-actions">
+                  <a class="btn btn-ghost" href="https://ccel.org/ccel/spurgeon/morn_eve.html" target="_blank" rel="noreferrer">Read ↗</a>
+                </div>
+              </div>
+            </article>
+            <article class="card book-card">
+              <div class="book-cover cover-4" aria-hidden="true">
+                <span class="book-cover-title">The Practice of the Presence of God</span>
+                <span class="book-cover-author">Brother Lawrence</span>
+              </div>
+              <div class="book-body">
+                <h4>The Practice of the Presence of God</h4>
+                <p class="book-byline">by Brother Lawrence</p>
+                <p class="book-desc">Brother Lawrence&rsquo;s simple, profound way of walking with God in every moment of the day.</p>
+                <div class="book-actions">
+                  <a class="btn btn-ghost" href="https://www.gutenberg.org/ebooks/5657" target="_blank" rel="noreferrer">Read ↗</a>
+                </div>
+              </div>
+            </article>
+            <article class="card book-card">
+              <div class="book-cover cover-5" aria-hidden="true">
+                <span class="book-cover-title">Confessions</span>
+                <span class="book-cover-author">Augustine</span>
+              </div>
+              <div class="book-body">
+                <h4>Confessions</h4>
+                <p class="book-byline">by Augustine</p>
+                <p class="book-desc">Augustine&rsquo;s honest story of a restless heart finding its rest in God.</p>
+                <div class="book-actions">
+                  <a class="btn btn-ghost" href="https://www.gutenberg.org/ebooks/3296" target="_blank" rel="noreferrer">Read ↗</a>
+                </div>
+              </div>
+            </article>
+          </div>
           <h3 class="subhead">Reels &amp; Videos</h3>
           <p class="reels-lede">Christian reels, shorts and videos from Endel&rsquo;s channels — and media shared on the platform, displayed and played right here.</p>
           <div class="platform-grid">
@@ -2229,6 +2468,18 @@
           </div>
           <h3 class="subhead" data-i18n="sharedMedia">Shared Media</h3>
           <p class="reels-lede" data-i18n="sharedGalleryLede">Pictures, reels and videos shared on the platform stay live here — videos play automatically when in view, without leaving JESUS.</p>
+          <p class="media-refresh-note" data-i18n="mediaRefreshNote">Discovered Christian content is refreshed every 4 hours — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.</p>
+          <div class="chip-row media-filter-row" id="media-filter-row" role="group" aria-label="Filter shared media by category">
+            <button type="button" class="chip" data-media-category="all" data-i18n="catAll" aria-pressed="true">All</button>
+            <button type="button" class="chip" data-media-category="faith" data-i18n="catFaith" aria-pressed="false">Faith</button>
+            <button type="button" class="chip" data-media-category="encouragement" data-i18n="catEncouragement" aria-pressed="false">Encouragement</button>
+            <button type="button" class="chip" data-media-category="prophetic" data-i18n="catProphetic" aria-pressed="false">Prophetic</button>
+            <button type="button" class="chip" data-media-category="worship" data-i18n="catWorship" aria-pressed="false">Worship</button>
+            <button type="button" class="chip" data-media-category="podcast" data-i18n="catPodcast" aria-pressed="false">Podcast</button>
+            <button type="button" class="chip" data-media-category="movie" data-i18n="catMovies" aria-pressed="false">Christian Movies</button>
+            <button type="button" class="chip" data-media-category="documentary" data-i18n="catDocumentaries" aria-pressed="false">Documentaries</button>
+          </div>
+          <p class="media-filter-empty" id="media-filter-empty" data-i18n="mediaFilterEmpty" hidden>No shared media in this category yet — new Christian content is discovered every 4 hours.</p>
           <p class="api-status" id="media-api-status" role="status" hidden></p>
           <div class="shared-gallery" id="media-shared-gallery">
             <article class="card roomy blog-post shared-post" data-shared-post data-post-id="shared-endel-instagram-reel-2026-12-16" data-author="Endel" data-iso="2026-12-16" data-media-url="https://www.instagram.com/reel/DgcZa8wsVdp/">
@@ -2796,17 +3047,17 @@
           pubPausedTitle: ["Publishing is open","La publication est ouverte","La publicación está abierta","A publicação está aberta"],
           pubPausedText: ["Share a word, picture or video with the family — it will stand live in the Feed.","Partagez une parole, une image ou une vidéo avec la famille — elle paraîtra en direct dans le fil.","Comparte una palabra, imagen o video con la familia: aparecerá en Inicio.","Partilhe uma palavra, imagem ou vídeo com a família — aparecerá no Feed."],
           nameOpt: ["Name (optional)","Nom (facultatif)","Nombre (opcional)","Nome (opcional)"],
-          videoLink: ["Video / reel link","Lien vidéo / reel","Enlace de video / reel","Link de vídeo / reel"],
-          videoHelp: ["Paste a reel, short or video link from Instagram, Facebook, TikTok or YouTube — it will play embedded in your post. Facebook and Instagram embeds play only for public posts.",
-            "Collez un lien de reel, de short ou de vidéo d’Instagram, Facebook, TikTok ou YouTube — il jouera intégré à votre publication. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
-            "Pega un enlace de reel, short o video de Instagram, Facebook, TikTok o YouTube: se reproducirá integrado en tu publicación. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
-            "Cole um link de reel, short ou vídeo do Instagram, Facebook, TikTok ou YouTube — ele tocará incorporado na sua publicação. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          videoLink: ["Video, reel or music link","Lien vidéo, reel ou musique","Enlace de video, reel o música","Link de vídeo, reel ou música"],
+          videoHelp: ["Paste a reel, short or video link from Instagram, Facebook, TikTok or YouTube, or a Spotify or Amazon Music link — it will play embedded in your post. Facebook and Instagram embeds play only for public posts.",
+            "Collez un lien de reel, de short ou de vidéo d’Instagram, Facebook, TikTok ou YouTube, ou un lien Spotify ou Amazon Music — il jouera intégré à votre publication. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Pega un enlace de reel, short o video de Instagram, Facebook, TikTok o YouTube, o un enlace de Spotify o Amazon Music: se reproducirá integrado en tu publicación. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "Cole um link de reel, short ou vídeo do Instagram, Facebook, TikTok ou YouTube, ou um link do Spotify ou Amazon Music — ele tocará incorporado na sua publicação. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
           yourWord: ["Your word","Votre parole","Tu palabra","A sua palavra"],
           picture: ["Picture","Image","Imagen","Imagem"],
           publish: ["Publish","Publier","Publicar","Publicar"],
           pubSoonNote: ["Your post will appear in the Feed, Community and Christian Media.","Votre publication apparaîtra dans le fil, la communauté et les médias chrétiens.","Tu publicación aparecerá en Inicio, Comunidad y Medios cristianos.","A sua publicação aparecerá no Feed, na Comunidade e na Mídia cristã."],
           phNameOpt: ["Your name (optional)","Votre nom (facultatif)","Tu nombre (opcional)","O seu nome (opcional)"],
-          phVideo: ["Instagram, Facebook, TikTok or YouTube link…","Lien Instagram, Facebook, TikTok ou YouTube…","Enlace de Instagram, Facebook, TikTok o YouTube…","Link do Instagram, Facebook, TikTok ou YouTube…"],
+          phVideo: ["Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music link…","Lien Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…","Enlace de Instagram, Facebook, TikTok, YouTube, Spotify o Amazon Music…","Link do Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…"],
           dailyVerseBlog: ["Shared Media, Daily Verse & Blog","Médias partagés, verset du jour et blogue","Medios compartidos, versículo diario y blog","Mídia partilhada, versículo diário e blog"],
           feedLede: ["Shared media, daily verses and blog posts together, newest first — all history kept.","Les médias partagés, les versets du jour et les articles de blogue ensemble, du plus récent au plus ancien — tout l’historique est conservé.","Medios compartidos, versículos diarios y artículos del blog juntos, del más reciente al más antiguo: todo el historial se conserva.","Mídia partilhada, versículos diários e artigos do blog juntos, do mais recente ao mais antigo — todo o histórico é guardado."],
           verseOfDay: ["Verse of the Day","Verset du jour","Versículo del día","Versículo do dia"],
@@ -2913,14 +3164,14 @@
           shortBio: ["Short bio / testimony","Courte bio / témoignage","Bio corta / testimonio","Bio curta / testemunho"],
           personalWebsite: ["Personal website","Site web personnel","Sitio web personal","Site pessoal"],
           featuredLinks: ["Featured content links (optional)","Liens de contenu en vedette (facultatif)","Enlaces de contenido destacado (opcional)","Links de conteúdo em destaque (opcional)"],
-          featuredHelp: ["Featured links will play embedded in your portfolio, automatically when in view. Facebook and Instagram embeds play only for public posts.",
-            "Les liens en vedette joueront intégrés à votre portfolio, automatiquement quand ils sont visibles. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
-            "Los enlaces destacados se reproducirán integrados en tu portafolio, automáticamente cuando estén visibles. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
-            "Os links em destaque tocarão incorporados no seu portfólio, automaticamente quando visíveis. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
+          featuredHelp: ["Featured links will play embedded in your portfolio, automatically when in view — reels and videos vertical with full screen, Spotify and Amazon Music included. Facebook and Instagram embeds play only for public posts.",
+            "Les liens en vedette joueront intégrés à votre portfolio, automatiquement quand ils sont visibles — reels et vidéos à la verticale avec plein écran, Spotify et Amazon Music inclus. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques.",
+            "Los enlaces destacados se reproducirán integrados en tu portafolio, automáticamente cuando estén visibles: reels y videos verticales con pantalla completa, Spotify y Amazon Music incluidos. Las integraciones de Facebook e Instagram solo funcionan con publicaciones públicas.",
+            "Os links em destaque tocarão incorporados no seu portfólio, automaticamente quando visíveis — reels e vídeos na vertical com ecrã inteiro, Spotify e Amazon Music incluídos. As incorporações do Facebook e do Instagram só funcionam para publicações públicas."],
           createMyPortfolio: ["Create my portfolio","Créer mon portfolio","Crear mi portafolio","Criar o meu portfólio"],
           phYourName: ["Your name","Votre nom","Tu nombre","O seu nome"],
           phBio: ["Tell the family who you are and what Jesus has done in your life…","Dites à la famille qui vous êtes et ce que Jésus a fait dans votre vie…","Cuéntale a la familia quién eres y lo que Jesús ha hecho en tu vida…","Diga à família quem é e o que Jesus fez na sua vida…"],
-          phFeatured: ["One reel, short or video link per line — Instagram, Facebook, TikTok or YouTube…","Un lien de reel, short ou vidéo par ligne — Instagram, Facebook, TikTok ou YouTube…","Un enlace de reel, short o video por línea: Instagram, Facebook, TikTok o YouTube…","Um link de reel, short ou vídeo por linha — Instagram, Facebook, TikTok ou YouTube…"],
+          phFeatured: ["One reel, short, video or music link per line — Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music…","Un lien de reel, short, vidéo ou musique par ligne — Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…","Un enlace de reel, short, video o música por línea: Instagram, Facebook, TikTok, YouTube, Spotify o Amazon Music…","Um link de reel, short, vídeo ou música por linha — Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…"],
           linkComingSoon: ["Link coming soon","Lien à venir bientôt","Enlace próximamente","Link em breve"],
           reflections: ["Reflections & Teaching","Réflexions et enseignement","Reflexiones y enseñanza","Reflexões e ensino"],
           blogLede: ["Articles, devotionals and updates from the ministry.","Articles, dévotions et nouvelles du ministère.","Artículos, devocionales y novedades del ministerio.","Artigos, devocionais e novidades do ministério."],
@@ -3269,7 +3520,36 @@
           outreachTitle: ["Share an outreach report or testimony","Partager un rapport d’évangélisation ou un témoignage","Comparte un informe de alcance o un testimonio","Partilhe um relatório de evangelismo ou um testemunho"],
           outreachText: ["Reports and testimonies from the field are welcome here. Share yours with the family in the Feed, with pictures or video.","Les rapports et témoignages du terrain sont bienvenus ici. Partagez le vôtre avec la famille dans le fil, avec des images ou une vidéo.","Los informes y testimonios del campo son bienvenidos aquí. Comparte el tuyo con la familia en Inicio, con imágenes o video.","Relatórios e testemunhos do campo são bem-vindos aqui. Partilhe o seu com a família no Feed, com imagens ou vídeo."],
           websiteLabel: ["Website","Site web","Sitio web","Site"],
-          blogLabel: ["Blog","Blogue","Blog","Blog"]
+          blogLabel: ["Blog","Blogue","Blog","Blog"],
+          fullscreen: ["Full screen","Plein écran","Pantalla completa","Ecrã inteiro"],
+          embedMusic: ["music","musique","música","música"],
+          embedPodcast: ["podcast","balado","pódcast","podcast"],
+          embedListenHere: ["Tap play to listen here.","Touchez Lire pour écouter ici même.","Toca reproducir para escuchar aquí mismo.","Toque em reproduzir para ouvir aqui mesmo."],
+          amazonListen: ["Listen on Amazon Music","Écouter sur Amazon Music","Escuchar en Amazon Music","Ouvir no Amazon Music"],
+          amazonSub: ["Tap to play on Amazon Music ↗","Touchez pour écouter sur Amazon Music ↗","Toca para reproducir en Amazon Music ↗","Toque para ouvir no Amazon Music ↗"],
+          catAll: ["All","Tous","Todo","Tudo"],
+          catFaith: ["Faith","Foi","Fe","Fé"],
+          catEncouragement: ["Encouragement","Encouragement","Ánimo","Encorajamento"],
+          catProphetic: ["Prophetic","Prophétique","Profético","Profético"],
+          catWorship: ["Worship","Louange","Adoración","Adoração"],
+          catPodcast: ["Podcast","Balado","Pódcast","Podcast"],
+          catMovies: ["Christian Movies","Films chrétiens","Películas cristianas","Filmes cristãos"],
+          catDocumentaries: ["Documentaries","Documentaires","Documentales","Documentários"],
+          mediaRefreshNote: ["Discovered Christian content is refreshed every 4 hours — faith, words of encouragement, prophetic Christian words, worship songs, Christian podcasts, Christian movies and documentaries from YouTube, Instagram, TikTok, Facebook, Spotify and Amazon Music.",
+            "Le contenu chrétien découvert est renouvelé toutes les 4 heures — foi, paroles d’encouragement, paroles chrétiennes prophétiques, chants de louange, balados chrétiens, films chrétiens et documentaires de YouTube, Instagram, TikTok, Facebook, Spotify et Amazon Music.",
+            "El contenido cristiano descubierto se renueva cada 4 horas: fe, palabras de ánimo, palabras cristianas proféticas, canciones de adoración, pódcasts cristianos, películas cristianas y documentales de YouTube, Instagram, TikTok, Facebook, Spotify y Amazon Music.",
+            "O conteúdo cristão descoberto é renovado a cada 4 horas — fé, palavras de encorajamento, palavras cristãs proféticas, cânticos de adoração, podcasts cristãos, filmes cristãos e documentários do YouTube, Instagram, TikTok, Facebook, Spotify e Amazon Music."],
+          mediaFilterEmpty: ["No shared media in this category yet — new Christian content is discovered every 4 hours.",
+            "Aucun média partagé dans cette catégorie pour le moment — du nouveau contenu chrétien est découvert toutes les 4 heures.",
+            "Aún no hay medios compartidos en esta categoría: se descubre nuevo contenido cristiano cada 4 horas.",
+            "Ainda não há mídia partilhada nesta categoria — novo conteúdo cristão é descoberto a cada 4 horas."],
+          christianBooks: ["Christian Books","Livres chrétiens","Libros cristianos","Livros cristãos"],
+          booksLede: ["Books that feed the faith — Endel’s book first, then beloved Christian classics to read free.",
+            "Des livres qui nourrissent la foi — le livre d’Endel d’abord, puis des classiques chrétiens bien-aimés à lire gratuitement.",
+            "Libros que alimentan la fe: primero el libro de Endel, luego clásicos cristianos amados para leer gratis.",
+            "Livros que alimentam a fé — primeiro o livro do Endel, depois clássicos cristãos amados para ler gratuitamente."],
+          bookRead: ["Read ↗","Lire ↗","Leer ↗","Ler ↗"],
+          bylinePrefix: ["by {a}","par {a}","por {a}","por {a}"]
         };
         var LANGS = ["en", "fr", "es", "pt"];
         var LOCALES = { en: "en-CA", fr: "fr-CA", es: "es", pt: "pt-BR" };
@@ -3502,7 +3782,14 @@
            - Performance: only near-viewport media loads or plays;
              far-away controllable players (YouTube/Vimeo/video file)
              are unloaded back to their facade.
-           - prefers-reduced-motion: no autoplay — tap to play. */
+           - prefers-reduced-motion: no autoplay — tap to play.
+           - Reels and shared videos stand VERTICAL 9:16 (max ~420px,
+             78vh, centered); movies, documentaries and long podcast
+             video (post category) stand landscape 16:9. Every player
+             has a fullscreen button and double-tap goes fullscreen.
+           - Spotify links play in the open.spotify.com/embed player
+             (episode/show = Podcast category); Amazon Music links
+             stand as a clear play/link card opening Amazon Music. */
         var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
         var reducedMotionQuery = window.matchMedia ?
           window.matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -3543,33 +3830,33 @@
             return { platform: "Picture", kind: "picture", vertical: false, url: url.href };
           }
           if (/\.(?:mp4|webm|mov|m4v|ogv)$/i.test(path)) {
-            return { platform: "Video", kind: "video-file", vertical: false, url: url.href };
+            return { platform: "Video", kind: "video-file", vertical: true, url: url.href };
           }
           if (host === "youtube.com" || host === "youtube-nocookie.com") {
             match = path.match(/^\/(?:shorts|live|embed|v)\/([A-Za-z0-9_-]{6,})/) ||
                     (path === "/watch" ? [null, url.searchParams.get("v")] : null);
             if (match && match[1]) return { platform: "YouTube", kind: "youtube", id: match[1],
-              vertical: path.indexOf("/shorts/") === 0, url: url.href };
+              vertical: true, reel: path.indexOf("/shorts/") === 0, url: url.href };
           }
           if (host === "youtu.be") {
             match = path.match(/^\/([A-Za-z0-9_-]{6,})/);
-            if (match) return { platform: "YouTube", kind: "youtube", id: match[1], vertical: false, url: url.href };
+            if (match) return { platform: "YouTube", kind: "youtube", id: match[1], vertical: true, url: url.href };
           }
           if (host === "vimeo.com" || host === "player.vimeo.com") {
             match = path.match(/^\/(?:video\/)?(\d+)/);
             if (match) return { platform: "Vimeo", kind: "vimeo", id: match[1],
-              hash: url.searchParams.get("h") || "", vertical: false, url: url.href };
+              hash: url.searchParams.get("h") || "", vertical: true, url: url.href };
           }
           if (host === "instagram.com" || host === "instagr.am") {
             match = path.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
             if (match) return { platform: "Instagram", kind: "instagram", id: match[1],
               mediaType: /^\/p\//.test(path) ? "picture" : "reel",
-              vertical: true, url: url.href };
+              reel: !/^\/p\//.test(path), vertical: true, url: url.href };
           }
           if (host === "facebook.com" || host === "fb.watch" || host === "fb.com") {
             if (host === "fb.watch" || /\/(?:videos?|reel|watch|share\/v)\b/.test(path) || url.searchParams.get("v")) {
               return { platform: "Facebook", kind: "facebook", mediaType: "video",
-                vertical: /\/reel\b/.test(path), url: url.href };
+                reel: /\/reel\b/.test(path), vertical: true, url: url.href };
             }
             if (/\/(?:photo|photos|posts|permalink|story\.php|share\/p)\b/.test(path) ||
                 url.searchParams.get("story_fbid") || url.searchParams.get("fbid")) {
@@ -3581,7 +3868,23 @@
             match = path.match(/\/(?:video|photo)\/(\d+)/);
             return { platform: "TikTok", kind: "tiktok", id: match ? match[1] : null,
               mediaType: /\/photo\//.test(path) ? "picture" : "reel",
-              vertical: true, url: url.href };
+              reel: !/\/photo\//.test(path), vertical: true, url: url.href };
+          }
+          if (host === "open.spotify.com" || host === "spotify.com") {
+            match = path.match(/^\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode|show)\/([A-Za-z0-9]+)/);
+            if (match) return { platform: "Spotify", kind: "spotify",
+              spotifyType: match[1], id: match[2],
+              mediaType: (match[1] === "episode" || match[1] === "show") ? "podcast" : "music",
+              vertical: false, url: url.href };
+          }
+          if (host === "spotify.link" || host === "spotify.app.link") {
+            return { platform: "Spotify", kind: "spotify", spotifyType: "track",
+              id: null, mediaType: "music", vertical: false, url: url.href };
+          }
+          if (/^music\.amazon\.[a-z.]+$/.test(host) ||
+              (/(^|\.)amazon\.[a-z.]+$/.test(host) && /\/music(\/|$)/.test(path))) {
+            return { platform: "Amazon Music", kind: "amazon-music",
+              mediaType: "music", vertical: false, url: url.href };
           }
           return null;
         }
@@ -3598,14 +3901,169 @@
             info.kind === "video-file");
         }
         function opensOut(info) {
-          return info.kind === "tiktok" && !info.id;
+          return (info.kind === "tiktok" || info.kind === "spotify") && !info.id;
         }
-        /* Instagram/Facebook/TikTok: once mounted, always displayed —
-           never unmounted or unloaded, however far the reader scrolls. */
+        /* Instagram/Facebook/TikTok/Spotify: once mounted, always
+           displayed — never unmounted or unloaded, however far the
+           reader scrolls. */
         function isAlwaysDisplayed(info) {
           return !!info && !opensOut(info) &&
             (info.kind === "instagram" || info.kind === "facebook" ||
-             info.kind === "tiktok");
+             info.kind === "tiktok" || info.kind === "spotify");
+        }
+        /* ---------- Media categories (4-hour discovery feed) ----------
+           faith, encouragement, prophetic, worship, podcast, movie,
+           documentary. Movies, documentaries and long podcast video
+           stand landscape 16:9; everything else shared stands
+           vertical 9:16. Spotify episode/show is Podcast. */
+        var CATEGORY_ALIASES = {
+          "movies": "movie", "film": "movie", "films": "movie",
+          "christian-movie": "movie", "christian-movies": "movie",
+          "documentaries": "documentary", "docs": "documentary",
+          "podcasts": "podcast", "christian-podcast": "podcast",
+          "christian-podcasts": "podcast",
+          "prophetic-word": "prophetic", "prophetic-words": "prophetic",
+          "prophecy": "prophetic",
+          "encouragements": "encouragement",
+          "word-of-encouragement": "encouragement",
+          "words-of-encouragement": "encouragement",
+          "worship-song": "worship", "worship-songs": "worship",
+          "worship-music": "worship", "music": "worship",
+          "song": "worship", "songs": "worship"
+        };
+        function normalizeCategory(raw) {
+          if (!raw) return "";
+          var slug = String(raw).toLowerCase().trim()
+            .replace(/[\s_]+/g, "-").replace(/[^a-z0-9-]/g, "")
+            .replace(/-+/g, "-").replace(/^-|-$/g, "");
+          return CATEGORY_ALIASES[slug] || slug;
+        }
+        var CATEGORY_KEYS = {
+          faith: "catFaith", encouragement: "catEncouragement",
+          prophetic: "catProphetic", worship: "catWorship",
+          podcast: "catPodcast", movie: "catMovies",
+          documentary: "catDocumentaries"
+        };
+        function categoryLabel(raw) {
+          var cat = normalizeCategory(raw);
+          if (!cat) return "";
+          if (CATEGORY_KEYS[cat]) return T(CATEGORY_KEYS[cat]);
+          return cat.split("-").map(function (word) {
+            return word.charAt(0).toUpperCase() + word.slice(1);
+          }).join(" ");
+        }
+        function layoutFor(info, category) {
+          if (info.kind === "spotify") return "audio";
+          if (info.kind === "amazon-music") return "link";
+          if (info.kind === "picture") return "picture";
+          if (info.mediaType === "picture" || info.mediaType === "post") return "auto";
+          if (category === "movie" || category === "documentary" ||
+              category === "podcast") return "landscape";
+          return "vertical";
+        }
+        function stageClass(info) {
+          return "embed-stage layout-" + info.layout +
+            (info.layout === "vertical" ? " vertical" :
+             info.layout === "landscape" ? " landscape" :
+             info.layout === "audio" ? " audio" : "");
+        }
+        /* ---------- Fullscreen: button on every player, double-tap too ---------- */
+        function fullscreenIcon() {
+          return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+        }
+        function goFullscreen(state) {
+          if (document.fullscreenElement || document.webkitFullscreenElement) {
+            if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            return;
+          }
+          /* Going fullscreen is a tap to watch: sound on for players
+             we control. */
+          if (isControllable(state.info) && !state.sound) {
+            state.sound = true;
+            state.userPlaying = true;
+            state.userTapped = true;
+            muteOthers(state);
+            updatePill(state);
+            applyPlayback(state);
+            if (state.video) state.video.controls = true;
+          }
+          function fallback() {
+            /* iOS Safari: only the video element itself can go
+               fullscreen; iframes get their own request as a last try. */
+            if (state.video && state.video.webkitEnterFullscreen) {
+              try { state.video.webkitEnterFullscreen(); return; } catch (e) {}
+            }
+            var el2 = state.frame || state.video;
+            if (el2 && el2.requestFullscreen) {
+              try {
+                var r = el2.requestFullscreen();
+                if (r && r.catch) r.catch(function () {});
+              } catch (e) {}
+            } else if (el2 && el2.webkitRequestFullscreen) {
+              try { el2.webkitRequestFullscreen(); } catch (e) {}
+            }
+          }
+          var target = state.stage || state.video || state.frame;
+          if (target && target.requestFullscreen) {
+            try {
+              var req = target.requestFullscreen();
+              if (req && req.catch) req.catch(fallback);
+            } catch (e) { fallback(); }
+          } else if (target && target.webkitRequestFullscreen) {
+            try { target.webkitRequestFullscreen(); } catch (e) { fallback(); }
+          } else {
+            fallback();
+          }
+        }
+        function buildFullscreenBtn(state, onFacade) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "embed-fullscreen-btn" + (onFacade ? " on-facade" : "") +
+            (state.info.layout === "vertical" ? " vertical" :
+             state.info.layout === "auto" ? " layout-auto" : "");
+          btn.innerHTML = fullscreenIcon();
+          btn.setAttribute("aria-label", T("fullscreen"));
+          btn.title = T("fullscreen");
+          btn.addEventListener("click", function (event) {
+            event.stopPropagation();
+            event.preventDefault();
+            if (!state.mounted) activate(state, { user: true, sound: true });
+            goFullscreen(state);
+          });
+          state.fsBtn = btn;
+          return btn;
+        }
+        /* Amazon Music: a clear play/link card opening Amazon Music. */
+        function buildAmazonCard(state) {
+          var info = state.info;
+          var card = document.createElement("a");
+          card.className = "amazon-music-card";
+          card.href = info.url;
+          card.target = "_blank";
+          card.rel = "noreferrer";
+          var play = document.createElement("span");
+          play.className = "embed-play";
+          play.setAttribute("aria-hidden", "true");
+          play.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+          var text = document.createElement("span");
+          text.className = "amazon-music-text";
+          var label = document.createElement("span");
+          label.className = "embed-platform-label";
+          label.style.marginBottom = ".45rem";
+          label.textContent = info.platform;
+          var title = document.createElement("span");
+          title.className = "amazon-music-title";
+          title.textContent = state.title || T("amazonListen");
+          var sub = document.createElement("span");
+          sub.className = "amazon-music-sub";
+          sub.textContent = T("amazonSub");
+          text.appendChild(label);
+          text.appendChild(title);
+          text.appendChild(sub);
+          card.appendChild(play);
+          card.appendChild(text);
+          return card;
         }
         function posterUrl(state) {
           if (state.poster) return state.poster;
@@ -3623,10 +4081,15 @@
         function embedTitle(state) {
           if (state.title) return state.title;
           var info = state.info;
+          if (info.kind === "spotify") {
+            return T("embedPlay") + " Spotify " +
+              T(info.mediaType === "podcast" ? "embedPodcast" : "embedMusic");
+          }
+          if (info.kind === "amazon-music") return T("amazonListen");
           var isPicture = info.mediaType === "picture" || info.mediaType === "post";
           var nounKey = info.mediaType === "picture" ? "embedPicture" :
             info.mediaType === "post" ? "embedPost" :
-            info.vertical ? "embedReel" : "embedVideo";
+            info.reel ? "embedReel" : "embedVideo";
           return info.kind === "video-file"
             ? T("embedPlay") + " " + T("embedVideo")
             : T(opensOut(info) ? "embedOpen" : isPicture ? "embedView" : "embedPlay") +
@@ -3692,10 +4155,14 @@
           container.innerHTML = "";
           state.mounted = false;
           state.stage = null; state.frame = null; state.video = null; state.pill = null;
+          state.fsBtn = null;
           var facade = document.createElement("button");
           facade.type = "button";
-          facade.className = "embed-facade " + info.kind + (info.vertical ? " vertical" : "");
-          facade.setAttribute("aria-label", T("playAria", { p: info.platform }));
+          facade.className = "embed-facade " + info.kind + " layout-" + info.layout +
+            (info.layout === "vertical" ? " vertical" :
+             info.layout === "landscape" ? " landscape" : "");
+          facade.setAttribute("aria-label", info.kind === "spotify"
+            ? embedTitle(state) : T("playAria", { p: info.platform }));
           var facadePoster = posterUrl(state);
           if (facadePoster) {
             var thumb = document.createElement("img");
@@ -3728,7 +4195,10 @@
           title.textContent = embedTitle(state);
           var sub = document.createElement("span");
           sub.className = "embed-facade-sub";
-          sub.textContent = (out ? T("embedShortLink") :
+          sub.textContent = (out
+            ? (info.kind === "spotify" ? T("openOn", { p: info.platform })
+                                       : T("embedShortLink")) :
+            info.kind === "spotify" ? T("embedListenHere") :
             isPicture ? T("embedViewHere") :
             reducedMotion() ? T("embedTapToPlay") : T("embedLoads")) +
             (info.kind === "instagram" || info.kind === "facebook" ? T("embedPublic") : "");
@@ -3746,6 +4216,9 @@
             activate(state, { user: true, sound: true });
           });
           container.appendChild(facade);
+          if (isVideo(info) && !out) {
+            container.appendChild(buildFullscreenBtn(state, true));
+          }
           setDataset(state, out ? "opens-out" :
             reducedMotion() ? "tap-to-play" : "waiting-in-view");
         }
@@ -3756,7 +4229,8 @@
              displayed even before — or entirely without — the platform
              player. */
           var info = state.info;
-          if (!isAlwaysDisplayed(info)) return;
+          if (info.kind !== "instagram" && info.kind !== "facebook" &&
+              info.kind !== "tiktok") return;
           var url = posterUrl(state);
           if (url) {
             var img = document.createElement("img");
@@ -3881,16 +4355,16 @@
           state.userTapped = !!(opts && opts.user);
           state.sound = !!(opts && opts.sound) && isControllable(info);
           var stage = document.createElement("div");
-          stage.className = "embed-stage" + (info.vertical ? " vertical" : "");
+          stage.className = stageClass(info);
           stage.setAttribute("data-kind", info.kind);
           state.stage = stage;
-          state.frame = null; state.video = null; state.pill = null;
+          state.frame = null; state.video = null; state.pill = null; state.fsBtn = null;
           state.playerReady = false; state.frameLoaded = false;
           state.retryCount = 0;
           buildPosterLayer(state, stage);
           if (info.kind === "youtube" || info.kind === "vimeo" || info.kind === "facebook") {
             var frame = document.createElement("iframe");
-            frame.className = "embed-frame" + (info.vertical ? " vertical" : "");
+            frame.className = "embed-frame" + (info.layout === "vertical" ? " vertical" : "");
             frame.allowFullscreen = true;
             frame.setAttribute("allow",
               "accelerometer; autoplay; encrypted-media; picture-in-picture; web-share; fullscreen");
@@ -3965,6 +4439,21 @@
             stage.appendChild(tt);
             loadScriptFresh("https://www.tiktok.com/embed.js").catch(function () {});
             watchForPlayer(state);
+          } else if (info.kind === "spotify" && info.id) {
+            /* Playable Spotify player right in the post. */
+            var sFrame = document.createElement("iframe");
+            sFrame.className = "spotify-frame";
+            sFrame.src = "https://open.spotify.com/embed/" + info.spotifyType +
+              "/" + encodeURIComponent(info.id) + "?utm_source=generator";
+            sFrame.title = "Spotify player";
+            sFrame.loading = "lazy";
+            sFrame.allowFullscreen = true;
+            sFrame.setAttribute("allow",
+              "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture");
+            sFrame.style.height = info.spotifyType === "track" ? "152px" : "352px";
+            sFrame.addEventListener("load", function () { markPlayerReady(state); });
+            stage.appendChild(sFrame);
+            state.frame = sFrame;
           } else if (info.kind === "video-file") {
             var video = document.createElement("video");
             video.className = "shared-video-file";
@@ -3975,11 +4464,6 @@
             video.setAttribute("playsinline", "");
             video.preload = "auto";
             video.controls = state.userTapped;
-            video.addEventListener("loadedmetadata", function () {
-              if (video.videoWidth && video.videoHeight) {
-                video.style.aspectRatio = video.videoWidth + " / " + video.videoHeight;
-              }
-            });
             video.addEventListener("click", function () {
               if (video.muted) {
                 state.sound = true;
@@ -3993,7 +4477,14 @@
             stage.appendChild(video);
             state.video = video;
           }
-          if (isVideo(info)) stage.appendChild(buildPill(state));
+          if (isVideo(info)) {
+            stage.appendChild(buildPill(state));
+            stage.appendChild(buildFullscreenBtn(state, false));
+            stage.addEventListener("dblclick", function (event) {
+              if (event.target.closest && event.target.closest("button")) return;
+              goFullscreen(state);
+            });
+          }
           container.appendChild(stage);
           container.appendChild(openLink(info));
           setDataset(state, isVideo(info)
@@ -4209,7 +4700,8 @@
         });
         function onReducedMotionChange() {
           states.forEach(function (state) {
-            if (state.info.kind === "picture") return;
+            if (state.info.kind === "picture" ||
+                state.info.kind === "amazon-music") return;
             if (reducedMotion()) {
               if (state.mounted && isVideo(state.info) && !state.userTapped &&
                   !isAlwaysDisplayed(state.info)) {
@@ -4231,6 +4723,11 @@
           }
         }
         function refresh(state) {
+          if (state.info.kind === "amazon-music") {
+            state.container.innerHTML = "";
+            state.container.appendChild(buildAmazonCard(state));
+            return;
+          }
           if (state.info.kind === "picture") {
             var img = state.container.querySelector("img.shared-picture");
             if (img && !state.container.getAttribute("data-alt")) {
@@ -4240,6 +4737,10 @@
           }
           if (state.mounted) {
             updatePill(state);
+            if (state.fsBtn) {
+              state.fsBtn.setAttribute("aria-label", T("fullscreen"));
+              state.fsBtn.title = T("fullscreen");
+            }
             var link = state.container.querySelector(".embed-open a");
             if (link) link.textContent = T("openOn", { p: state.info.platform });
           } else {
@@ -4262,16 +4763,30 @@
             var heading = card ? card.querySelector("h3") : null;
             if (heading) title = heading.textContent.trim();
           }
+          var category = normalizeCategory((opts && opts.category) ||
+            container.getAttribute("data-category") || "");
+          if (!category && info.kind === "spotify" &&
+              (info.spotifyType === "episode" || info.spotifyType === "show")) {
+            category = "podcast";
+          }
+          info.layout = layoutFor(info, category);
           var existing = stateFor(container);
           if (existing && existing.info.url === info.url) {
             if (poster) existing.poster = poster;
             if (title) existing.title = title;
-            if (!existing.mounted && existing.info.kind !== "picture") {
+            existing.category = category;
+            existing.info.layout = info.layout;
+            if (existing.info.kind === "amazon-music") {
+              existing.container.innerHTML = "";
+              existing.container.appendChild(buildAmazonCard(existing));
+            } else if (!existing.mounted && existing.info.kind !== "picture") {
               buildFacade(existing);
-            } else if (existing.mounted && existing.stage &&
-                       isAlwaysDisplayed(existing.info) &&
-                       !existing.stage.querySelector(".embed-poster-card")) {
-              buildPosterLayer(existing, existing.stage);
+            } else if (existing.mounted && existing.stage) {
+              existing.stage.className = stageClass(existing.info);
+              if (isAlwaysDisplayed(existing.info) &&
+                  !existing.stage.querySelector(".embed-poster-card")) {
+                buildPosterLayer(existing, existing.stage);
+              }
             }
             return info;
           }
@@ -4279,8 +4794,8 @@
             container: container, info: info, mounted: false,
             inView: false, userPlaying: false, userTapped: false,
             sound: false, stage: null, frame: null, video: null,
-            pill: null, unloadTimer: null, watchTimer: null,
-            poster: poster, title: title,
+            pill: null, fsBtn: null, unloadTimer: null, watchTimer: null,
+            poster: poster, title: title, category: category,
             playerReady: false, frameLoaded: false, retryCount: 0
           };
           container._jesusEmbedState = state;
@@ -4296,6 +4811,14 @@
             img.loading = "lazy";
             img.decoding = "async";
             container.appendChild(img);
+            state.mounted = true;
+            setDataset(state, "displayed");
+            return info;
+          }
+          if (info.kind === "amazon-music") {
+            /* The play/link card stands in the post at once. */
+            container.innerHTML = "";
+            container.appendChild(buildAmazonCard(state));
             state.mounted = true;
             setDataset(state, "displayed");
             return info;
@@ -4375,6 +4898,7 @@
         });
         window.JesusSocialEmbed = {
           render: render, detect: detect, enhanceLinks: enhanceLinks,
+          normalizeCategory: normalizeCategory, categoryLabel: categoryLabel,
           autoplayEnabled: function () { return !reducedMotion(); }
         };
       })();
@@ -6140,6 +6664,20 @@
           var isDiscovery = pick(post, ["source"], "") === "discovery";
           var labelKey = isDiscovery ? "discoveryPost" : "memberPost";
           var kindKey = isDiscovery ? "kindDiscovery" : "kindMember";
+          /* 4-hour discovery categories: faith, encouragement,
+             prophetic, worship, podcast, movie, documentary.
+             Spotify episode/show counts as Podcast. */
+          var category = window.JesusSocialEmbed
+            ? window.JesusSocialEmbed.normalizeCategory(
+                pick(post, ["category", "media_category"], ""))
+            : "";
+          if (!category && mediaUrl && window.JesusSocialEmbed) {
+            var detected = window.JesusSocialEmbed.detect(mediaUrl);
+            if (detected && detected.kind === "spotify" &&
+                (detected.spotifyType === "episode" ||
+                 detected.spotifyType === "show")) category = "podcast";
+          }
+          if (category) article.dataset.category = category;
           article.setAttribute("data-api-post-id", String(id));
           if (isDiscovery) article.setAttribute("data-discovery-post", "");
           article.dataset.iso = iso;
@@ -6165,10 +6703,11 @@
               embed.setAttribute("data-social-embed", mediaUrl);
               if (imageUrl) embed.setAttribute("data-poster", imageUrl);
               if (text) embed.setAttribute("data-title", text);
+              if (category) embed.setAttribute("data-category", category);
               mediaWrap.appendChild(embed);
               if (window.JesusSocialEmbed) {
                 window.JesusSocialEmbed.render(embed, mediaUrl,
-                  { poster: imageUrl, title: text });
+                  { poster: imageUrl, title: text, category: category });
               }
             }
             article.appendChild(mediaWrap);
@@ -6181,6 +6720,10 @@
           }
           var legend = el("div", "legend");
           legend.appendChild(el("p", "blog-category", T(labelKey)));
+          if (category && window.JesusSocialEmbed) {
+            legend.appendChild(el("span", "category-chip",
+              window.JesusSocialEmbed.categoryLabel(category)));
+          }
           if (when) legend.appendChild(el("p", "blog-date", when));
           if (text) legend.appendChild(el("p", "published-text", text));
           legend.appendChild(el("p", "hashtags", isDiscovery
@@ -6201,19 +6744,27 @@
           }
           container.appendChild(node);
         }
-        function renderPublished() {
-          var feedList = $("feed-list");
-          var communityList = $("community-shared-posts");
+        /* Christian Media category filter: All, Faith, Encouragement,
+           Prophetic, Worship, Podcast, Christian Movies,
+           Documentaries — fed by the 4-hour discovery algorithm. */
+        var mediaCategory = "all";
+        function applyMediaFilter() {
           var mediaList = $("media-shared-gallery");
-          [feedList, communityList, mediaList].forEach(function (container) {
-            if (!container) return;
-            container.querySelectorAll("[data-api-post-id]").forEach(function (node) { node.remove(); });
+          if (!mediaList) return;
+          var visible = 0;
+          Array.prototype.forEach.call(mediaList.children, function (node) {
+            var cat = node.dataset ? (node.dataset.category || "") : "";
+            var show = mediaCategory === "all" || cat === mediaCategory;
+            node.hidden = !show;
+            if (show) visible += 1;
           });
-          publishedPosts.forEach(function (post) {
-            var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
-            if (feedList) insertByDate(feedList, buildPublishedPost(post, "feed"), iso);
-            if (communityList) insertByDate(communityList, buildPublishedPost(post, "community"), iso);
-          });
+          var empty = $("media-filter-empty");
+          if (empty) empty.hidden = visible > 0;
+        }
+        function renderMediaGallery() {
+          var mediaList = $("media-shared-gallery");
+          if (!mediaList) return [];
+          mediaList.querySelectorAll("[data-api-post-id]").forEach(function (node) { node.remove(); });
           var galleryPosts = mediaPosts.slice();
           var gallerySeen = {};
           galleryPosts.forEach(function (post) {
@@ -6227,10 +6778,42 @@
           });
           galleryPosts.forEach(function (post) {
             var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
-            if (mediaList) insertByDate(mediaList, buildPublishedPost(post, "media"), iso);
+            insertByDate(mediaList, buildPublishedPost(post, "media"), iso);
           });
+          applyMediaFilter();
+          return galleryPosts;
+        }
+        function renderPublished() {
+          var feedList = $("feed-list");
+          var communityList = $("community-shared-posts");
+          [feedList, communityList].forEach(function (container) {
+            if (!container) return;
+            container.querySelectorAll("[data-api-post-id]").forEach(function (node) { node.remove(); });
+          });
+          publishedPosts.forEach(function (post) {
+            var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
+            if (feedList) insertByDate(feedList, buildPublishedPost(post, "feed"), iso);
+            if (communityList) insertByDate(communityList, buildPublishedPost(post, "community"), iso);
+          });
+          var galleryPosts = renderMediaGallery();
           var keys = publishedPosts.concat(galleryPosts).map(function (post) { return "post-" + pick(post, ["id"], ""); });
           if (keys.length) fetchReactions(keys);
+        }
+        function loadGallery() {
+          var path = "/api/posts?media=1" + (mediaCategory !== "all"
+            ? "&category=" + encodeURIComponent(mediaCategory) : "");
+          return api(path).then(function (data) {
+            var posts = (data && data.posts) || [];
+            if (mediaCategory !== "all" && !posts.length) {
+              /* The API may not filter by category yet (or this
+                 category is simply empty): fetch the whole gallery
+                 and filter here, so nothing is wrongly hidden. */
+              return api("/api/posts?media=1").then(function (all) {
+                mediaPosts = (all && all.posts) || [];
+              });
+            }
+            mediaPosts = posts;
+          });
         }
         function loadPosts() {
           setStatus($("feed-api-status"), T("loadingList"));
@@ -6243,8 +6826,7 @@
             setStatus($("community-api-status"), T("apiError"), "error", loadPosts);
           });
           var galleryFailed = false;
-          var gallery = api("/api/posts?media=1").then(function (data) {
-            mediaPosts = (data && data.posts) || [];
+          var gallery = loadGallery().then(function () {
             setStatus($("media-api-status"), "");
           }).catch(function () {
             galleryFailed = true;
@@ -6259,6 +6841,30 @@
             renderPublished();
           });
         }
+
+        /* Category chips filter the Media gallery at once, then
+           refresh it from the API with ?category= when supported. */
+        document.querySelectorAll("[data-media-category]").forEach(function (chipBtn) {
+          chipBtn.addEventListener("click", function () {
+            mediaCategory = chipBtn.getAttribute("data-media-category") || "all";
+            document.querySelectorAll("[data-media-category]").forEach(function (other) {
+              other.setAttribute("aria-pressed", other === chipBtn ? "true" : "false");
+            });
+            applyMediaFilter();
+            loadGallery().then(function () {
+              setStatus($("media-api-status"), "");
+              var galleryPosts = renderMediaGallery();
+              var keys = galleryPosts.map(function (post) {
+                return "post-" + pick(post, ["id"], "");
+              });
+              if (keys.length) fetchReactions(keys);
+            }).catch(function () {
+              /* Keep what is already standing; the client-side
+                 filter above still applies. */
+              applyMediaFilter();
+            });
+          });
+        });
 
         /* Composer */
         var composerForm = $("composer-form");
@@ -6299,6 +6905,111 @@
               var isImage = err && (err.message === "too-large" || err.message === "bad-image");
               setStatus($("composer-status"), isImage ? T("imageError") : T("publishError"), "error");
             }).then(function () { busy(submit, false); });
+          });
+        }
+
+        /* ---------- Christian Books ----------
+           Endel's book first, then public-domain classics with
+           typographic covers. GET /api/books feeds the shelf when
+           available; the curated list stands otherwise. */
+        var CURATED_BOOKS = [
+          { title: "Jésus, révélation de la connaissance de Dieu",
+            author: "Endel E Christian Achelus", lang: "fr", founder: true,
+            open: true, url: "https://share.google/WkhPDD7YIzfEFUOED",
+            description: "A revelation of the knowledge of God — Endel’s book pointing hearts to Jesus Christ." },
+          { title: "The Pilgrim’s Progress", author: "John Bunyan",
+            url: "https://www.gutenberg.org/ebooks/131",
+            description: "John Bunyan’s beloved allegory of Christian’s journey from the City of Destruction to the Celestial City." },
+          { title: "The Imitation of Christ", author: "Thomas à Kempis",
+            url: "https://www.gutenberg.org/ebooks/1653",
+            description: "Thomas à Kempis’s timeless guide to following Jesus in humility, prayer and devotion." },
+          { title: "Morning and Evening", author: "Charles Spurgeon",
+            url: "https://ccel.org/ccel/spurgeon/morn_eve.html",
+            description: "Charles Spurgeon’s daily devotions — a word of Scripture and encouragement for every morning and evening." },
+          { title: "The Practice of the Presence of God", author: "Brother Lawrence",
+            url: "https://www.gutenberg.org/ebooks/5657",
+            description: "Brother Lawrence’s simple, profound way of walking with God in every moment of the day." },
+          { title: "Confessions", author: "Augustine",
+            url: "https://www.gutenberg.org/ebooks/3296",
+            description: "Augustine’s honest story of a restless heart finding its rest in God." }
+        ];
+        var booksList = CURATED_BOOKS;
+        function renderBooks() {
+          var grid = $("books-grid");
+          if (!grid) return;
+          grid.innerHTML = "";
+          booksList.forEach(function (book, index) {
+            var card = el("article", "card book-card");
+            var cover = el("div", "book-cover " + (book.founder
+              ? "cover-founder" : "cover-" + ((Math.max(index - 1, 0) % 5) + 1)));
+            cover.setAttribute("aria-hidden", "true");
+            var coverTitle = el("span", "book-cover-title", book.title);
+            if (book.lang) coverTitle.setAttribute("lang", book.lang);
+            cover.appendChild(coverTitle);
+            if (book.author) {
+              cover.appendChild(el("span", "book-cover-author", book.author));
+            }
+            card.appendChild(cover);
+            var body = el("div", "book-body");
+            var heading = el("h4", null, book.title);
+            if (book.lang) heading.setAttribute("lang", book.lang);
+            body.appendChild(heading);
+            if (book.author) {
+              body.appendChild(el("p", "book-byline",
+                T("bylinePrefix", { a: book.author })));
+            }
+            if (book.description) {
+              body.appendChild(el("p", "book-desc", book.description));
+            }
+            if (book.url) {
+              var actions = el("div", "book-actions");
+              var link = el("a", "btn btn-ghost",
+                book.open ? T("openLink") : T("bookRead"));
+              link.href = book.url;
+              link.target = "_blank";
+              link.rel = "noreferrer";
+              actions.appendChild(link);
+              body.appendChild(actions);
+            }
+            card.appendChild(body);
+            grid.appendChild(card);
+          });
+        }
+        function loadBooks() {
+          renderBooks();
+          return api("/api/books").then(function (data) {
+            var list = (data && (data.books || data.items)) ||
+              (Array.isArray(data) ? data : []);
+            if (!list.length) return;
+            var mapped = list.map(function (book) {
+              return {
+                title: pick(book, ["title", "name"], ""),
+                author: pick(book, ["author", "byline"], ""),
+                description: pick(book, ["description", "summary", "text"], ""),
+                url: pick(book, ["url", "link", "read_url", "open_url", "href"], ""),
+                open: !!pick(book, ["open"], false)
+              };
+            }).filter(function (book) { return book.title; });
+            if (!mapped.length) return;
+            /* Endel's book always stands first on the shelf. */
+            var founderIndex = -1;
+            mapped.forEach(function (book, i) {
+              if (founderIndex < 0 &&
+                  (/révélation de la connaissance/i.test(book.title) ||
+                   /endel/i.test(book.author))) founderIndex = i;
+            });
+            if (founderIndex > 0) {
+              mapped.unshift(mapped.splice(founderIndex, 1)[0]);
+            } else if (founderIndex < 0) {
+              mapped.unshift(CURATED_BOOKS[0]);
+            }
+            mapped[0].founder = true;
+            mapped[0].open = true;
+            if (!mapped[0].url) mapped[0].url = CURATED_BOOKS[0].url;
+            booksList = mapped;
+            renderBooks();
+          }).catch(function () {
+            /* No books feed yet: the curated classics stand. */
           });
         }
 
@@ -7145,6 +7856,7 @@
         document.addEventListener("jesus-lang", function () {
           paintMsgAria();
           renderPublished();
+          renderBooks();
           renderPortfolios();
           renderWall();
           renderPrayers();
@@ -7163,6 +7875,7 @@
 
         /* ---------- First load ---------- */
         loadPosts();
+        loadBooks();
         loadPortfolios();
         loadWall();
         loadPrayers();
@@ -7171,502 +7884,5 @@
         loadDms();
       })();
     </script>
-  <!-- jesus-media-plus 2026-12-16: vertical 9:16 reels, fullscreen, media categories
-     (faith/encouragement/prophetic/worship/podcast/movies/documentaries),
-     Spotify + Amazon Music, Christian Books. Defensive layer: works before
-     the API redeploy (fallback books, inferred filter categories) and
-     consumes category / media_platform / GET /api/books when present. -->
-<style id="jesus-media-plus-style">
-  .social-embed{position:relative}
-  /* Vertical reels 9:16 — IG/FB/TikTok/shorts/shared & discovery videos */
-  .social-embed.jesus-reel .embed-stage,
-  .social-embed.jesus-reel>.embed-facade{
-    width:min(420px,100%,calc(78vh * 9 / 16));aspect-ratio:9/16;max-height:78vh;
-    margin-inline:auto;position:relative;overflow:hidden;background:#000;border-radius:16px}
-  .social-embed.jesus-reel .embed-stage iframe,
-  .social-embed.jesus-reel .embed-stage video,
-  .social-embed.jesus-reel .embed-frame{
-    width:100%!important;height:100%!important;max-width:none!important;
-    aspect-ratio:auto!important;object-fit:cover;border:0}
-  .social-embed.jesus-reel .embed-thumb,
-  .social-embed.jesus-reel .embed-poster-card img{object-fit:cover;width:100%;height:100%}
-  .social-embed.jesus-reel .instagram-media,
-  .social-embed.jesus-reel .tiktok-embed{width:100%!important;max-width:none!important;margin:0!important}
-  /* Landscape 16:9 — Christian movies, documentaries, long podcast video */
-  .social-embed.jesus-landscape .embed-stage,
-  .social-embed.jesus-landscape>.embed-facade{
-    width:100%;aspect-ratio:16/9;max-height:78vh;margin-inline:auto;
-    position:relative;overflow:hidden;background:#000;border-radius:16px}
-  .social-embed.jesus-landscape .embed-stage iframe,
-  .social-embed.jesus-landscape .embed-stage video,
-  .social-embed.jesus-landscape .embed-frame{
-    width:100%!important;height:100%!important;max-width:none!important;
-    aspect-ratio:auto!important;object-fit:contain;border:0}
-  .social-embed:fullscreen{background:#000;display:flex;flex-direction:column;justify-content:center}
-  .social-embed:fullscreen .embed-stage{width:min(100vw,calc(100vh * 9 / 16));max-height:100vh}
-  .social-embed.jesus-landscape:fullscreen .embed-stage{width:100vw}
-  .jesus-fs-btn{position:absolute;top:.6rem;right:.6rem;z-index:30;width:2.6rem;height:2.6rem;
-    display:grid;place-items:center;border:0;border-radius:999px;cursor:pointer;
-    background:rgba(0,0,0,.55);color:#fff;backdrop-filter:blur(4px)}
-  .jesus-fs-btn:hover,.jesus-fs-btn:focus-visible{background:rgba(0,0,0,.8);outline:2px solid #fff}
-  .jesus-cat-chip{display:inline-block;margin:.4rem 0 0;padding:.28rem .7rem;border-radius:999px;
-    font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
-    color:var(--red,#9E0A1F);border:1px solid var(--border,#ddd);background:var(--surface-alt,transparent)}
-  .jesus-filter-row{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 .4rem}
-  .jesus-filter-chip{padding:.5rem 1rem;border-radius:999px;cursor:pointer;font-weight:700;
-    border:1px solid var(--border,#ddd);background:var(--surface,#fff);color:var(--text,#111)}
-  .jesus-filter-chip[aria-pressed="true"]{background:var(--red,#9E0A1F);border-color:var(--red,#9E0A1F);color:#fff}
-  .jesus-discovery-note{color:var(--dim,#666);font-size:.95rem;margin:.3rem 0 0}
-  .jesus-audio-card{border-radius:16px;padding:1rem;background:var(--surface-alt,#f4f4f4);
-    border:1px solid var(--border,#ddd);text-align:left}
-  .jesus-audio-card iframe{width:100%;border:0;border-radius:12px}
-  .jesus-amazon-card{display:flex;gap:1rem;align-items:center;text-decoration:none;color:inherit}
-  .jesus-amazon-play{flex:0 0 auto;width:3.4rem;height:3.4rem;border-radius:999px;display:grid;
-    place-items:center;background:#00a8e1;color:#fff;font-size:1.3rem}
-  .jesus-books-grid{display:grid;gap:1.25rem;margin-top:1.25rem;
-    grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
-  .jesus-book-card{display:flex;flex-direction:column;gap:.5rem}
-  .jesus-book-cover{aspect-ratio:2/3;max-height:19rem;border-radius:8px 14px 14px 8px;
-    display:flex;flex-direction:column;justify-content:center;gap:.6rem;padding:1.4rem;
-    text-align:center;color:#fff;background:linear-gradient(160deg,#9E0A1F,#5d0613);
-    box-shadow:inset 6px 0 0 rgba(255,255,255,.25)}
-  .jesus-book-cover .jesus-book-cover-title{font-family:var(--font-display,serif);
-    font-size:1.35rem;font-weight:800;line-height:1.25}
-  .jesus-book-cover .jesus-book-cover-author{font-size:.9rem;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
-  .jesus-books-grid .media-item{margin:0}
-  @media (prefers-reduced-motion:reduce){.jesus-fs-btn{backdrop-filter:none}}
-</style>
-<script id="jesus-media-plus">
-(function(){
-"use strict";
-var API="https://api.jesuschristcanada.com";
-var CATS=["faith","encouragement","prophetic","worship","podcast","movies","documentaries"];
-var L={
- en:{all:"All",faith:"Faith",encouragement:"Word of Encouragement",prophetic:"Prophetic Christian Words",worship:"Worship Songs",podcast:"Podcast",movies:"Christian Movies",documentaries:"Documentaries",
-  chipFaith:"Faith",chipEncouragement:"Encouragement",chipProphetic:"Prophetic",chipWorship:"Worship",chipPodcast:"Podcast",chipMovies:"Christian Movies",chipDocumentaries:"Documentaries",
-  fullscreen:"Fullscreen",filterLabel:"Filter Christian media by category",
-  discoveryNote:"New Christian media is discovered and shared here every 4 hours.",
-  emptyFilter:"No media in this category yet — new discoveries arrive every 4 hours.",
-  books:"Christian Books",booksLede:"Books to edify and perfect your faith — read free, right here.",
-  read:"Read",open:"Open",by:"by",featuredBook:"Featured Book",classic:"Christian Classic",
-  spotify:"Listen on Spotify",amazon:"Listen on Amazon Music",amazonSub:"Tap to play this music on Amazon Music.",
-  composerLabel:"Video / reel / music link",
-  composerPh:"Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music link…",
-  composerHelp:"Paste a reel, short or video link from Instagram, Facebook, TikTok or YouTube, or a song, album or podcast link from Spotify or Amazon Music — it will play embedded in your post. Facebook and Instagram embeds play only for public posts."},
- fr:{all:"Tout",faith:"Foi",encouragement:"Parole d'encouragement",prophetic:"Paroles chrétiennes prophétiques",worship:"Chants d'adoration",podcast:"Podcast",movies:"Films chrétiens",documentaries:"Documentaires",
-  chipFaith:"Foi",chipEncouragement:"Encouragement",chipProphetic:"Prophétique",chipWorship:"Adoration",chipPodcast:"Podcast",chipMovies:"Films chrétiens",chipDocumentaries:"Documentaires",
-  fullscreen:"Plein écran",filterLabel:"Filtrer les médias chrétiens par catégorie",
-  discoveryNote:"De nouveaux médias chrétiens sont découverts et partagés ici toutes les 4 heures.",
-  emptyFilter:"Aucun média dans cette catégorie pour l'instant — de nouvelles découvertes arrivent toutes les 4 heures.",
-  books:"Livres chrétiens",booksLede:"Des livres pour édifier et perfectionner votre foi — à lire gratuitement, ici même.",
-  read:"Lire",open:"Ouvrir",by:"par",featuredBook:"Livre à l'honneur",classic:"Classique chrétien",
-  spotify:"Écouter sur Spotify",amazon:"Écouter sur Amazon Music",amazonSub:"Touchez pour écouter cette musique sur Amazon Music.",
-  composerLabel:"Lien vidéo / reel / musique",
-  composerPh:"Lien Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…",
-  composerHelp:"Collez un lien de reel, de short ou de vidéo d'Instagram, Facebook, TikTok ou YouTube, ou un lien de chant, d'album ou de podcast de Spotify ou d'Amazon Music — il jouera intégré à votre publication. Les intégrations Facebook et Instagram ne jouent que pour les publications publiques."},
- es:{all:"Todo",faith:"Fe",encouragement:"Palabra de ánimo",prophetic:"Palabras cristianas proféticas",worship:"Cantos de adoración",podcast:"Pódcast",movies:"Películas cristianas",documentaries:"Documentales",
-  chipFaith:"Fe",chipEncouragement:"Ánimo",chipProphetic:"Profético",chipWorship:"Adoración",chipPodcast:"Pódcast",chipMovies:"Películas cristianas",chipDocumentaries:"Documentales",
-  fullscreen:"Pantalla completa",filterLabel:"Filtrar los medios cristianos por categoría",
-  discoveryNote:"Cada 4 horas se descubren y comparten aquí nuevos medios cristianos.",
-  emptyFilter:"Aún no hay medios en esta categoría: cada 4 horas llegan nuevos descubrimientos.",
-  books:"Libros cristianos",booksLede:"Libros para edificar y perfeccionar tu fe: léelos gratis, aquí mismo.",
-  read:"Leer",open:"Abrir",by:"por",featuredBook:"Libro destacado",classic:"Clásico cristiano",
-  spotify:"Escuchar en Spotify",amazon:"Escuchar en Amazon Music",amazonSub:"Toca para reproducir esta música en Amazon Music.",
-  composerLabel:"Enlace de video / reel / música",
-  composerPh:"Enlace de Instagram, Facebook, TikTok, YouTube, Spotify o Amazon Music…",
-  composerHelp:"Pega un enlace de reel, short o video de Instagram, Facebook, TikTok o YouTube, o un enlace de canción, álbum o pódcast de Spotify o Amazon Music: se reproducirá integrado en tu publicación. Las integraciones de Facebook e Instagram solo se reproducen en publicaciones públicas."},
- pt:{all:"Tudo",faith:"Fé",encouragement:"Palavra de encorajamento",prophetic:"Palavras cristãs proféticas",worship:"Cânticos de adoração",podcast:"Podcast",movies:"Filmes cristãos",documentaries:"Documentários",
-  chipFaith:"Fé",chipEncouragement:"Encorajamento",chipProphetic:"Profético",chipWorship:"Adoração",chipPodcast:"Podcast",chipMovies:"Filmes cristãos",chipDocumentaries:"Documentários",
-  fullscreen:"Tela cheia",filterLabel:"Filtrar a mídia cristã por categoria",
-  discoveryNote:"Novas mídias cristãs são descobertas e compartilhadas aqui a cada 4 horas.",
-  emptyFilter:"Ainda não há mídia nesta categoria — novas descobertas chegam a cada 4 horas.",
-  books:"Livros cristãos",booksLede:"Livros para edificar e aperfeiçoar a sua fé — leia grátis, aqui mesmo.",
-  read:"Ler",open:"Abrir",by:"por",featuredBook:"Livro em destaque",classic:"Clássico cristão",
-  spotify:"Ouvir no Spotify",amazon:"Ouvir no Amazon Music",amazonSub:"Toque para tocar esta música no Amazon Music.",
-  composerLabel:"Link de vídeo / reel / música",
-  composerPh:"Link do Instagram, Facebook, TikTok, YouTube, Spotify ou Amazon Music…",
-  composerHelp:"Cole um link de reel, short ou vídeo do Instagram, Facebook, TikTok ou YouTube, ou um link de música, álbum ou podcast do Spotify ou Amazon Music — ele tocará incorporado à sua publicação. As incorporações do Facebook e do Instagram só tocam em publicações públicas."}
-};
-function lang(){var l=window.JesusI18n&&window.JesusI18n.lang?window.JesusI18n.lang():"en";return L[l]?l:"en";}
-function t(k){return L[lang()][k]||L.en[k]||k;}
-function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
-function normCat(c){c=String(c||"").toLowerCase().trim();
-  var map={faith:"faith",encouragement:"encouragement",encourage:"encouragement",prophetic:"prophetic",prophecy:"prophetic",
-   worship:"worship",podcast:"podcast",podcasts:"podcast",movies:"movies",movie:"movies","christian-movies":"movies",
-   "christian_movies":"movies",film:"movies",films:"movies",documentaries:"documentaries",documentary:"documentaries",docs:"documentaries"};
-  return map[c]||"";}
-
-/* ---------- Spotify / Amazon Music ---------- */
-function spotifyInfo(url){var m=String(url||"").match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/)
-  ||String(url||"").match(/spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/);
-  return m?{type:m[1],id:m[2]}:null;}
-function isAmazon(url){return /(?:music\.amazon\.[a-z.]+|amazon\.[a-z.]+\/(?:music|gp\/product|dp)\b|music\.amazon\.com)/i.test(String(url||""));}
-function audioKind(url){if(spotifyInfo(url))return "spotify";if(isAmazon(url))return "amazon-music";return "";}
-function renderAudio(container,url){
-  var kind=audioKind(url);if(!kind)return false;
-  if(container.getAttribute("data-jesus-audio")===kind&&container.querySelector(".jesus-audio-card"))return true;
-  container.setAttribute("data-jesus-audio",kind);
-  container.classList.remove("jesus-reel","jesus-landscape");container.classList.add("jesus-audio");
-  container.innerHTML="";
-  var card=el("div","jesus-audio-card");
-  if(kind==="spotify"){var info=spotifyInfo(url);
-    var frame=document.createElement("iframe");
-    frame.src="https://open.spotify.com/embed/"+info.type+"/"+info.id+"?utm_source=generator";
-    frame.height=(info.type==="episode"||info.type==="show")?"232":"152";
-    frame.loading="lazy";frame.allowFullscreen=true;
-    frame.setAttribute("allow","autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture");
-    frame.title=t("spotify");card.appendChild(frame);
-    var p=el("p","embed-open");var a=el("a",null,t("spotify")+" ↗");
-    a.href=url;a.target="_blank";a.rel="noreferrer";p.appendChild(a);card.appendChild(p);
-  }else{
-    var link=el("a","jesus-amazon-card");link.href=url;link.target="_blank";link.rel="noreferrer";
-    link.setAttribute("aria-label",t("amazon"));
-    link.appendChild(el("span","jesus-amazon-play","▶"));
-    var txt=el("span");txt.appendChild(el("strong",null,t("amazon")));
-    txt.appendChild(el("span","embed-facade-sub",t("amazonSub")));link.appendChild(txt);
-    card.appendChild(link);
-  }
-  container.appendChild(card);return true;
-}
-
-/* ---------- Category inference (filter fallback only; labels need API) ---------- */
-function inferCat(post,url){
-  var sp=spotifyInfo(url);
-  if(sp)return (sp.type==="episode"||sp.type==="show")?"podcast":"worship";
-  if(isAmazon(url))return "worship";
-  var s=((post&&post.author_name||"")+" "+(post&&post.text||"")+" "+(url||"")).toLowerCase();
-  if(/documentar/.test(s))return "documentaries";
-  if(/\b(movie|film|película|filme)\b/.test(s))return "movies";
-  if(/podcast|pódcast/.test(s))return "podcast";
-  if(/prophe|profet|profét/.test(s))return "prophetic";
-  if(/worship|praise|song|music|hillsong|bethel|adoration|louange|alabanza|adoração|hymn/.test(s))return "worship";
-  if(/encourag|ánimo|encoraj|hope|strength|comfort/.test(s))return "encouragement";
-  return "faith";
-}
-var postMap={}; /* id -> post (category/media_platform when API provides) */
-function mergePosts(list){(list||[]).forEach(function(p){if(p&&p.id!=null)postMap[String(p.id)]=p;});}
-function fetchJson(path){return fetch(API+path,{headers:{"Accept":"application/json"}})
-  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
-function loadCategories(){
-  return Promise.allSettled([fetchJson("/api/posts"),fetchJson("/api/posts?media=1")])
-   .then(function(res){res.forEach(function(r){if(r.status==="fulfilled")mergePosts(r.value&&r.value.posts);});
-     annotateAll();});
-}
-
-/* ---------- Aspect + fullscreen ---------- */
-function isVideoUrl(url){return /instagram\.com|tiktok\.com|facebook\.com|fb\.watch|youtube\.com|youtu\.be|vimeo\.com|\.(mp4|webm|mov|m4v|ogv)(\?|$)/i.test(String(url||""));}
-function classify(container){
-  var url=container.getAttribute("data-social-embed")||"";
-  if(audioKind(url)){renderAudio(container,url);return;}
-  if(!isVideoUrl(url))return;
-  var article=container.closest?container.closest("article,[data-api-post-id],[data-shared-post]"):null;
-  var cat=article?(article.getAttribute("data-category")||""):"";
-  var landscape=(cat==="movies"||cat==="documentaries"||cat==="podcast");
-  container.classList.toggle("jesus-landscape",landscape);
-  container.classList.toggle("jesus-reel",!landscape);
-  var asp=landscape?"16/9":"9/16";
-  if(container.getAttribute("data-aspect")!==asp)container.setAttribute("data-aspect",asp);
-  ensureFsButton(container);
-  container.querySelectorAll("iframe").forEach(function(f){
-    f.allowFullscreen=true;f.setAttribute("allowfullscreen","");
-    var allow=f.getAttribute("allow")||"";
-    if(allow.indexOf("fullscreen")<0)f.setAttribute("allow",(allow?allow+"; ":"")+"fullscreen");
-  });
-}
-function goFullscreen(container){
-  var video=container.querySelector("video");
-  var stage=container.querySelector(".embed-stage")||container;
-  var target=stage;
-  function fallback(){if(video&&video.webkitEnterFullscreen){try{video.webkitEnterFullscreen();return;}catch(e){}}
-    var url=container.getAttribute("data-social-embed");if(url)window.open(url,"_blank","noopener,noreferrer");}
-  try{
-    if(target.requestFullscreen){var p=target.requestFullscreen();if(p&&p.catch)p.catch(fallback);}
-    else if(target.webkitRequestFullscreen)target.webkitRequestFullscreen();
-    else fallback();
-  }catch(e){fallback();}
-}
-function ensureFsButton(container){
-  var host=container.querySelector(".embed-stage")||container;
-  if(host.querySelector(":scope > .jesus-fs-btn"))return;
-  container.querySelectorAll(".jesus-fs-btn").forEach(function(b){b.remove();});
-  var btn=el("button","jesus-fs-btn");btn.type="button";
-  btn.setAttribute("aria-label",t("fullscreen"));btn.title=t("fullscreen");
-  btn.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-  btn.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();goFullscreen(container);});
-  host.appendChild(btn);
-}
-
-/* ---------- Annotate posts with category chip (API category only) ---------- */
-function annotateArticle(article){
-  var id=article.getAttribute("data-api-post-id");
-  var post=id?postMap[String(id)]:null;
-  var embed=article.querySelector("[data-social-embed]");
-  var url=(post&&(post.media_url||post.video_url))||(embed&&embed.getAttribute("data-social-embed"))||article.getAttribute("data-media-url")||"";
-  var apiCat=post?normCat(post.category):"";
-  var cat=apiCat||inferCat(post||{text:article.textContent},url);
-  if(article.getAttribute("data-category")!==cat)article.setAttribute("data-category",cat);
-  var src=apiCat?"api":"inferred";
-  if(article.getAttribute("data-category-source")!==src)article.setAttribute("data-category-source",src);
-  var chip=article.querySelector(":scope .jesus-cat-chip");
-  if(apiCat){
-    if(!chip){chip=el("span","jesus-cat-chip");
-      var legend=article.querySelector(".legend");
-      if(legend)legend.insertBefore(chip,legend.firstChild);else article.appendChild(chip);}
-    if(chip.textContent!==t(apiCat))chip.textContent=t(apiCat);
-    if(chip.getAttribute("data-cat")!==apiCat)chip.setAttribute("data-cat",apiCat);
-  }else if(chip){chip.remove();}
-  article.querySelectorAll("[data-social-embed]").forEach(classify);
-  /* Spotify/Amazon links written inside the post words display too. */
-  var text=article.textContent||"";
-  (text.match(/https?:\/\/[^\s<>\"']+/g)||[]).forEach(function(raw){
-    raw=raw.replace(/[)\].,;!?]+$/,"");
-    if(!audioKind(raw))return;
-    var shown=false;
-    article.querySelectorAll("[data-social-embed]").forEach(function(n){
-      if(n.getAttribute("data-social-embed")===raw)shown=true;});
-    if(shown)return;
-    var holder=el("div","social-embed inline-shared-media");
-    holder.setAttribute("data-social-embed",raw);
-    var legend=article.querySelector(".legend");(legend||article).appendChild(holder);
-    renderAudio(holder,raw);
-  });
-}
-function annotateAll(){
-  document.querySelectorAll("[data-api-post-id],[data-shared-post]").forEach(annotateArticle);
-  document.querySelectorAll("[data-social-embed]").forEach(classify);
-  applyFilter();
-}
-
-/* ---------- Media filter chips ---------- */
-var activeFilter="all",filterRow=null,emptyNote=null;
-function buildFilter(){
-  var gallery=document.getElementById("media-shared-gallery");
-  if(!gallery||document.getElementById("jesus-media-filter"))return;
-  filterRow=el("div","jesus-filter-row");filterRow.id="jesus-media-filter";
-  filterRow.setAttribute("role","group");filterRow.setAttribute("aria-label",t("filterLabel"));
-  ["all"].concat(CATS).forEach(function(cat){
-    var chip=el("button","jesus-filter-chip");chip.type="button";
-    chip.setAttribute("data-filter",cat);
-    chip.setAttribute("aria-pressed",cat===activeFilter?"true":"false");
-    chip.textContent=cat==="all"?t("all"):t("chip"+cat.charAt(0).toUpperCase()+cat.slice(1));
-    chip.addEventListener("click",function(){setFilter(cat);});
-    filterRow.appendChild(chip);
-  });
-  var note=el("p","jesus-discovery-note",t("discoveryNote"));note.id="jesus-discovery-note";
-  emptyNote=el("p","jesus-discovery-note",t("emptyFilter"));emptyNote.id="jesus-filter-empty";emptyNote.hidden=true;
-  gallery.parentNode.insertBefore(filterRow,gallery);
-  gallery.parentNode.insertBefore(note,gallery);
-  gallery.parentNode.insertBefore(emptyNote,gallery.nextSibling);
-}
-function setFilter(cat){
-  activeFilter=cat;
-  if(filterRow)filterRow.querySelectorAll("[data-filter]").forEach(function(chip){
-    chip.setAttribute("aria-pressed",chip.getAttribute("data-filter")===cat?"true":"false");});
-  applyFilter();
-  if(cat!=="all"){ /* use ?category= when the API supports it; client filter stands either way */
-    fetchJson("/api/posts?media=1&category="+encodeURIComponent(cat))
-      .then(function(d){mergePosts(d&&d.posts);annotateAll();}).catch(function(){});
-  }
-}
-function applyFilter(){
-  var gallery=document.getElementById("media-shared-gallery");if(!gallery)return;
-  var visible=0;
-  gallery.querySelectorAll("article").forEach(function(article){
-    var show=activeFilter==="all"||article.getAttribute("data-category")===activeFilter;
-    article.hidden=!show;if(show)visible++;
-  });
-  if(emptyNote)emptyNote.hidden=visible>0;
-}
-
-/* ---------- Christian Books ---------- */
-var FALLBACK_BOOKS=[
- {title:"The Pilgrim's Progress",author:"John Bunyan",category:"classic",
-  description:"The beloved allegory of Christian's journey from the City of Destruction to the Celestial City.",
-  url:"https://www.gutenberg.org/ebooks/131"},
- {title:"The Imitation of Christ",author:"Thomas à Kempis",category:"classic",
-  description:"A timeless guide to humility, devotion and following Jesus in everyday life.",
-  url:"https://www.gutenberg.org/ebooks/1653"},
- {title:"Morning and Evening",author:"Charles H. Spurgeon",category:"classic",
-  description:"Daily devotional readings for the morning and the evening, full of Scripture and comfort.",
-  url:"https://ccel.org/ccel/spurgeon/morn_eve/morn_eve.html"},
- {title:"The Practice of the Presence of God",author:"Brother Lawrence",category:"classic",
-  description:"Learning to walk with God in every moment, even in the smallest daily tasks.",
-  url:"https://www.gutenberg.org/ebooks/5657"},
- {title:"Confessions",author:"Saint Augustine",category:"classic",
-  description:"Augustine's honest story of searching, sin and grace — 'our heart is restless until it rests in You.'",
-  url:"https://www.gutenberg.org/ebooks/3296"}
-];
-var booksCache=null,booksGrid=null;
-function bookCard(book){
-  var card=el("article","card media-item jesus-book-card");
-  var cover=el("div","jesus-book-cover");cover.setAttribute("aria-hidden","true");
-  cover.appendChild(el("span","jesus-book-cover-title",book.title));
-  if(book.author)cover.appendChild(el("span","jesus-book-cover-author",book.author));
-  card.appendChild(cover);
-  card.appendChild(el("p","media-kind",book.category==="classic"?t("classic"):(book.category||t("classic"))));
-  card.appendChild(el("h3",null,book.title));
-  if(book.author)card.appendChild(el("p","media-byline",t("by")+" "+book.author));
-  if(book.description)card.appendChild(el("p",null,book.description));
-  var actions=el("div","media-actions");
-  var a=el("a","btn btn-ghost",t("read")+" ↗");
-  a.href=book.url;a.target="_blank";a.rel="noreferrer";actions.appendChild(a);
-  card.appendChild(actions);return card;
-}
-function renderBooks(){
-  if(!booksGrid)return;
-  booksGrid.querySelectorAll(".jesus-book-card").forEach(function(n){n.remove();});
-  (booksCache||FALLBACK_BOOKS).forEach(function(b){booksGrid.appendChild(bookCard(b));});
-  var head=document.getElementById("jesus-books-title");if(head)head.textContent=t("books");
-  var lede=document.getElementById("jesus-books-lede");if(lede)lede.textContent=t("booksLede");
-}
-function buildBooks(){
-  var media=document.getElementById("media");if(!media||document.getElementById("jesus-books"))return;
-  var wrap=media.querySelector(".wrap")||media;
-  var section=el("div");section.id="jesus-books";
-  var head=el("h3","subhead",t("books"));head.id="jesus-books-title";section.appendChild(head);
-  var lede=el("p","reels-lede",t("booksLede"));lede.id="jesus-books-lede";section.appendChild(lede);
-  booksGrid=el("div","jesus-books-grid");section.appendChild(booksGrid);
-  wrap.appendChild(section);
-  /* Endel's book first: move the existing card in, add typographic cover. */
-  var existing=media.querySelector(".media-item:not(.jesus-book-card)");
-  if(existing){
-    existing.classList.add("jesus-book-card");
-    if(!existing.querySelector(".jesus-book-cover")){
-      var cover=el("div","jesus-book-cover");cover.setAttribute("aria-hidden","true");
-      cover.appendChild(el("span","jesus-book-cover-title","Jésus, révélation de la connaissance de Dieu"));
-      cover.appendChild(el("span","jesus-book-cover-author","Endel E Christian Achelus"));
-      existing.insertBefore(cover,existing.firstChild);
-      var kind=existing.querySelector(".media-kind");
-      if(kind)kind.textContent=t("featuredBook");
-    }
-    booksGrid.appendChild(existing);
-  }
-  renderBooks();
-  fetchJson("/api/books").then(function(d){
-    var list=Array.isArray(d)?d:(d&&d.books)||[];
-    var books=list.map(function(b){return{
-      title:b.title||b.name||"",author:b.author||"",
-      description:b.description||b.summary||"",
-      category:b.category||"classic",
-      url:b.url||b.read_url||b.link||b.href||""};})
-      .filter(function(b){return b.title&&b.url&&
-        b.title.toLowerCase().indexOf("révélation de la connaissance")<0;});
-    if(books.length){booksCache=books;renderBooks();}
-  }).catch(function(){/* fallback curated list stays */});
-}
-
-/* ---------- Composer accepts Spotify / Amazon Music ---------- */
-function paintComposer(){
-  var input=document.getElementById("composer-video");if(!input)return;
-  input.placeholder=t("composerPh");
-  var label=document.querySelector('label[for="composer-video"]');
-  if(label)label.textContent=t("composerLabel");
-  var help=document.getElementById("composer-video-help");
-  if(help)help.textContent=t("composerHelp");
-}
-function repaint(){
-  paintComposer();renderBooks();
-  if(filterRow){filterRow.setAttribute("aria-label",t("filterLabel"));
-    filterRow.querySelectorAll("[data-filter]").forEach(function(chip){
-      var cat=chip.getAttribute("data-filter");
-      chip.textContent=cat==="all"?t("all"):t("chip"+cat.charAt(0).toUpperCase()+cat.slice(1));});}
-  var note=document.getElementById("jesus-discovery-note");if(note)note.textContent=t("discoveryNote");
-  if(emptyNote)emptyNote.textContent=t("emptyFilter");
-  document.querySelectorAll(".jesus-cat-chip").forEach(function(chip){
-    chip.textContent=t(chip.getAttribute("data-cat"));});
-  document.querySelectorAll(".jesus-fs-btn").forEach(function(b){
-    b.setAttribute("aria-label",t("fullscreen"));b.title=t("fullscreen");});
-}
-
-/* ---------- Boot + live observation ---------- */
-function boot(){buildFilter();buildBooks();paintComposer();annotateAll();loadCategories();}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
-document.addEventListener("jesus-lang",function(){setTimeout(function(){repaint();annotateAll();},50);});
-if("MutationObserver" in window&&document.body){
-  var queued=false;
-  var obs=new MutationObserver(function(){
-    if(queued)return;queued=true;
-    setTimeout(function(){queued=false;buildFilter();annotateAll();},120);
-  });
-  obs.observe(document.body,{childList:true,subtree:true});
-}
-document.addEventListener("dblclick",function(ev){
-  var c=ev.target.closest&&ev.target.closest(".social-embed.jesus-reel,.social-embed.jesus-landscape");
-  if(c)goFullscreen(c);
-});
-window.JesusMediaPlus={setFilter:setFilter,classify:classify,renderAudio:renderAudio,
-  categories:CATS.slice(),discoveryHours:4};
-})();
-</script>
-
-<script>
-/* jesus-content-rule 2026-12-16 (Endel standing rule): no violence or
-   political content on the platform; Jesus exalted, hope, faith and
-   love of God. Filters discovery posts from the API response and
-   hides any already-rendered blocked discovery card. User posts,
-   verses and blog history are never touched. The API purge is the
-   permanent removal; this layer makes it disappear immediately. */
-(function(){
-"use strict";
-var BLOCK=["holocaust","antisemitism","antisemitic","genocide","war","warfare","violence","violent","murder","killing","terrorism","terrorist","terror attack","hate","hatred","racism","racist","bombing","massacre","torture","shooting","shooter","gun","guns","weapon","weapons","crime","criminal","abuse","political","politics","election","elections","president","government","protest","scandal","controversy","controversial","abortion","trump","biden","guerre","meurtre","terrorisme","haine","racisme","politique","gouvernement","manifestation","arme","armes","abus","scandale","controverse","avortement","attentat","fusillade","antisemitisme","guerra","violencia","asesinato","terrorismo","odio","racismo","politica","elecciones","presidente","gobierno","protesta","arma","armas","crimen","abuso","escandalo","controversia","aborto","atentado","tiroteo","genocidio","holocausto","assassinato","eleicao","eleicoes","governo","protesto","escandalo","antissemitismo","horoscope","astrology","tarot","psychic","casino","betting","lottery","sexual","sex","explicit","nsfw","porn","pornography","pornographic","erotic","erotica","nudity","nude","naked","sensual","seductive","seduction","adult film","adult movie","adult content","onlyfans","hookup","dating app","striptease","stripper","lingerie","sexy","lustful","sexuel","sexuelle","pornographie","pornographique","erotique","nudite","sensuel","sensuelle","seducteur","seductrice","contenu adulte","film adulte","pornografia","pornografico","erotico","erotica","desnudez","desnudo","desnuda","seductor","seductora","seduccion","contenido adulto","nudez","sedutor","sedutora","seducao","conteudo adulto","filme adulto"];
-function norm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
-function blocked(t){var h=norm(t);return BLOCK.some(function(w){
-  var n=norm(w);
-  if(n.indexOf(" ")<0&&n.length<=12){return new RegExp("(^|[^a-z0-9])"+n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z0-9]|$)").test(h);}
-  return h.indexOf(n)>=0;});}
-function isBlockedPost(post){
-  return post&&post.source==="discovery"&&blocked((post.text||"")+" "+(post.author_name||""));
-}
-if(window.fetch){
-  var origFetch=window.fetch;
-  window.fetch=function(input,init){
-    var url=typeof input==="string"?input:(input&&input.url)||"";
-    return origFetch.apply(this,arguments).then(function(res){
-      if(url.indexOf("/api/posts")<0)return res;
-      return res.clone().json().then(function(data){
-        if(!data||!Array.isArray(data.posts))return res;
-        var kept=data.posts.filter(function(post){return !isBlockedPost(post);});
-        if(kept.length===data.posts.length)return res;
-        data.posts=kept;
-        return new Response(JSON.stringify(data),{status:res.status,statusText:res.statusText,headers:res.headers});
-      }).catch(function(){return res;});
-    });
-  };
-}
-function hideRendered(){
-  var els=document.querySelectorAll("article,section,div,li");
-  for(var i=0;i<els.length;i++){
-    var el=els[i];
-    if(el.dataset&&el.dataset.jesusContentRuleHidden)continue;
-    var text=el.textContent||"";
-    if(text.length>6000)continue;
-    var lower=norm(text);
-    var isDiscovery=lower.indexOf("discovered christian media")>=0||lower.indexOf("jacob's tears")>=0||lower.indexOf("jacobs tears")>=0;
-    if(!isDiscovery)continue;
-    if(!blocked(text))continue;
-    /* hide the smallest ancestor that looks like a whole post card */
-    var card=el;
-    while(card.parentElement&&card.parentElement!==document.body){
-      var pt=card.parentElement.textContent||"";
-      if(pt.length>6000)break;
-      card=card.parentElement;
-      if(lower.indexOf("open on")>=0||pt.length>800)break;
-    }
-    card.style.display="none";
-    if(card.dataset)card.dataset.jesusContentRuleHidden="1";
-  }
-}
-if(document.body){
-  var queued=false;
-  var obs=new MutationObserver(function(){
-    if(queued)return;queued=true;
-    setTimeout(function(){queued=false;hideRendered();},100);
-  });
-  obs.observe(document.body,{childList:true,subtree:true});
-  hideRendered();
-}
-window.JesusContentRule={blocked:blocked,isBlockedPost:isBlockedPost};
-})();
-</script>
-</body>
+  </body>
 </html>
