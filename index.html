@@ -3964,6 +3964,7 @@
           founderWrongKey: ["That founder key was not accepted. Nothing was unlocked — please check the key and try again.","Cette clé de fondateur n’a pas été acceptée. Rien n’a été déverrouillé — vérifiez la clé et réessayez.","Esa clave de fundador no fue aceptada. No se desbloqueó nada: revisa la clave e inténtalo de nuevo.","Essa chave de fundador não foi aceite. Nada foi desbloqueado — verifique a chave e tente outra vez."],
           founderVerifyError: ["Your founder key could not be verified just now. Nothing was unlocked — please check your connection and try again.","Votre clé de fondateur n’a pas pu être vérifiée pour le moment. Rien n’a été déverrouillé — vérifiez votre connexion et réessayez.","Tu clave de fundador no pudo verificarse ahora. No se desbloqueó nada: revisa tu conexión e inténtalo de nuevo.","A sua chave de fundador não pôde ser verificada agora. Nada foi desbloqueado — verifique a ligação e tente outra vez."],
           founderUnlockedMsg: ["Founder mode is on. Edit and Delete now stand on the content across the platform.","Le mode fondateur est activé. Modifier et Supprimer paraissent maintenant sur le contenu partout sur la plateforme.","El modo fundador está activado. Editar y Eliminar ahora aparecen en el contenido en toda la plataforma.","O modo fundador está ativo. Editar e Apagar aparecem agora no conteúdo em toda a plataforma."],
+          founderAccountMsg: ["You are signed in as Founder. Edit and Delete now stand on the content across the platform — no key needed.","Vous êtes connecté comme Fondateur. Modifier et Supprimer paraissent maintenant sur le contenu partout sur la plateforme — sans clé.","Has iniciado sesión como Fundador. Editar y Eliminar ahora aparecen en el contenido en toda la plataforma, sin clave.","Você está conectado como Fundador. Editar e Apagar aparecem agora no conteúdo em toda a plataforma — sem chave."],
           founderLockedMsg: ["Founder mode is locked.","Le mode fondateur est verrouillé.","El modo fundador está bloqueado.","O modo fundador está bloqueado."],
           founderEdit: ["Edit","Modifier","Editar","Editar"],
           founderDelete: ["Delete","Supprimer","Eliminar","Apagar"],
@@ -6927,17 +6928,33 @@
         }
 
         /* ---------- Founder mode: edit / delete (founder only) ----------
-           Endel unlocks with his private ADMIN_KEY. The key is kept only
-           in sessionStorage, sent only as the x-admin-key header to the
-           API admin endpoints, and never displayed or logged. Controls
-           appear only after the server verifies the key. */
+           Two ways in (Endel, 2026-12-16): (1) logged in as the
+           founder account (API role founder) — Edit/Delete appear
+           with no key entry, admin calls carry the Bearer session;
+           (2) backup: his private ADMIN_KEY, kept only in
+           sessionStorage, sent only as the x-admin-key header, never
+           displayed or logged, verified by the server first. */
         var FOUNDER_STORAGE = "jesus-founder-key";
         var founderKey = "";
+        var founderKeyUnlocked = false;
+        var founderAccount = false;
         var founderUnlocked = false;
         try { founderKey = window.sessionStorage.getItem(FOUNDER_STORAGE) || ""; } catch (e) { founderKey = ""; }
+        function readFounderAccount() {
+          try {
+            var u = JSON.parse(window.localStorage.getItem("jesus-auth-user") || "null");
+            return !!(u && (u.role === "founder" || u.founder === true));
+          } catch (e) { return false; }
+        }
+        function syncFounderAccount() {
+          founderAccount = readFounderAccount();
+          founderUnlocked = founderKeyUnlocked || founderAccount;
+          return founderUnlocked;
+        }
+        syncFounderAccount();
         function adminApi(path, options) {
           options = options || {};
-          options.headers = { "x-admin-key": founderKey };
+          options.headers = founderKey ? { "x-admin-key": founderKey } : {};
           return api(path, options);
         }
         function founderErrorMessage(err) {
@@ -6962,14 +6979,20 @@
           var fields = $("founder-key-fields");
           var unlockBtn = $("founder-unlock");
           var lockBtn = $("founder-lock");
+          syncFounderAccount();
           if (fields) fields.hidden = founderUnlocked;
           if (unlockBtn) unlockBtn.hidden = founderUnlocked;
-          if (lockBtn) lockBtn.hidden = !founderUnlocked;
-          if (message !== undefined) setStatus($("founder-status"), message, kind);
+          /* Lock only applies to the key unlock; founder-account
+             power ends by logging out. */
+          if (lockBtn) lockBtn.hidden = !founderKeyUnlocked;
+          if (message !== undefined && message !== "") setStatus($("founder-status"), message, kind);
+          else if (founderAccount) setStatus($("founder-status"), T("founderAccountMsg"), "ok");
           else if (founderUnlocked) setStatus($("founder-status"), T("founderUnlockedMsg"), "ok");
+          else if (message !== undefined) setStatus($("founder-status"), message, kind);
         }
         function lockFounder(announce) {
-          founderUnlocked = false;
+          founderKeyUnlocked = false;
+          syncFounderAccount();
           founderKey = "";
           try { window.sessionStorage.removeItem(FOUNDER_STORAGE); } catch (e) {}
           var input = $("founder-key");
@@ -6981,14 +7004,16 @@
         function verifyFounderKey(key) {
           founderKey = key;
           return adminApi("/api/admin/me").then(function () {
-            founderUnlocked = true;
+            founderKeyUnlocked = true;
+            syncFounderAccount();
             try { window.sessionStorage.setItem(FOUNDER_STORAGE, key); } catch (e) {}
             var input = $("founder-key");
             if (input) input.value = "";
             paintFounderBox(T("founderUnlockedMsg"), "ok");
             repaintFounder();
           }).catch(function (err) {
-            founderUnlocked = false;
+            founderKeyUnlocked = false;
+            syncFounderAccount();
             founderKey = "";
             if (err && (err.status === 401 || err.status === 403 || err.status === 503)) {
               try { window.sessionStorage.removeItem(FOUNDER_STORAGE); } catch (e) {}
@@ -7192,7 +7217,14 @@
         document.addEventListener("jesus-lang", function () {
           if (founderUnlocked) paintFounderBox();
         });
+        document.addEventListener("jesus-auth-changed", function () {
+          var was = founderUnlocked;
+          syncFounderAccount();
+          paintFounderBox();
+          if (founderUnlocked !== was || founderAccount) repaintFounder();
+        });
         paintFounderBox("");
+        if (founderAccount) repaintFounder();
         if (founderKey) {
           /* A key kept from earlier in this session: verify it with the
              server again before any controls appear. */
@@ -11420,7 +11452,7 @@
         window.JesusSchool = { courses: COURSES, devotionals: DEVOTIONALS, openLesson: openLesson };
       })();
     </script>
-  <!-- jesus-auth-listen: Login/Register/My Account + Bible Listening
+  <!-- jesus-auth-listen: Login/Register/My Account + Bible Listening + Founder badge
      (Endel 2026-12-16). Accounts talk to api.jesuschristcanada.com
      (/api/auth/register|login|me|activity, Bearer token in localStorage);
      guests keep the display-name fallback. Bible listening uses the
@@ -11429,6 +11461,7 @@
      mirror/export until baked natively into both artifacts. -->
 <style>
   .auth-btn{flex:0 0 auto;margin-left:.5rem;padding:.42rem .8rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;font-size:.86rem;cursor:pointer;max-width:11rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .auth-founder-badge{display:inline-block;margin-left:.45rem;padding:.12rem .55rem;border-radius:999px;background:var(--red,#9E0A1F);color:#fff;font-size:.78rem;font-weight:800;letter-spacing:.02em;vertical-align:middle}
   .auth-btn:hover{border-color:var(--red);color:var(--red)}
   .auth-overlay{position:fixed;inset:0;z-index:120;background:rgba(10,10,12,.55);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:4vh 1rem calc(4vh + env(safe-area-inset-bottom,0px))}
   .auth-overlay[hidden]{display:none}
@@ -11471,16 +11504,18 @@
   var API="https://api.jesuschristcanada.com";
   var TOKEN_KEY="jesus-auth-token", USER_KEY="jesus-auth-user";
   var STR={
-    en:{login:"Login",register:"Create account",myAccount:"My Account",logout:"Logout",email:"Email",password:"Password",displayName:"Display name",welcome:"Welcome to the House of JESUS. Create a free account so your posts, messages, prayers, school progress and reading place stay with you.",haveAccount:"Already have an account? Login",noAccount:"New here? Create an account",forgot:"Forgot your password? Password reset by email is not set up yet. Please contact the founder and we will help you: endelchristian7@gmail.com",working:"Please wait…",unavailable:"Accounts are being activated on the server right now. Please try again a little later — you can keep reading and taking part as a guest meanwhile.",badCreds:"That email or password was not accepted. Please check and try again.",needFields:"Please fill in every field (password at least 8 characters).",signedInAs:"Signed in as",guest:"You are browsing as a guest. Login to keep your activity, school progress and reading place on your account.",activity:"My activity",posts:"My posts",likes:"Likes & Amens",saves:"Saved",prayers:"My prayer requests",portfolio:"My portfolio",comments:"My comments",noneYet:"Nothing here yet.",loadingActivity:"Loading your activity…",activityError:"Your activity could not be loaded right now.",syncNote:"Jesus School progress and your Bible reading place & streak sync to your account.",dmGuest:"You are messaging as a guest with a display name. For private direct messages that belong only to you, please login or create a free account.",dmAccount:"You are signed in — your messages use your account name.",close:"Close",listen:"Listen",play:"▶ Listen",pause:"Pause",resume:"Resume",stop:"Stop",speed:"Speed",listening:"Listening…",paused:"Paused",listenReady:"Hear this chapter read aloud with your device voice.",listenNone:"Open a chapter first, then press Listen.",listenUnsupported:"Listening is not supported on this browser.",listenDone:"Finished. God bless your reading."},
-    fr:{login:"Se connecter",register:"Créer un compte",myAccount:"Mon compte",logout:"Se déconnecter",email:"Courriel",password:"Mot de passe",displayName:"Nom d'affichage",welcome:"Bienvenue dans la Maison de JÉSUS. Créez un compte gratuit pour garder vos publications, messages, prières, progrès à l'École de Jésus et votre place de lecture.",haveAccount:"Vous avez déjà un compte ? Se connecter",noAccount:"Nouveau ici ? Créer un compte",forgot:"Mot de passe oublié ? La réinitialisation par courriel n'est pas encore activée. Contactez le fondateur, nous vous aiderons : endelchristian7@gmail.com",working:"Un instant…",unavailable:"Les comptes sont en cours d'activation sur le serveur. Réessayez un peu plus tard — vous pouvez continuer à lire et participer comme invité.",badCreds:"Ce courriel ou ce mot de passe n'a pas été accepté. Vérifiez et réessayez.",needFields:"Remplissez tous les champs (mot de passe d'au moins 8 caractères).",signedInAs:"Connecté comme",guest:"Vous naviguez comme invité. Connectez-vous pour garder votre activité, vos progrès et votre place de lecture sur votre compte.",activity:"Mon activité",posts:"Mes publications",likes:"J'aime et Amen",saves:"Enregistrés",prayers:"Mes demandes de prière",portfolio:"Mon portfolio",comments:"Mes commentaires",noneYet:"Rien ici pour l'instant.",loadingActivity:"Chargement de votre activité…",activityError:"Votre activité n'a pas pu être chargée pour l'instant.",syncNote:"Les progrès à l'École de Jésus et votre place et série de lecture biblique se synchronisent avec votre compte.",dmGuest:"Vous écrivez comme invité avec un nom d'affichage. Pour des messages directs privés qui n'appartiennent qu'à vous, connectez-vous ou créez un compte gratuit.",dmAccount:"Vous êtes connecté — vos messages utilisent le nom de votre compte.",close:"Fermer",listen:"Écouter",play:"▶ Écouter",pause:"Pause",resume:"Reprendre",stop:"Arrêter",speed:"Vitesse",listening:"Écoute en cours…",paused:"En pause",listenReady:"Écoutez ce chapitre lu à voix haute par la voix de votre appareil.",listenNone:"Ouvrez d'abord un chapitre, puis appuyez sur Écouter.",listenUnsupported:"L'écoute n'est pas prise en charge sur ce navigateur.",listenDone:"Terminé. Que Dieu bénisse votre lecture."},
-    es:{login:"Iniciar sesión",register:"Crear cuenta",myAccount:"Mi cuenta",logout:"Cerrar sesión",email:"Correo electrónico",password:"Contraseña",displayName:"Nombre visible",welcome:"Bienvenido a la Casa de JESÚS. Crea una cuenta gratuita para guardar tus publicaciones, mensajes, oraciones, progreso en la Escuela de Jesús y tu lugar de lectura.",haveAccount:"¿Ya tienes cuenta? Iniciar sesión",noAccount:"¿Nuevo aquí? Crear una cuenta",forgot:"¿Olvidaste tu contraseña? El restablecimiento por correo aún no está activado. Contacta al fundador y te ayudaremos: endelchristian7@gmail.com",working:"Un momento…",unavailable:"Las cuentas se están activando en el servidor ahora mismo. Inténtalo un poco más tarde; mientras tanto puedes seguir leyendo y participando como invitado.",badCreds:"Ese correo o contraseña no fue aceptado. Revisa e inténtalo de nuevo.",needFields:"Completa todos los campos (contraseña de al menos 8 caracteres).",signedInAs:"Sesión iniciada como",guest:"Estás navegando como invitado. Inicia sesión para guardar tu actividad, progreso y lugar de lectura en tu cuenta.",activity:"Mi actividad",posts:"Mis publicaciones",likes:"Me gusta y Amén",saves:"Guardados",prayers:"Mis peticiones de oración",portfolio:"Mi portafolio",comments:"Mis comentarios",noneYet:"Nada aquí todavía.",loadingActivity:"Cargando tu actividad…",activityError:"Tu actividad no pudo cargarse ahora.",syncNote:"El progreso de la Escuela de Jesús y tu lugar y racha de lectura bíblica se sincronizan con tu cuenta.",dmGuest:"Estás escribiendo como invitado con un nombre visible. Para mensajes directos privados que sean solo tuyos, inicia sesión o crea una cuenta gratuita.",dmAccount:"Has iniciado sesión: tus mensajes usan el nombre de tu cuenta.",close:"Cerrar",listen:"Escuchar",play:"▶ Escuchar",pause:"Pausa",resume:"Continuar",stop:"Detener",speed:"Velocidad",listening:"Escuchando…",paused:"En pausa",listenReady:"Escucha este capítulo leído en voz alta con la voz de tu dispositivo.",listenNone:"Abre primero un capítulo y luego pulsa Escuchar.",listenUnsupported:"La escucha no es compatible con este navegador.",listenDone:"Terminado. Dios bendiga tu lectura."},
-    pt:{login:"Entrar",register:"Criar conta",myAccount:"Minha conta",logout:"Sair",email:"E-mail",password:"Senha",displayName:"Nome de exibição",welcome:"Bem-vindo à Casa de JESUS. Crie uma conta gratuita para guardar suas publicações, mensagens, orações, progresso na Escola de Jesus e seu lugar de leitura.",haveAccount:"Já tem conta? Entrar",noAccount:"Novo aqui? Criar uma conta",forgot:"Esqueceu a senha? A redefinição por e-mail ainda não está ativa. Fale com o fundador e ajudaremos você: endelchristian7@gmail.com",working:"Um momento…",unavailable:"As contas estão sendo ativadas no servidor agora. Tente novamente daqui a pouco — enquanto isso você pode continuar lendo e participando como convidado.",badCreds:"Esse e-mail ou senha não foi aceito. Verifique e tente novamente.",needFields:"Preencha todos os campos (senha com pelo menos 8 caracteres).",signedInAs:"Conectado como",guest:"Você está navegando como convidado. Entre para guardar sua atividade, progresso e lugar de leitura na sua conta.",activity:"Minha atividade",posts:"Minhas publicações",likes:"Curtidas e Amém",saves:"Salvos",prayers:"Meus pedidos de oração",portfolio:"Meu portfólio",comments:"Meus comentários",noneYet:"Nada aqui ainda.",loadingActivity:"Carregando sua atividade…",activityError:"Sua atividade não pôde ser carregada agora.",syncNote:"O progresso da Escola de Jesus e seu lugar e sequência de leitura bíblica sincronizam com sua conta.",dmGuest:"Você está escrevendo como convidado com um nome de exibição. Para mensagens diretas privadas só suas, entre ou crie uma conta gratuita.",dmAccount:"Você está conectado — suas mensagens usam o nome da sua conta.",close:"Fechar",listen:"Ouvir",play:"▶ Ouvir",pause:"Pausar",resume:"Continuar",stop:"Parar",speed:"Velocidade",listening:"Ouvindo…",paused:"Pausado",listenReady:"Ouça este capítulo lido em voz alta pela voz do seu aparelho.",listenNone:"Abra primeiro um capítulo e depois toque em Ouvir.",listenUnsupported:"A escuta não é suportada neste navegador.",listenDone:"Terminou. Deus abençoe sua leitura."}
+    en:{founder:"Founder",founderPower:"You are signed in as Founder — Edit and Delete controls are on for you across the platform, no key needed.",login:"Login",register:"Create account",myAccount:"My Account",logout:"Logout",email:"Email",password:"Password",displayName:"Display name",welcome:"Welcome to the House of JESUS. Create a free account so your posts, messages, prayers, school progress and reading place stay with you.",haveAccount:"Already have an account? Login",noAccount:"New here? Create an account",forgot:"Forgot your password? Password reset by email is not set up yet. Please contact the founder and we will help you: endelchristian7@gmail.com",working:"Please wait…",unavailable:"Accounts are being activated on the server right now. Please try again a little later — you can keep reading and taking part as a guest meanwhile.",badCreds:"That email or password was not accepted. Please check and try again.",needFields:"Please fill in every field (password at least 8 characters).",signedInAs:"Signed in as",guest:"You are browsing as a guest. Login to keep your activity, school progress and reading place on your account.",activity:"My activity",posts:"My posts",likes:"Likes & Amens",saves:"Saved",prayers:"My prayer requests",portfolio:"My portfolio",comments:"My comments",noneYet:"Nothing here yet.",loadingActivity:"Loading your activity…",activityError:"Your activity could not be loaded right now.",syncNote:"Jesus School progress and your Bible reading place & streak sync to your account.",dmGuest:"You are messaging as a guest with a display name. For private direct messages that belong only to you, please login or create a free account.",dmAccount:"You are signed in — your messages use your account name.",close:"Close",listen:"Listen",play:"▶ Listen",pause:"Pause",resume:"Resume",stop:"Stop",speed:"Speed",listening:"Listening…",paused:"Paused",listenReady:"Hear this chapter read aloud with your device voice.",listenNone:"Open a chapter first, then press Listen.",listenUnsupported:"Listening is not supported on this browser.",listenDone:"Finished. God bless your reading."},
+    fr:{founder:"Fondateur",founderPower:"Vous êtes connecté comme Fondateur — les boutons Modifier et Supprimer sont activés pour vous sur toute la plateforme, sans clé.",login:"Se connecter",register:"Créer un compte",myAccount:"Mon compte",logout:"Se déconnecter",email:"Courriel",password:"Mot de passe",displayName:"Nom d'affichage",welcome:"Bienvenue dans la Maison de JÉSUS. Créez un compte gratuit pour garder vos publications, messages, prières, progrès à l'École de Jésus et votre place de lecture.",haveAccount:"Vous avez déjà un compte ? Se connecter",noAccount:"Nouveau ici ? Créer un compte",forgot:"Mot de passe oublié ? La réinitialisation par courriel n'est pas encore activée. Contactez le fondateur, nous vous aiderons : endelchristian7@gmail.com",working:"Un instant…",unavailable:"Les comptes sont en cours d'activation sur le serveur. Réessayez un peu plus tard — vous pouvez continuer à lire et participer comme invité.",badCreds:"Ce courriel ou ce mot de passe n'a pas été accepté. Vérifiez et réessayez.",needFields:"Remplissez tous les champs (mot de passe d'au moins 8 caractères).",signedInAs:"Connecté comme",guest:"Vous naviguez comme invité. Connectez-vous pour garder votre activité, vos progrès et votre place de lecture sur votre compte.",activity:"Mon activité",posts:"Mes publications",likes:"J'aime et Amen",saves:"Enregistrés",prayers:"Mes demandes de prière",portfolio:"Mon portfolio",comments:"Mes commentaires",noneYet:"Rien ici pour l'instant.",loadingActivity:"Chargement de votre activité…",activityError:"Votre activité n'a pas pu être chargée pour l'instant.",syncNote:"Les progrès à l'École de Jésus et votre place et série de lecture biblique se synchronisent avec votre compte.",dmGuest:"Vous écrivez comme invité avec un nom d'affichage. Pour des messages directs privés qui n'appartiennent qu'à vous, connectez-vous ou créez un compte gratuit.",dmAccount:"Vous êtes connecté — vos messages utilisent le nom de votre compte.",close:"Fermer",listen:"Écouter",play:"▶ Écouter",pause:"Pause",resume:"Reprendre",stop:"Arrêter",speed:"Vitesse",listening:"Écoute en cours…",paused:"En pause",listenReady:"Écoutez ce chapitre lu à voix haute par la voix de votre appareil.",listenNone:"Ouvrez d'abord un chapitre, puis appuyez sur Écouter.",listenUnsupported:"L'écoute n'est pas prise en charge sur ce navigateur.",listenDone:"Terminé. Que Dieu bénisse votre lecture."},
+    es:{founder:"Fundador",founderPower:"Has iniciado sesión como Fundador: los controles de Editar y Eliminar están activados para ti en toda la plataforma, sin clave.",login:"Iniciar sesión",register:"Crear cuenta",myAccount:"Mi cuenta",logout:"Cerrar sesión",email:"Correo electrónico",password:"Contraseña",displayName:"Nombre visible",welcome:"Bienvenido a la Casa de JESÚS. Crea una cuenta gratuita para guardar tus publicaciones, mensajes, oraciones, progreso en la Escuela de Jesús y tu lugar de lectura.",haveAccount:"¿Ya tienes cuenta? Iniciar sesión",noAccount:"¿Nuevo aquí? Crear una cuenta",forgot:"¿Olvidaste tu contraseña? El restablecimiento por correo aún no está activado. Contacta al fundador y te ayudaremos: endelchristian7@gmail.com",working:"Un momento…",unavailable:"Las cuentas se están activando en el servidor ahora mismo. Inténtalo un poco más tarde; mientras tanto puedes seguir leyendo y participando como invitado.",badCreds:"Ese correo o contraseña no fue aceptado. Revisa e inténtalo de nuevo.",needFields:"Completa todos los campos (contraseña de al menos 8 caracteres).",signedInAs:"Sesión iniciada como",guest:"Estás navegando como invitado. Inicia sesión para guardar tu actividad, progreso y lugar de lectura en tu cuenta.",activity:"Mi actividad",posts:"Mis publicaciones",likes:"Me gusta y Amén",saves:"Guardados",prayers:"Mis peticiones de oración",portfolio:"Mi portafolio",comments:"Mis comentarios",noneYet:"Nada aquí todavía.",loadingActivity:"Cargando tu actividad…",activityError:"Tu actividad no pudo cargarse ahora.",syncNote:"El progreso de la Escuela de Jesús y tu lugar y racha de lectura bíblica se sincronizan con tu cuenta.",dmGuest:"Estás escribiendo como invitado con un nombre visible. Para mensajes directos privados que sean solo tuyos, inicia sesión o crea una cuenta gratuita.",dmAccount:"Has iniciado sesión: tus mensajes usan el nombre de tu cuenta.",close:"Cerrar",listen:"Escuchar",play:"▶ Escuchar",pause:"Pausa",resume:"Continuar",stop:"Detener",speed:"Velocidad",listening:"Escuchando…",paused:"En pausa",listenReady:"Escucha este capítulo leído en voz alta con la voz de tu dispositivo.",listenNone:"Abre primero un capítulo y luego pulsa Escuchar.",listenUnsupported:"La escucha no es compatible con este navegador.",listenDone:"Terminado. Dios bendiga tu lectura."},
+    pt:{founder:"Fundador",founderPower:"Você está conectado como Fundador — os controles de Editar e Excluir estão ativados para você em toda a plataforma, sem chave.",login:"Entrar",register:"Criar conta",myAccount:"Minha conta",logout:"Sair",email:"E-mail",password:"Senha",displayName:"Nome de exibição",welcome:"Bem-vindo à Casa de JESUS. Crie uma conta gratuita para guardar suas publicações, mensagens, orações, progresso na Escola de Jesus e seu lugar de leitura.",haveAccount:"Já tem conta? Entrar",noAccount:"Novo aqui? Criar uma conta",forgot:"Esqueceu a senha? A redefinição por e-mail ainda não está ativa. Fale com o fundador e ajudaremos você: endelchristian7@gmail.com",working:"Um momento…",unavailable:"As contas estão sendo ativadas no servidor agora. Tente novamente daqui a pouco — enquanto isso você pode continuar lendo e participando como convidado.",badCreds:"Esse e-mail ou senha não foi aceito. Verifique e tente novamente.",needFields:"Preencha todos os campos (senha com pelo menos 8 caracteres).",signedInAs:"Conectado como",guest:"Você está navegando como convidado. Entre para guardar sua atividade, progresso e lugar de leitura na sua conta.",activity:"Minha atividade",posts:"Minhas publicações",likes:"Curtidas e Amém",saves:"Salvos",prayers:"Meus pedidos de oração",portfolio:"Meu portfólio",comments:"Meus comentários",noneYet:"Nada aqui ainda.",loadingActivity:"Carregando sua atividade…",activityError:"Sua atividade não pôde ser carregada agora.",syncNote:"O progresso da Escola de Jesus e seu lugar e sequência de leitura bíblica sincronizam com sua conta.",dmGuest:"Você está escrevendo como convidado com um nome de exibição. Para mensagens diretas privadas só suas, entre ou crie uma conta gratuita.",dmAccount:"Você está conectado — suas mensagens usam o nome da sua conta.",close:"Fechar",listen:"Ouvir",play:"▶ Ouvir",pause:"Pausar",resume:"Continuar",stop:"Parar",speed:"Velocidade",listening:"Ouvindo…",paused:"Pausado",listenReady:"Ouça este capítulo lido em voz alta pela voz do seu aparelho.",listenNone:"Abra primeiro um capítulo e depois toque em Ouvir.",listenUnsupported:"A escuta não é suportada neste navegador.",listenDone:"Terminou. Deus abençoe sua leitura."}
   };
   function lang(){return (window.JesusI18n&&window.JesusI18n.lang())||"en";}
   function S(){return STR[lang()]||STR.en;}
   function store(k,v){try{if(v===null)localStorage.removeItem(k);else if(v!==undefined)localStorage.setItem(k,v);return localStorage.getItem(k);}catch(e){return null;}}
   function token(){return store(TOKEN_KEY)||"";}
   function user(){try{return JSON.parse(store(USER_KEY)||"null");}catch(e){return null;}}
+  function isFounder(u){u=u||user();return !!(u&&(u.role==="founder"||u.founder===true));}
+  function founderBadge(u){return isFounder(u)?' <span class="auth-founder-badge">'+esc(S().founder)+"</span>":"";}
   function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 
   /* Bearer token on every API call (posts, messages, reactions,
@@ -11561,14 +11596,14 @@
     headerBtn.setAttribute("aria-label",u?s.myAccount:s.login);
     if(card){
       card.innerHTML=u
-        ?"<strong>"+esc(s.myAccount)+"</strong><p>"+esc(s.signedInAs)+" "+esc(u.display_name||"")+" ("+esc(u.email||"")+"). "+esc(s.syncNote)+'</p><button type="button" class="auth-btn" data-auth-open>'+esc(s.myAccount)+"</button>"
+        ?"<strong>"+esc(s.myAccount)+"</strong>"+founderBadge(u)+"<p>"+esc(s.signedInAs)+" "+esc(u.display_name||"")+" ("+esc(u.email||"")+"). "+(isFounder(u)?esc(s.founderPower)+" ":"")+esc(s.syncNote)+'</p><button type="button" class="auth-btn" data-auth-open>'+esc(s.myAccount)+"</button>"
         :"<strong>"+esc(s.login)+" / "+esc(s.register)+"</strong><p>"+esc(s.guest)+'</p><button type="button" class="auth-btn" data-auth-open>'+esc(s.login)+"</button>";
       var b=card.querySelector("[data-auth-open]");if(b)b.addEventListener("click",function(){openAuth();});
     }
     dmNote.innerHTML=u?esc(s.dmAccount):esc(s.dmGuest)+' <button type="button" id="auth-dm-login">'+esc(s.login)+"</button>";
     var dl=$("auth-dm-login");if(dl)dl.addEventListener("click",function(){openAuth();});
     $("auth-title").textContent=u?s.myAccount:(mode==="login"?s.login:s.register);
-    $("auth-sub").textContent=u?(s.signedInAs+" "+(u.display_name||"")+" ("+(u.email||"")+")"):s.welcome;
+    if(u){$("auth-sub").innerHTML=esc(s.signedInAs+" "+(u.display_name||"")+" ("+(u.email||"")+")")+founderBadge(u)+(isFounder(u)?"<br>"+esc(s.founderPower):"");}else{$("auth-sub").textContent=s.welcome;}
     $("auth-form-wrap").hidden=!!u;$("auth-account-wrap").hidden=!u;
     $("auth-tab-login").textContent=s.login;$("auth-tab-register").textContent=s.register;
     $("auth-tab-login").setAttribute("aria-selected",mode==="login"?"true":"false");
@@ -11606,8 +11641,9 @@
     if(data&&data.token)store(TOKEN_KEY,data.token);
     if(data&&data.user){store(USER_KEY,JSON.stringify(data.user));applyIdentity(data.user);}
     paint();
+    try{document.dispatchEvent(new CustomEvent("jesus-auth-changed",{detail:{user:user(),founder:isFounder()}}));}catch(e){}
   }
-  function clearSession(){store(TOKEN_KEY,null);store(USER_KEY,null);paint();}
+  function clearSession(){store(TOKEN_KEY,null);store(USER_KEY,null);paint();try{document.dispatchEvent(new CustomEvent("jesus-auth-changed",{detail:{user:null,founder:false}}));}catch(e){}}
 
   $("auth-form").addEventListener("submit",function(e){
     e.preventDefault();
@@ -11787,7 +11823,7 @@
   document.addEventListener("jesus-lang",paint);
   paint();
   if(token())pullSync().then(pushSync);
-  window.JesusAuth={user:user,token:token,open:openAuth,logout:function(){$("auth-logout").click();}};
+  window.JesusAuth={user:user,token:token,isFounder:isFounder,open:openAuth,logout:function(){$("auth-logout").click();}};
 })();
 </script>
 
