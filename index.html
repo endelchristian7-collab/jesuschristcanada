@@ -739,6 +739,55 @@
       .embed-stage .instagram-media, .embed-stage .tiktok-embed { color: #fff; }
       .embed-stage .instagram-media a, .embed-stage .tiktok-embed a { color: #fff; }
       .embed-stage .embed-frame { border-radius: 0; }
+      /* Instagram/Facebook/TikTok are always displayed: the poster image
+         and title card stand behind/before the player, so the post is
+         never blank — even if the platform script is blocked. The card
+         fades once the real player stands in the post; the poster stays
+         behind it. */
+      .embed-stage .embed-poster {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        object-fit: cover; z-index: 0;
+      }
+      .embed-stage > iframe, .embed-stage > blockquote { position: relative; z-index: 1; }
+      /* The unprocessed blockquote waits invisibly over the poster card;
+         the platform script replaces it with the player, and the Open
+         link below the stage is the visible fallback meanwhile. */
+      .embed-stage > blockquote { opacity: 0; }
+      .embed-poster-card {
+        position: absolute; inset: 0; z-index: 2; pointer-events: none;
+        display: flex; flex-direction: column; align-items: center;
+        justify-content: flex-end; gap: .65rem; text-align: center;
+        padding: 2rem 1.5rem; color: #fff;
+        background: linear-gradient(to top, rgba(0,0,0,.74), rgba(0,0,0,.14) 55%, rgba(0,0,0,.34));
+        transition: opacity .3s ease;
+      }
+      .embed-stage[data-kind="instagram"] .embed-poster-card {
+        background: linear-gradient(160deg, rgba(131,58,180,.5), rgba(253,29,29,.42) 55%, rgba(252,176,69,.48)),
+          linear-gradient(to top, rgba(0,0,0,.74), rgba(0,0,0,.14) 55%, rgba(0,0,0,.34));
+      }
+      .embed-stage[data-kind="facebook"] .embed-poster-card {
+        background: linear-gradient(160deg, rgba(24,119,242,.52), rgba(13,79,163,.55)),
+          linear-gradient(to top, rgba(0,0,0,.74), rgba(0,0,0,.14) 55%, rgba(0,0,0,.34));
+      }
+      .embed-stage[data-kind="tiktok"] .embed-poster-card {
+        background: linear-gradient(160deg, rgba(1,1,1,.42), rgba(254,44,85,.34) 60%, rgba(37,244,238,.3)),
+          linear-gradient(to top, rgba(0,0,0,.78), rgba(0,0,0,.16) 55%, rgba(0,0,0,.36));
+      }
+      .embed-poster-card .embed-platform-label { margin-bottom: 0; }
+      .embed-poster-play {
+        margin-top: auto; margin-bottom: auto; flex-shrink: 0;
+        width: 4.2rem; height: 4.2rem; border-radius: 999px;
+        background: rgba(255,255,255,.94); color: var(--red);
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      }
+      .embed-poster-title {
+        font-weight: 700; font-size: 1.15rem; line-height: 1.35; max-width: 26rem;
+        text-shadow: 0 2px 14px rgba(0,0,0,.55);
+        display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .embed-stage.player-ready .embed-poster-card { opacity: 0; }
       .embed-loading {
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
         color: rgba(255,255,255,.85); font-weight: 700; letter-spacing: .08em;
@@ -3109,6 +3158,8 @@
           imageError: ["That picture could not be prepared. Please try a smaller picture.","Cette image n’a pas pu être préparée. Essayez une image plus petite.","Esa imagen no pudo prepararse. Prueba con una imagen más pequeña.","Essa imagem não pôde ser preparada. Tente uma imagem mais pequena."],
           kindMember: ["Member","Membre","Miembro","Membro"],
           memberPost: ["Member post","Publication d’un membre","Publicación de un miembro","Publicação de um membro"],
+          kindDiscovery: ["Discovery","Découverte","Descubrimiento","Descoberta"],
+          discoveryPost: ["Discovered Christian media","Média chrétien découvert","Medio cristiano descubierto","Mídia cristã descoberta"],
           anonymousMember: ["A member of the family","Un membre de la famille","Un miembro de la familia","Um membro da família"],
           portfolioNoteLive: ["Your portfolio will stand in the member directory above.","Votre portfolio paraîtra dans l’annuaire des membres ci-dessus.","Tu portafolio aparecerá en el directorio de miembros arriba.","O seu portfólio aparecerá no diretório de membros acima."],
           creatingPortfolio: ["Creating your portfolio…","Création de votre portfolio…","Creando tu portafolio…","A criar o seu portfólio…"],
@@ -3436,14 +3487,21 @@
              and is paused/resumed/muted off-screen via postMessage;
              Vimeo the same with muted/loop/playsinline; Facebook with
              autoplay=true; Instagram/TikTok players load when in view
-             (not only on click) and play where the platform allows —
-             where a platform blocks true autoplay or offers no pause
-             API, the loaded player/thumbnail card stays in the post
-             and is unloaded once it leaves view, then replayed on
-             return. Direct video files autoplay muted/loop/playsinline
+             (not only on click) and play where the platform allows.
+           - Instagram, Facebook and TikTok posts are ALWAYS displayed:
+             they mount early when near the viewport, and once mounted
+             they are never unloaded — scrolling far away and back finds
+             the same player, video and image still standing in the
+             post. A poster/thumbnail with the post title stands
+             behind/before the player (Instagram uses its post media
+             image), so the post is never blank: if the platform script
+             is blocked or fails, poster + title + Open link remain and
+             embed processing is retried periodically and on return to
+             view. Direct video files autoplay muted/loop/playsinline
              in view and pause out of view.
            - Performance: only near-viewport media loads or plays;
-             far-away players are unloaded back to their facade.
+             far-away controllable players (YouTube/Vimeo/video file)
+             are unloaded back to their facade.
            - prefers-reduced-motion: no autoplay — tap to play. */
         var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
         var reducedMotionQuery = window.matchMedia ?
@@ -3457,7 +3515,8 @@
           scriptCache[src] = new Promise(function (resolve, reject) {
             var el = document.createElement("script");
             el.src = src; el.async = true;
-            el.onload = resolve; el.onerror = reject;
+            el.onload = resolve;
+            el.onerror = function (err) { delete scriptCache[src]; reject(err); };
             document.body.appendChild(el);
           });
           return scriptCache[src];
@@ -3541,6 +3600,38 @@
         function opensOut(info) {
           return info.kind === "tiktok" && !info.id;
         }
+        /* Instagram/Facebook/TikTok: once mounted, always displayed —
+           never unmounted or unloaded, however far the reader scrolls. */
+        function isAlwaysDisplayed(info) {
+          return !!info && !opensOut(info) &&
+            (info.kind === "instagram" || info.kind === "facebook" ||
+             info.kind === "tiktok");
+        }
+        function posterUrl(state) {
+          if (state.poster) return state.poster;
+          var info = state.info;
+          if (info.kind === "instagram" && info.id) {
+            return "https://www.instagram.com/p/" +
+              encodeURIComponent(info.id) + "/media/?size=l";
+          }
+          if (info.kind === "youtube" && info.id) {
+            return "https://i.ytimg.com/vi/" +
+              encodeURIComponent(info.id) + "/hqdefault.jpg";
+          }
+          return "";
+        }
+        function embedTitle(state) {
+          if (state.title) return state.title;
+          var info = state.info;
+          var isPicture = info.mediaType === "picture" || info.mediaType === "post";
+          var nounKey = info.mediaType === "picture" ? "embedPicture" :
+            info.mediaType === "post" ? "embedPost" :
+            info.vertical ? "embedReel" : "embedVideo";
+          return info.kind === "video-file"
+            ? T("embedPlay") + " " + T("embedVideo")
+            : T(opensOut(info) ? "embedOpen" : isPicture ? "embedView" : "embedPlay") +
+              " " + info.platform + " " + T(nounKey);
+        }
         var states = [];
         function stateFor(container) {
           return container ? (container._jesusEmbedState || null) : null;
@@ -3605,13 +3696,19 @@
           facade.type = "button";
           facade.className = "embed-facade " + info.kind + (info.vertical ? " vertical" : "");
           facade.setAttribute("aria-label", T("playAria", { p: info.platform }));
-          if (info.kind === "youtube" && info.id) {
+          var facadePoster = posterUrl(state);
+          if (facadePoster) {
             var thumb = document.createElement("img");
             thumb.className = "embed-thumb";
-            thumb.src = "https://i.ytimg.com/vi/" + encodeURIComponent(info.id) + "/hqdefault.jpg";
+            thumb.src = facadePoster;
             thumb.alt = "";
             thumb.loading = "lazy";
             thumb.decoding = "async";
+            thumb.addEventListener("error", function () {
+              /* Keep the poster element standing in the post; the
+                 platform card behind it carries the display. */
+              thumb.style.opacity = "0";
+            });
             facade.appendChild(thumb);
             facade.classList.add("has-thumb");
           }
@@ -3628,13 +3725,7 @@
           title.className = "embed-facade-title";
           var out = opensOut(info);
           var isPicture = info.mediaType === "picture" || info.mediaType === "post";
-          var nounKey = info.mediaType === "picture" ? "embedPicture" :
-            info.mediaType === "post" ? "embedPost" :
-            info.vertical ? "embedReel" : "embedVideo";
-          title.textContent = info.kind === "video-file"
-            ? T("embedPlay") + " " + T("embedVideo")
-            : T(out ? "embedOpen" : isPicture ? "embedView" : "embedPlay") +
-              " " + info.platform + " " + T(nounKey);
+          title.textContent = embedTitle(state);
           var sub = document.createElement("span");
           sub.className = "embed-facade-sub";
           sub.textContent = (out ? T("embedShortLink") :
@@ -3658,21 +3749,124 @@
           setDataset(state, out ? "opens-out" :
             reducedMotion() ? "tap-to-play" : "waiting-in-view");
         }
+        function buildPosterLayer(state, stage) {
+          /* Poster/thumbnail fallback, always in the stage behind the
+             player: the post image (or a clear platform poster card)
+             plus the title, so an Instagram/Facebook/TikTok post is
+             displayed even before — or entirely without — the platform
+             player. */
+          var info = state.info;
+          if (!isAlwaysDisplayed(info)) return;
+          var url = posterUrl(state);
+          if (url) {
+            var img = document.createElement("img");
+            img.className = "embed-poster";
+            img.src = url;
+            img.alt = "";
+            img.decoding = "async";
+            img.addEventListener("error", function () {
+              img.style.opacity = "0";
+              img.setAttribute("data-poster-failed", "");
+            });
+            stage.appendChild(img);
+          }
+          var card = document.createElement("div");
+          card.className = "embed-poster-card";
+          card.setAttribute("aria-hidden", "true");
+          if (isVideo(info)) {
+            var play = document.createElement("span");
+            play.className = "embed-poster-play";
+            play.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+            card.appendChild(play);
+          }
+          var label = document.createElement("span");
+          label.className = "embed-platform-label";
+          label.textContent = info.platform;
+          card.appendChild(label);
+          var title = document.createElement("span");
+          title.className = "embed-poster-title";
+          title.textContent = embedTitle(state);
+          card.appendChild(title);
+          stage.appendChild(card);
+        }
+        function markPlayerReady(state) {
+          state.playerReady = true;
+          if (state.stage) {
+            state.stage.classList.add("player-ready");
+            var loading = state.stage.querySelector(".embed-loading");
+            if (loading) loading.remove();
+          }
+          if (state.watchTimer) {
+            clearInterval(state.watchTimer);
+            state.watchTimer = null;
+          }
+        }
+        function retryEmbed(state, fromReturn) {
+          /* The platform script was blocked, slow or failed: the poster
+             + title + Open link stay displayed, and processing is
+             retried — periodically while near view, and on return. */
+          if (!state.mounted || state.playerReady) return;
+          var info = state.info;
+          if (fromReturn && state.stage) {
+            var failedPoster = state.stage.querySelector("img.embed-poster[data-poster-failed]");
+            if (failedPoster) {
+              failedPoster.removeAttribute("data-poster-failed");
+              failedPoster.style.opacity = "";
+              failedPoster.src = posterUrl(state);
+            }
+          }
+          if (info.kind === "instagram") {
+            if (window.instgrm && window.instgrm.Embeds) {
+              try { window.instgrm.Embeds.process(); } catch (e) {}
+            } else {
+              loadScript("https://www.instagram.com/embed.js").then(function () {
+                if (window.instgrm && window.instgrm.Embeds) {
+                  try { window.instgrm.Embeds.process(); } catch (e) {}
+                }
+              }).catch(function () {});
+            }
+          } else if (info.kind === "tiktok" && info.id) {
+            loadScriptFresh("https://www.tiktok.com/embed.js").catch(function () {});
+          } else if (info.kind === "facebook" && state.frame &&
+                     !state.frameLoaded && state.retryCount < 3) {
+            state.retryCount += 1;
+            var src = state.frame.getAttribute("src");
+            if (src) state.frame.src = src;
+          }
+        }
         function watchForPlayer(state) {
           /* Instagram/TikTok replace the blockquote with their player;
-             drop the loading label once it stands in the post. */
+             Facebook's iframe reports load. Until the player stands in
+             the post, the poster card displays and processing retries. */
+          if (state.watchTimer) clearInterval(state.watchTimer);
           var tries = 0;
           state.watchTimer = setInterval(function () {
             tries += 1;
             var stage = state.stage;
-            if (!stage || !state.mounted || tries > 30) {
+            if (!stage || !state.mounted || state.playerReady) {
               clearInterval(state.watchTimer);
               state.watchTimer = null;
               return;
             }
-            if (stage.querySelector("iframe")) {
-              var loading = stage.querySelector(".embed-loading");
-              if (loading) loading.remove();
+            var kind = state.info.kind;
+            if ((kind === "instagram" || kind === "tiktok") &&
+                stage.querySelector("iframe")) {
+              markPlayerReady(state);
+              return;
+            }
+            if (kind === "facebook" && state.frameLoaded) {
+              markPlayerReady(state);
+              return;
+            }
+            if (isAlwaysDisplayed(state.info)) {
+              if (tries % 6 === 0) retryEmbed(state);
+              if (tries > 150) {
+                /* ~60s of retries; returning to view retries again.
+                   The poster + title + Open link remain displayed. */
+                clearInterval(state.watchTimer);
+                state.watchTimer = null;
+              }
+            } else if (tries > 30) {
               clearInterval(state.watchTimer);
               state.watchTimer = null;
             }
@@ -3691,6 +3885,9 @@
           stage.setAttribute("data-kind", info.kind);
           state.stage = stage;
           state.frame = null; state.video = null; state.pill = null;
+          state.playerReady = false; state.frameLoaded = false;
+          state.retryCount = 0;
+          buildPosterLayer(state, stage);
           if (info.kind === "youtube" || info.kind === "vimeo" || info.kind === "facebook") {
             var frame = document.createElement("iframe");
             frame.className = "embed-frame" + (info.vertical ? " vertical" : "");
@@ -3726,22 +3923,25 @@
               frame.title = "Facebook video player";
               frame.setAttribute("scrolling", "no");
             }
-            frame.addEventListener("load", function () { applyPlayback(state); });
+            frame.addEventListener("load", function () {
+              if (info.kind === "facebook") {
+                state.frameLoaded = true;
+                markPlayerReady(state);
+              }
+              applyPlayback(state);
+            });
             stage.appendChild(frame);
             state.frame = frame;
+            if (info.kind === "facebook") watchForPlayer(state);
           } else if (info.kind === "instagram") {
-            var loadingIg = document.createElement("div");
-            loadingIg.className = "embed-loading";
-            loadingIg.textContent = info.platform;
-            stage.appendChild(loadingIg);
             var quote = document.createElement("blockquote");
             quote.className = "instagram-media";
             quote.setAttribute("data-instgrm-permalink", info.url);
             quote.setAttribute("data-instgrm-version", "14");
-            var quoteLink = document.createElement("a");
-            quoteLink.href = info.url;
-            quoteLink.target = "_blank";
-            quoteLink.rel = "noreferrer";
+            /* Plain text, not a link: the blockquote waits invisibly
+               over the poster card until Instagram replaces it with the
+               player; the visible Open link stands below the stage. */
+            var quoteLink = document.createElement("span");
             quoteLink.textContent = T("openOn", { p: info.platform });
             quote.appendChild(quoteLink);
             stage.appendChild(quote);
@@ -3753,19 +3953,12 @@
             }
             watchForPlayer(state);
           } else if (info.kind === "tiktok" && info.id) {
-            var loadingTt = document.createElement("div");
-            loadingTt.className = "embed-loading";
-            loadingTt.textContent = info.platform;
-            stage.appendChild(loadingTt);
             var tt = document.createElement("blockquote");
             tt.className = "tiktok-embed";
             tt.setAttribute("cite", info.url);
             tt.setAttribute("data-video-id", info.id);
             var section = document.createElement("section");
-            var ttLink = document.createElement("a");
-            ttLink.href = info.url;
-            ttLink.target = "_blank";
-            ttLink.rel = "noreferrer";
+            var ttLink = document.createElement("span");
             ttLink.textContent = T("openOn", { p: info.platform });
             section.appendChild(ttLink);
             tt.appendChild(section);
@@ -3907,6 +4100,15 @@
             if (opts && opts.sound && isControllable(info)) state.sound = true;
             updatePill(state);
             applyPlayback(state);
+            if (isAlwaysDisplayed(info)) {
+              /* The same mounted player is still here; if the platform
+                 player never arrived, retry processing now. */
+              setDataset(state, isVideo(info) ? "playing-muted" : "displayed");
+              if (!state.playerReady) {
+                retryEmbed(state, true);
+                if (!state.watchTimer) watchForPlayer(state);
+              }
+            }
           }
           if (state.sound) muteOthers(state);
         }
@@ -3917,20 +4119,21 @@
           buildFacade(state);
         }
         function deactivate(state) {
+          if (isAlwaysDisplayed(state.info)) {
+            /* Always displayed: leaving view never unloads an
+               Instagram/Facebook/TikTok player — its video and image
+               stay standing in the post, ready on scroll back. */
+            if (state.unloadTimer) {
+              clearTimeout(state.unloadTimer);
+              state.unloadTimer = null;
+            }
+            if (state.mounted) setDataset(state, "displayed");
+            return;
+          }
           state.userPlaying = false;
           if (!state.mounted) return;
           if (isControllable(state.info)) {
             applyPlayback(state);
-          } else if (isVideo(state.info)) {
-            /* Instagram/TikTok/Facebook offer no pause API here, so
-               leaving view unloads the player (after a short grace
-               for scroll jitter); scrolling back replays it. */
-            setDataset(state, "paused");
-            if (state.unloadTimer) clearTimeout(state.unloadTimer);
-            state.unloadTimer = setTimeout(function () {
-              state.unloadTimer = null;
-              if (!state.inView && !state.userPlaying && state.mounted) unmount(state);
-            }, 1200);
           }
         }
         var playObserver = null;
@@ -3959,11 +4162,22 @@
             entries.forEach(function (entry) {
               var state = stateFor(entry.target);
               if (!state) return;
-              /* Far from the viewport: unload the player and keep only
-                 the facade, so history stays light however long the
-                 feed grows. It replays when scrolled back into view. */
-              if (!entry.isIntersecting && state.mounted && !state.inView &&
-                  isVideo(state.info)) {
+              if (entry.isIntersecting) {
+                /* Near the viewport: mount Instagram/Facebook/TikTok
+                   early, so the video/image is already displayed
+                   before it scrolls fully into view — no click, no
+                   blank post. */
+                if (isAlwaysDisplayed(state.info) && !state.mounted) {
+                  activate(state);
+                }
+              } else if (state.mounted && !state.inView &&
+                         isVideo(state.info) &&
+                         !isAlwaysDisplayed(state.info)) {
+                /* Far from the viewport: unload a controllable player
+                   and keep only the facade, so history stays light
+                   however long the feed grows. It replays when
+                   scrolled back into view. Instagram/Facebook/TikTok
+                   are never unloaded. */
                 unmount(state);
               }
             });
@@ -3997,7 +4211,8 @@
           states.forEach(function (state) {
             if (state.info.kind === "picture") return;
             if (reducedMotion()) {
-              if (state.mounted && isVideo(state.info) && !state.userTapped) {
+              if (state.mounted && isVideo(state.info) && !state.userTapped &&
+                  !isAlwaysDisplayed(state.info)) {
                 unmount(state);
               } else if (!state.mounted) {
                 buildFacade(state);
@@ -4031,22 +4246,42 @@
             buildFacade(state);
           }
         }
-        function render(container, rawUrl) {
+        function render(container, rawUrl, opts) {
           if (!container) return null;
           var info = detect(rawUrl || container.getAttribute("data-social-embed") || "");
           if (!info) {
             container.innerHTML = "";
             return null;
           }
+          var poster = (opts && opts.poster) ||
+            container.getAttribute("data-poster") || "";
+          var title = (opts && opts.title) ||
+            container.getAttribute("data-title") || "";
+          if (!title && container.closest) {
+            var card = container.closest("article, .post, .shared-post");
+            var heading = card ? card.querySelector("h3") : null;
+            if (heading) title = heading.textContent.trim();
+          }
           var existing = stateFor(container);
           if (existing && existing.info.url === info.url) {
+            if (poster) existing.poster = poster;
+            if (title) existing.title = title;
+            if (!existing.mounted && existing.info.kind !== "picture") {
+              buildFacade(existing);
+            } else if (existing.mounted && existing.stage &&
+                       isAlwaysDisplayed(existing.info) &&
+                       !existing.stage.querySelector(".embed-poster-card")) {
+              buildPosterLayer(existing, existing.stage);
+            }
             return info;
           }
           var state = {
             container: container, info: info, mounted: false,
             inView: false, userPlaying: false, userTapped: false,
             sound: false, stage: null, frame: null, video: null,
-            pill: null, unloadTimer: null, watchTimer: null
+            pill: null, unloadTimer: null, watchTimer: null,
+            poster: poster, title: title,
+            playerReady: false, frameLoaded: false, retryCount: 0
           };
           container._jesusEmbedState = state;
           container.setAttribute("data-social-embed", info.url);
@@ -5899,18 +6134,25 @@
           var text = pick(post, ["text", "message", "body"], "");
           var mediaUrl = pick(post, ["media_url", "video_url"], "");
           var imageUrl = postImage(post);
+          /* Discovery algorithm posts: author is the channel name, text
+             is the title, image_url is the thumbnail poster standing
+             behind the always-displayed player. */
+          var isDiscovery = pick(post, ["source"], "") === "discovery";
+          var labelKey = isDiscovery ? "discoveryPost" : "memberPost";
+          var kindKey = isDiscovery ? "kindDiscovery" : "kindMember";
           article.setAttribute("data-api-post-id", String(id));
+          if (isDiscovery) article.setAttribute("data-discovery-post", "");
           article.dataset.iso = iso;
-          article.dataset.labelKey = "memberPost";
-          article.dataset.kindKey = "kindMember";
+          article.dataset.labelKey = labelKey;
+          article.dataset.kindKey = kindKey;
           var when = fmtWhen(created);
           if (window.JesusPosts) {
             article.appendChild(window.JesusPosts.buildHead(
-              T("memberPost") + (when ? " · " + when : ""), T("kindMember"), author));
+              T(labelKey) + (when ? " · " + when : ""), T(kindKey), author));
           }
           if (imageUrl || mediaUrl) {
             var mediaWrap = el("div", "post-media shared-media-wrap");
-            if (imageUrl) {
+            if (imageUrl && !(isDiscovery && mediaUrl)) {
               var img = el("img", "shared-picture");
               img.src = imageUrl;
               img.alt = T("sharedPictureAlt");
@@ -5921,8 +6163,13 @@
             if (mediaUrl) {
               var embed = el("div", "social-embed");
               embed.setAttribute("data-social-embed", mediaUrl);
+              if (imageUrl) embed.setAttribute("data-poster", imageUrl);
+              if (text) embed.setAttribute("data-title", text);
               mediaWrap.appendChild(embed);
-              if (window.JesusSocialEmbed) window.JesusSocialEmbed.render(embed, mediaUrl);
+              if (window.JesusSocialEmbed) {
+                window.JesusSocialEmbed.render(embed, mediaUrl,
+                  { poster: imageUrl, title: text });
+              }
             }
             article.appendChild(mediaWrap);
           }
@@ -5933,10 +6180,11 @@
               mediaUrl || ("https://jesuschristcanada.com/#" + pageName)));
           }
           var legend = el("div", "legend");
-          legend.appendChild(el("p", "blog-category", T("memberPost")));
+          legend.appendChild(el("p", "blog-category", T(labelKey)));
           if (when) legend.appendChild(el("p", "blog-date", when));
           if (text) legend.appendChild(el("p", "published-text", text));
-          legend.appendChild(el("p", "hashtags", "#SharedMedia #Faith #Jesus"));
+          legend.appendChild(el("p", "hashtags", isDiscovery
+            ? "#ChristianMedia #Faith #Jesus" : "#SharedMedia #Faith #Jesus"));
           article.appendChild(legend);
           return article;
         }
@@ -5966,11 +6214,22 @@
             if (feedList) insertByDate(feedList, buildPublishedPost(post, "feed"), iso);
             if (communityList) insertByDate(communityList, buildPublishedPost(post, "community"), iso);
           });
-          mediaPosts.forEach(function (post) {
+          var galleryPosts = mediaPosts.slice();
+          var gallerySeen = {};
+          galleryPosts.forEach(function (post) {
+            gallerySeen[String(pick(post, ["id"], ""))] = true;
+          });
+          publishedPosts.forEach(function (post) {
+            if (pick(post, ["source"], "") === "discovery" &&
+                !gallerySeen[String(pick(post, ["id"], ""))]) {
+              galleryPosts.push(post);
+            }
+          });
+          galleryPosts.forEach(function (post) {
             var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
             if (mediaList) insertByDate(mediaList, buildPublishedPost(post, "media"), iso);
           });
-          var keys = publishedPosts.concat(mediaPosts).map(function (post) { return "post-" + pick(post, ["id"], ""); });
+          var keys = publishedPosts.concat(galleryPosts).map(function (post) { return "post-" + pick(post, ["id"], ""); });
           if (keys.length) fetchReactions(keys);
         }
         function loadPosts() {
