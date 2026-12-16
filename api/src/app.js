@@ -1038,6 +1038,14 @@ function createApp(db) {
       }
       const title = optionalText(body.text, 500) || validated.title || null;
       const authorName = optionalText(body.author_name, 60) || validated.author_name || null;
+      // Standing content rule (Endel, 2026-12-16): no violence or
+      // political content, even via the curated queue; content must
+      // carry a positive Christian signal when a title is known.
+      if (discovery.isBlockedContent({ title, author_name: authorName })) {
+        return res.status(422).json({
+          error: 'This content does not fit the platform: no violence or political content; Jesus exalted, hope, faith and love of God.',
+        });
+      }
       const category =
         requestedCategory ||
         discovery.classifyCategory({

@@ -263,7 +263,14 @@ async function main() {
     check('filter: worship title passes', discovery.isChristianContent({ title: 'Worship Night Live', trust: 'curated' }));
     check('filter: French prière passes (accent-insensitive)', discovery.isChristianContent({ title: 'Prière du matin', trust: 'curated' }));
     check('filter: unrelated curated title blocked', !discovery.isChristianContent({ title: 'Top 10 Gadgets 2026', trust: 'curated' }));
-    check('filter: trusted channel song title passes by source', discovery.isChristianContent({ title: 'Goodness', trust: 'trusted' }));
+    check('filter: trusted worship song title passes by source+category', discovery.isChristianContent({ title: 'Goodness', trust: 'trusted', category: 'worship' }));
+    check('content rule: Holocaust trailer blocked despite Faith keyword', !discovery.isChristianContent({ title: "Jacob's Tears | Short Official Trailer | Holocaust, Faith & Antisemitism", trust: 'trusted', category: 'movies' }));
+    check('content rule: violence blocked (FR guerre)', !discovery.isChristianContent({ title: 'La guerre et la foi en Dieu', trust: 'trusted', category: 'faith' }));
+    check('content rule: politics blocked (ES elecciones)', !discovery.isChristianContent({ title: 'Elecciones y oración por el presidente', trust: 'trusted', category: 'faith' }));
+    check('content rule: warm is not war (word boundary)', discovery.isChristianContent({ title: 'Warm Welcome: Hope and Love of God', trust: 'curated' }));
+    check('content rule: positive signal required for trusted non-worship', !discovery.isChristianContent({ title: 'People Pleasers - Pt 1', trust: 'trusted', category: 'encouragement' }));
+    check('content rule: hope/faith/love passes', discovery.isChristianContent({ title: 'Hope, Faith and the Love of God', trust: 'curated' }));
+    check('content rule: owner passes, blocklist still wins', discovery.isChristianContent({ title: 'My new video', trust: 'owner' }) && !discovery.isChristianContent({ title: 'War and violence', trust: 'owner' }));
     check('filter: blocklist wins over trusted', !discovery.isChristianContent({ title: 'Daily Horoscope', trust: 'trusted' }));
 
     const rssFixture = `<?xml version="1.0" encoding="UTF-8"?>
@@ -303,6 +310,18 @@ async function main() {
     check('discovery run adds 2 posts', summary.added === 2, JSON.stringify(summary));
     summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
     check('discovery dedupe: second run adds 0', summary.added === 0 && summary.skipped >= 2, JSON.stringify(summary));
+    // Standing content rule purge: seed a blocked discovery post +
+    // a user post with the same words; purge removes only discovery.
+    await db.createDiscoveryPost({ platform: 'youtube', external_id: 'vidBlocked1', url: 'https://www.youtube.com/watch?v=vidBlocked1', title: "Jacob's Tears | Short Official Trailer | Holocaust, Faith & Antisemitism", author_name: 'Vision Video', image_url: null, source_id: null, category: 'movies' });
+    const userPost = await db.createPost({ author_name: 'Member', text: 'Praying about the Holocaust and war', image_url: null, image_data: null, media_url: null, media_platform: null, source: null, source_id: null, category: null });
+    const purgeResult = await discovery.purgeBlockedDiscoveryPosts(db);
+    check('content rule: purge removes blocked discovery post', purgeResult.purged === 1 && purgeResult.titles[0].includes('Holocaust'), JSON.stringify(purgeResult));
+    const afterPurge = await db.listPosts(100);
+    check('content rule: purge keeps user posts', afterPurge.some((x) => x.id === userPost.id));
+    check('content rule: purged item dedupe row kept (never re-shared)', Boolean(await db.findDiscoveryItem('youtube', 'vidBlocked1')));
+    await db.deleteResource('posts', userPost.id);
+    const srcAfter = await db.listDiscoverySources();
+    check('content rule: Vision Video source disabled', srcAfter.find((x) => x.handle === '@visionvideo').enabled === false);
     r = await call('GET', '/api/posts?media=1');
     const discovered = r.json.posts.filter((x) => x.source === 'discovery' && x.media_platform === 'youtube');
     check('discovered posts in media list, newest first', discovered.length === 2 && discovered[0].media_url.includes('vidNewest01') && discovered[0].author_name === 'Test Worship');

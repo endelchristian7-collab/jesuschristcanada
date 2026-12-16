@@ -874,6 +874,32 @@ function buildAdapter(kind, query, runDdl) {
     async updatePostCategory(id, category) {
       await query(`UPDATE posts SET category = ? WHERE id = ?`, [category, id]);
     },
+    async listDiscoveryPosts(limit = 1000) {
+      return query(
+        `SELECT id, author_name, text, media_platform, source_id, category
+           FROM posts WHERE source = 'discovery'
+          ORDER BY id ASC LIMIT ?`,
+        [limit]
+      );
+    },
+    // Delete ONLY a discovery post (standing content-rule purge).
+    // discovery_items dedupe rows are kept so purged content is
+    // never re-shared.
+    async deleteDiscoveryPost(id) {
+      const rows = await query(
+        `DELETE FROM posts WHERE id = ? AND source = 'discovery' RETURNING id`,
+        [id]
+      );
+      return rows.length > 0;
+    },
+    async disableDiscoverySourcesByHandle(handles) {
+      for (const handle of handles || []) {
+        await query(
+          `UPDATE discovery_sources SET enabled = 0 WHERE handle = ?`,
+          [handle]
+        );
+      }
+    },
 
     // ---- Admin moderation ----
     async deleteResource(resource, id) {

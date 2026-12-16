@@ -124,14 +124,93 @@ const KEYWORDS = [
   'documentario',
 ];
 
-// Content that never belongs on the platform, even from a trusted
-// source: occult/gambling, plus partisan-politics news framing (the
-// platform shares ministry content, not campaign coverage).
+// STANDING CONTENT RULE (Endel, 2026-12-16): anything with violence or
+// political issues is taken off and never shared. Content must be
+// Christian faith, Jesus exalted, full of hope, faith and the love of
+// God. The blocklist always wins, even over a trusted source and even
+// when positive keywords are present (e.g. "Holocaust, Faith &
+// Antisemitism" trailer). Matched accent-insensitively on word
+// boundaries (so "warm" is not "war").
 const BLOCKLIST = [
+  // Occult / gambling / explicit
   'horoscope', 'astrology', 'tarot', 'psychic', 'casino', 'betting',
   'lottery', 'explicit', 'nsfw',
-  'trump', 'biden', 'election results', 'campaign rally',
+  // Violence / war / hate (EN)
+  'holocaust', 'antisemitism', 'antisemitic', 'genocide', 'war',
+  'warfare', 'violence', 'violent', 'murder', 'killing', 'terrorism',
+  'terrorist', 'terror attack', 'hate', 'hatred', 'racism', 'racist',
+  'bombing', 'massacre', 'torture', 'shooting', 'shooter', 'gun',
+  'guns', 'weapon', 'weapons', 'crime', 'criminal', 'abuse',
+  // Politics / controversy (EN)
+  'political', 'politics', 'election', 'elections', 'president',
+  'government', 'protest', 'scandal', 'controversy', 'controversial',
+  'abortion', 'trump', 'biden', 'campaign rally',
+  // FR
+  'guerre', 'violence', 'meurtre', 'terrorisme', 'terroriste',
+  'haine', 'racisme', 'raciste', 'politique', 'election',
+  'president', 'gouvernement', 'manifestation', 'arme', 'armes',
+  'crime', 'abus', 'scandale', 'controverse', 'avortement',
+  'attentat', 'fusillade', 'genocide', 'antisemitisme',
+  // ES
+  'guerra', 'violencia', 'asesinato', 'terrorismo', 'terrorista',
+  'odio', 'racismo', 'racista', 'politica', 'elecciones',
+  'presidente', 'gobierno', 'protesta', 'arma', 'armas', 'crimen',
+  'abuso', 'escandalo', 'controversia', 'aborto', 'atentado',
+  'tiroteo', 'genocidio', 'antisemitismo', 'holocausto',
+  // PT
+  'guerra', 'violencia', 'assassinato', 'terrorismo', 'terrorista',
+  'odio', 'racismo', 'racista', 'politica', 'eleicao', 'eleicoes',
+  'presidente', 'governo', 'protesto', 'arma', 'armas', 'crime',
+  'abuso', 'escandalo', 'controversia', 'aborto', 'atentado',
+  'genocidio', 'antissemitismo', 'holocausto',
 ];
+
+// Positive Christian criteria (Endel, 2026-12-16): discovered content
+// must exalt Jesus and be full of hope, faith and the love of God.
+// At least one of these must be present (title/description/author),
+// unless the source is Endel's own channel or a trusted worship
+// source (song titles often carry no keyword). Blocklist still wins.
+const POSITIVE_KEYWORDS = [
+  'jesus', 'christ', 'cristo', 'god', 'dieu', 'dios', 'deus', 'lord',
+  'seigneur', 'senor', 'senhor', 'faith', 'foi', 'fe', 'hope',
+  'esperance', 'esperanza', 'esperanca', 'love', 'amour', 'amor',
+  'worship', 'louange', 'alabanza', 'louvor', 'adoration',
+  'adoracao', 'prayer', 'priere', 'oracion', 'oracao', 'gospel',
+  'evangile', 'evangelio', 'evangelho', 'encouragement', 'encourage',
+  'prophetic', 'prophetie', 'profecia', 'profetico', 'bible',
+  'biblia', 'praise', 'hallelujah', 'alleluia', 'amen', 'grace',
+  'gracia', 'graca', 'holy spirit', 'saint-esprit', 'espiritu santo',
+  'espirito santo', 'testimony', 'temoignage', 'testimonio',
+  'testemunho', 'christmas', 'noel', 'navidad', 'natal', 'christian',
+  'chretien', 'cristiano', 'cristao', 'sermon', 'church', 'eglise',
+  'iglesia', 'igreja', 'psalm', 'scripture', 'blessing',
+  'benediction', 'bendicion', 'bencao', 'healing', 'guerison',
+  'sanidad', 'cura', 'peace', 'paix', 'paz', 'joy', 'joie',
+  'alegria', 'mercy', 'salvation', 'salut', 'salvacion', 'salvacao',
+  'devotion', 'devotional', 'worshipnow',
+];
+
+// Sources disabled under the standing content rule (evidence-based):
+// Vision Video shared "Jacob's Tears | Short Official Trailer |
+// Holocaust, Faith & Antisemitism" (removed 2026-12-16 at Endel's
+// direction) — its catalog includes war/violence-topic trailers, so
+// it no longer feeds the platform. Christian movies still come from
+// EncourageTV. Disabled on every run (seed keeps the row for history).
+const DISABLED_SOURCE_HANDLES = ['@visionvideo'];
+
+function isBlockedContent({ title, description, author_name } = {}) {
+  const haystack = normalize(
+    `${title || ''} ${description || ''} ${author_name || ''}`
+  );
+  return BLOCKLIST.some((word) => matchesKeyword(haystack, word));
+}
+
+function hasPositiveChristianSignal({ title, description, author_name } = {}) {
+  const haystack = normalize(
+    `${title || ''} ${description || ''} ${author_name || ''}`
+  );
+  return POSITIVE_KEYWORDS.some((word) => matchesKeyword(haystack, word));
+}
 
 // Category keywords (EN/FR/ES/PT), accent-insensitive. Checked in
 // CATEGORY_PRIORITY order; the first category with a match wins, so a
@@ -221,14 +300,37 @@ function matchesKeyword(haystack, keyword) {
   return haystack.includes(needle);
 }
 
-function isChristianContent({ title, description, trust } = {}) {
-  const haystack = normalize(`${title || ''} ${description || ''}`);
-  if (BLOCKLIST.some((word) => haystack.includes(word))) return false;
+function isChristianContent({ title, description, author_name, trust, category } = {}) {
+  // Standing rule: violence/politics blocklist always wins.
+  if (isBlockedContent({ title, description, author_name })) return false;
+  // Positive criteria: Jesus exalted, hope, faith, love of God.
+  if (hasPositiveChristianSignal({ title, description, author_name })) return true;
+  const haystack = normalize(`${title || ''} ${description || ''} ${author_name || ''}`);
   if (KEYWORDS.some((word) => matchesKeyword(haystack, word))) return true;
-  // Owner/trusted ministry channels: their uploads are Christian content by
-  // source (e.g. a worship song title with no keyword). Untrusted sources
-  // must match a keyword.
-  return trust === 'owner' || trust === 'trusted';
+  // Endel's own channels always pass (blocklist above still applies).
+  if (trust === 'owner') return true;
+  // Trusted worship sources pass by source+category (song titles often
+  // carry no keyword); other trusted sources must show a positive
+  // Christian signal in the title/description.
+  return trust === 'trusted' && category === 'worship';
+}
+
+// Purge already-shared discovery posts that match the blocklist
+// (standing rule applies retroactively). Only source='discovery'
+// posts are touched — verses, blog and user posts are never purged.
+// The discovery_items dedupe row is kept, so a purged item can never
+// be re-shared by a later run.
+async function purgeBlockedDiscoveryPosts(db) {
+  if (!db.listDiscoveryPosts || !db.deleteDiscoveryPost) return { purged: 0, titles: [] };
+  const posts = await db.listDiscoveryPosts(1000);
+  const titles = [];
+  for (const post of posts) {
+    if (isBlockedContent({ title: post.text, author_name: post.author_name })) {
+      await db.deleteDiscoveryPost(post.id);
+      titles.push(post.text);
+    }
+  }
+  return { purged: titles.length, titles };
 }
 
 /**
@@ -364,12 +466,16 @@ async function runDiscovery(db, options = {}) {
   const capPerSource = options.capPerSource ?? 3;
   const capTotal = options.capTotal ?? 12;
   await db.seedDiscoverySources(SEED_SOURCES);
+  if (db.disableDiscoverySourcesByHandle) {
+    await db.disableDiscoverySourcesByHandle(DISABLED_SOURCE_HANDLES).catch(() => {});
+  }
+  const purge = await purgeBlockedDiscoveryPosts(db).catch(() => ({ purged: 0, titles: [] }));
   await backfillCategories(db).catch(() => 0);
   const spotifySeeded = await seedSpotifyItems(db).catch(() => 0);
   const sources = (await db.listDiscoverySources()).filter(
     (s) => s.platform === 'youtube' && s.enabled && s.external_id
   );
-  const summary = { sources: sources.length, checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded, errors: [] };
+  const summary = { sources: sources.length, checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded, purged: purge.purged, purged_titles: purge.titles, errors: [] };
 
   const candidates = [];
   for (const source of sources) {
@@ -382,7 +488,7 @@ async function runDiscovery(db, options = {}) {
       let taken = 0;
       for (const entry of entries) {
         summary.checked += 1;
-        if (!isChristianContent({ ...entry, trust: source.trust })) {
+        if (!isChristianContent({ ...entry, author_name: entry.author, trust: source.trust, category: source.category })) {
           summary.skipped += 1;
           continue;
         }
@@ -600,6 +706,12 @@ module.exports = {
   SEED_SOURCES,
   SEED_SPOTIFY_ITEMS,
   KEYWORDS,
+  BLOCKLIST,
+  POSITIVE_KEYWORDS,
+  DISABLED_SOURCE_HANDLES,
+  isBlockedContent,
+  hasPositiveChristianSignal,
+  purgeBlockedDiscoveryPosts,
   isChristianContent,
   classifyCategory,
   parseYouTubeRss,
