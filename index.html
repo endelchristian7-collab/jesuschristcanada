@@ -1784,6 +1784,203 @@
       .founder-edit-form[hidden], .founder-confirm[hidden] { display: none; }
       .founder-edit-form .field-group { margin-bottom: 0; }
       .founder-confirm-text { margin: 0; font-weight: 700; color: var(--red); line-height: 1.55; }
+
+      /* ===== Search + AI assistant & Faith Chat (approved 2026-12-16) =====
+         Search is only for edifying in faith, focused on Jesus: no violent,
+         no sexually explicit, no political content. Faith Chat lives as a
+         tab beside Groups/Teams/DM in Messages. */
+      .search-btn {
+        flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+        width: 2.6rem; height: 2.6rem; margin-left: .35rem; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        text-decoration: none;
+      }
+      .search-btn:hover, .search-btn.active { color: var(--red); border-color: var(--red); }
+      .search-shell { max-width: 44rem; }
+      .search-tabs {
+        display: flex; gap: 6px; margin-top: 1.6rem; padding: 6px;
+        border: 1px solid var(--border); border-radius: 26px; background: var(--surface-alt);
+        box-shadow: var(--shadow-sm);
+      }
+      .search-tab {
+        flex: 1; border: 0; border-radius: 20px; background: transparent; cursor: pointer;
+        padding: .85rem .5rem; color: var(--dim); min-height: 3.4rem;
+        font: 800 1rem/1.25 var(--font-body);
+        transition: background .18s ease, color .18s ease;
+      }
+      .search-tab:hover { color: var(--text); }
+      .search-tab[aria-selected="true"] { background: var(--text); color: var(--bg); box-shadow: var(--shadow-md); }
+      .search-panel { margin-top: 1.4rem; }
+      .search-panel[hidden] { display: none; }
+      .search-note { margin: 0 0 1rem; color: var(--dim); line-height: 1.65; }
+      .search-note strong { color: var(--red); }
+      .search-form { display: flex; gap: .55rem; margin: 0 0 1rem; }
+      .search-form .field { flex: 1 1 auto; min-width: 0; }
+      .search-go {
+        flex: 0 0 auto; padding: .85rem 1.3rem; border-radius: 16px; cursor: pointer;
+        border: 1px solid #9e0a1f; background: #9e0a1f; color: #fff;
+        font: 800 1rem/1.25 var(--font-body);
+      }
+      .search-go[disabled] { opacity: .55; cursor: wait; }
+      .search-status { color: var(--dim); margin: .5rem 0 1rem; line-height: 1.65; }
+      .search-status.is-gentle {
+        background: var(--accent-soft); border: 1px solid var(--border);
+        border-radius: 16px; padding: 1rem; color: var(--text); font-weight: 600;
+      }
+      .found-results { display: grid; gap: .85rem; }
+      .found-card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 20px; padding: 1rem; line-height: 1.55; color: var(--text);
+      }
+      .found-card h3 { margin: .15rem 0 .35rem; font-size: 1.08rem; line-height: 1.3; }
+      .found-card p { margin: .25rem 0; color: var(--dim); }
+      .found-kicker {
+        font-size: .72rem; font-weight: 800; letter-spacing: .09em;
+        text-transform: uppercase; color: var(--red);
+      }
+      .found-link { color: var(--red); font-weight: 800; text-decoration: none; }
+      .found-link:hover { text-decoration: underline; }
+      .found-thumb {
+        width: 100%; border-radius: 14px; display: block; margin: 0 0 .7rem;
+        aspect-ratio: 16/9; object-fit: cover; background: var(--surface-alt);
+      }
+      .found-video {
+        position: relative; width: min(100%, 21rem); margin: 0 auto .7rem;
+        aspect-ratio: 9/16; border-radius: 18px; overflow: hidden; background: #000;
+      }
+      .found-video iframe, .found-video video {
+        position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+      }
+      .found-video img {
+        position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      }
+      .found-fs {
+        position: absolute; right: .55rem; bottom: .55rem; z-index: 2;
+        padding: .45rem .8rem; border-radius: 999px; border: 0; cursor: pointer;
+        background: rgba(0,0,0,.72); color: #fff;
+        font: 800 .82rem/1.25 var(--font-body);
+      }
+      .verse-text {
+        font-family: var(--font-serif); font-style: italic; font-size: 1.18rem;
+        color: var(--text) !important;
+      }
+      .verse-ref { color: var(--red) !important; font-weight: 800; }
+      .prayer-text { color: var(--text) !important; white-space: pre-wrap; }
+      .ask-chat { display: grid; gap: .85rem; margin: 0 0 1rem; }
+      .ask-bubble {
+        border-radius: 20px; padding: 1rem; line-height: 1.6;
+        white-space: pre-wrap; overflow-wrap: anywhere;
+      }
+      .ask-bubble.is-user { background: #9e0a1f; color: #fff; justify-self: end; max-width: 88%; }
+      .ask-bubble.is-assistant {
+        background: var(--surface); border: 1px solid var(--border);
+        justify-self: start; max-width: 96%; color: var(--text);
+      }
+      .chat-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+      .chat-chips:empty { display: none; }
+      .chat-chip {
+        padding: .55rem .9rem; border-radius: 999px; cursor: pointer;
+        font: 700 .95rem/1.3 var(--font-body);
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      }
+      .chat-chip:hover { border-color: var(--red); color: var(--red); }
+      .found-group-title { margin: 1.2rem 0 .6rem; font-size: 1.05rem; color: var(--text); }
+      @media (max-width: 560px) {
+        .search-form { flex-direction: column; }
+        .search-go { width: 100%; }
+        .msg-tabs { flex-wrap: wrap; }
+        .msg-tab { flex: 1 1 40%; }
+      }
+      /* Faith Chat: DM-style conversation with the AI assistant */
+      .faith-shell {
+        border: 1px solid var(--border); border-radius: 24px; overflow: hidden;
+        background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm);
+      }
+      .faith-head {
+        display: flex; align-items: center; gap: .8rem; padding: 1rem 1.1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .faith-avatar {
+        flex: 0 0 auto; width: 3rem; height: 3rem; border-radius: 999px;
+        background: #9e0a1f; color: #fff;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .faith-head-text { flex: 1 1 auto; min-width: 0; }
+      .faith-name { margin: 0; font-size: 1.12rem; font-weight: 800; line-height: 1.25; }
+      .faith-subtitle { margin: .15rem 0 0; color: var(--dim); font-size: .92rem; line-height: 1.45; }
+      .faith-clear {
+        flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; cursor: pointer;
+        padding: .55rem .85rem; border-radius: 999px;
+        font: 700 .85rem/1.25 var(--font-body);
+        border: 1px solid var(--border); background: var(--surface); color: var(--dim);
+      }
+      .faith-clear:hover, .faith-clear.is-sure { color: var(--red); border-color: var(--red); }
+      .faith-privacy { margin: 0; padding: .7rem 1.1rem 0; color: var(--dim); font-size: .84rem; line-height: 1.5; }
+      .faith-thread {
+        height: min(56vh, 32rem); min-height: 17rem; overflow-y: auto;
+        -webkit-overflow-scrolling: touch; padding: 1rem 1.1rem; background: var(--bg);
+      }
+      .faith-entries { display: grid; gap: .8rem; }
+      .faith-row { display: flex; gap: .55rem; align-items: flex-end; }
+      .faith-row.is-mine { justify-content: flex-end; }
+      .faith-mini {
+        flex: 0 0 auto; width: 1.9rem; height: 1.9rem; border-radius: 999px;
+        background: #9e0a1f; color: #fff;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .faith-bubble {
+        max-width: 85%; padding: .8rem 1rem; border-radius: 20px; line-height: 1.6;
+        white-space: pre-wrap; overflow-wrap: anywhere;
+      }
+      .faith-bubble.is-bot {
+        background: var(--surface); border: 1px solid var(--border);
+        border-bottom-left-radius: 6px; color: var(--text);
+      }
+      .faith-bubble.is-user { background: #9e0a1f; color: #fff; border-bottom-right-radius: 6px; }
+      .faith-from { margin: 0 0 .25rem; font-size: .8rem; font-weight: 800; color: var(--red); }
+      .faith-entries .found-card { margin-left: 2.45rem; max-width: calc(100% - 2.45rem); }
+      .faith-typing {
+        display: flex; align-items: center; gap: .55rem; margin-top: .8rem;
+        color: var(--dim); font-size: .92rem;
+      }
+      .faith-typing[hidden] { display: none; }
+      .faith-dots {
+        display: inline-flex; gap: .28rem; padding: .7rem .9rem; border-radius: 18px;
+        background: var(--surface); border: 1px solid var(--border);
+      }
+      .faith-dots span {
+        width: .45rem; height: .45rem; border-radius: 999px; background: var(--red);
+        animation: faith-blink 1.2s infinite ease-in-out;
+      }
+      .faith-dots span:nth-child(2) { animation-delay: .18s; }
+      .faith-dots span:nth-child(3) { animation-delay: .36s; }
+      @keyframes faith-blink {
+        0%, 80%, 100% { opacity: .25; transform: translateY(0); }
+        40% { opacity: 1; transform: translateY(-2px); }
+      }
+      @media (prefers-reduced-motion: reduce) { .faith-dots span { animation: none; } }
+      .faith-chips {
+        display: flex; flex-wrap: wrap; gap: .5rem; padding: .85rem 1.1rem 0;
+        border-top: 1px solid var(--border); margin: 0;
+      }
+      .faith-form { display: flex; gap: .55rem; padding: .85rem 1.1rem 1.1rem; align-items: flex-end; }
+      .faith-form .field { flex: 1 1 auto; min-width: 0; }
+      .faith-send {
+        flex: 0 0 auto; width: 3.1rem; height: 3.1rem; border-radius: 999px; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid #9e0a1f; background: #9e0a1f; color: #fff;
+      }
+      .faith-send[disabled] { opacity: .55; cursor: wait; }
+      @media (max-width: 560px) {
+        .faith-bubble { max-width: 88%; }
+        .faith-entries .found-card { margin-left: 0; max-width: 100%; }
+        .faith-clear span { display: none; }
+        .faith-clear.is-sure span { display: inline; }
+        .faith-clear { padding: .55rem .7rem; }
+        .faith-thread { height: min(52vh, 28rem); padding: .85rem .8rem; }
+        .faith-head, .faith-form { padding-left: .85rem; padding-right: .85rem; }
+        .faith-chips { padding-left: .85rem; padding-right: .85rem; }
+      }
     </style>
   </head>
   <body>
@@ -1807,6 +2004,9 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           <span class="menu-btn-text">Menu</span>
         </button>
+        <a class="search-btn" id="search-btn" href="#search" data-nav="search" aria-label="Search">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" aria-label="Switch colour theme">
           <span class="tt-icon tt-sun" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></svg></span>
           <span class="tt-icon tt-moon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg></span>
@@ -1826,6 +2026,8 @@
           <a href="#blog" data-nav="blog">Blog</a>
           <a href="#media" data-nav="media">Christian Media</a>
           <a href="#messages" data-nav="messages">Messages</a>
+          <a href="#faith-chat">Faith Chat</a>
+          <a href="#search" data-nav="search">Search</a>
           <a href="#community" data-nav="community">Community</a>
           <a href="#prophetic" data-nav="prophetic">Prophetic</a>
           <a href="#prayers" data-nav="prayers">Prayers</a>
@@ -2633,7 +2835,7 @@
           <div class="msg-shell">
             <p class="kicker" data-i18n="msgKicker">Talk Together in Christ</p>
             <h2 class="section-title" data-i18n="messagesNav">Messages</h2>
-            <p class="section-lede" data-i18n="msgLede">Groups for fellowship, teams for ministry, and direct messages between people — communication for the whole JESUS platform, in one place.</p>
+            <p class="section-lede" data-i18n="msgLede">Groups for fellowship, teams for ministry, direct messages between people, and Faith Chat to talk about God and the Bible — communication for the whole JESUS platform, in one place.</p>
             <div class="card msg-name-card">
               <h3 data-i18n="displayNameLabel">Your display name</h3>
               <p data-i18n="displayNameHelp">There are no accounts yet. Your display name is how people know you in messages, posts, portfolios and comments. It is remembered on this device — choose a unique name that is kind and clear.</p>
@@ -2648,6 +2850,7 @@
               <button type="button" class="msg-tab" role="tab" id="msg-tab-groups" aria-controls="msg-panel-groups" aria-selected="true" data-msg-tab="groups" data-i18n="msgTabGroups">Group messages</button>
               <button type="button" class="msg-tab" role="tab" id="msg-tab-teams" aria-controls="msg-panel-teams" aria-selected="false" tabindex="-1" data-msg-tab="teams" data-i18n="msgTabTeams">Team messages</button>
               <button type="button" class="msg-tab" role="tab" id="msg-tab-dm" aria-controls="msg-panel-dm" aria-selected="false" tabindex="-1" data-msg-tab="dm" data-i18n="msgTabDm">DM messages</button>
+              <button type="button" class="msg-tab" role="tab" id="msg-tab-faith-chat" aria-controls="msg-panel-faith-chat" aria-selected="false" tabindex="-1" data-msg-tab="faith-chat" data-i18n="msgTabFaith">Faith Chat</button>
             </div>
 
             <div class="msg-panel" role="tabpanel" id="msg-panel-groups" aria-labelledby="msg-tab-groups">
@@ -2697,6 +2900,39 @@
               <div class="card msg-thread" id="msg-thread-dm" hidden></div>
             </div>
 
+
+            <div class="msg-panel" role="tabpanel" id="msg-panel-faith-chat" aria-labelledby="msg-tab-faith-chat" hidden>
+              <div class="faith-shell">
+                <div class="faith-head">
+                  <span class="faith-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v18M7 8.5h10"/></svg></span>
+                  <div class="faith-head-text">
+                    <p class="faith-name" data-i18n="msgTabFaith">Faith Chat</p>
+                    <p class="faith-subtitle" data-i18n="faithSubtitle">Ask about God, the Bible, the Gospel and Jesus</p>
+                  </div>
+                  <button type="button" class="faith-clear" id="faith-clear">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0l-.8 12.2a1 1 0 0 1-1 .8H7.8a1 1 0 0 1-1-.8L6 7"/></svg>
+                    <span id="faith-clear-label" data-i18n="faithClear">Clear chat</span>
+                  </button>
+                </div>
+                <p class="faith-privacy" data-i18n="faithPrivacy">Your Faith Chat conversation stays on this device, under your display name. It is not posted anywhere.</p>
+                <div class="faith-thread" id="faith-thread">
+                  <div class="faith-entries" id="faith-entries" aria-live="polite"></div>
+                  <div class="faith-typing" id="faith-typing" hidden>
+                    <span class="faith-mini" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 3v18M7 8.5h10"/></svg></span>
+                    <span class="faith-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span data-i18n="faithTyping">Faith Chat is typing…</span>
+                  </div>
+                </div>
+                <div class="chat-chips faith-chips" id="faith-chips"></div>
+                <form class="faith-form" id="faith-form">
+                  <input class="field" id="faith-input" type="text" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Ask about God, the Bible, Jesus…" aria-label="Ask about God, the Bible, Jesus…" />
+                  <button class="faith-send" type="submit" id="faith-send" aria-label="Send">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8 21 3z"/></svg>
+                  </button>
+                </form>
+              </div>
+            </div>
+
             <div class="msg-notes">
               <div class="card msg-note">
                 <h3 data-i18n="msgNameTitle">Your display name</h3>
@@ -2706,6 +2942,38 @@
                 <h3 data-i18n="msgConductTitle">Be kind, edify one another</h3>
                 <p data-i18n="msgConductText">Every message here should build up, not tear down. Speak with love, encourage one another in faith, and keep every conversation worthy of Christ.</p>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Search + AI assistant: edifying in faith only, focused on Jesus -->
+      <section class="block page" id="search" data-page="search" hidden>
+        <div class="wrap reveal">
+          <div class="search-shell">
+            <p class="kicker" data-i18n="searchKicker">Edifying in Faith</p>
+            <h2 class="section-title" data-i18n="search">Search</h2>
+            <p class="section-lede" data-i18n="searchLede">Search the platform, or ask the AI assistant to find good Christian content for you on the web — worship, prayer, Bible verses, Christian books and encouraging words, focused on Jesus.</p>
+            <div class="search-tabs" role="tablist" id="search-tabs">
+              <button type="button" class="search-tab" role="tab" id="search-tab-search" aria-controls="search-panel-search" aria-selected="true" data-search-tab="search" data-i18n="search">Search</button>
+              <button type="button" class="search-tab" role="tab" id="search-tab-ask" aria-controls="search-panel-ask" aria-selected="false" tabindex="-1" data-search-tab="ask" data-i18n="askAiTab">Ask AI assistant</button>
+            </div>
+            <div class="search-panel" role="tabpanel" id="search-panel-search" aria-labelledby="search-tab-search">
+              <p class="search-note" id="search-note"></p>
+              <form class="search-form" id="search-form">
+                <input class="field" id="search-input" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search worship, prayer, a verse, a book…" aria-label="Search worship, prayer, a verse, a book…" />
+                <button class="search-go" type="submit" id="search-go" data-i18n="search">Search</button>
+              </form>
+              <div id="search-out" aria-live="polite"></div>
+            </div>
+            <div class="search-panel" role="tabpanel" id="search-panel-ask" aria-labelledby="search-tab-ask" hidden>
+              <p class="search-note" data-i18n="askNote">Ask, and receive encouragement, a Bible verse, a prayer, and edifying content focused on Jesus.</p>
+              <div class="chat-chips" id="ask-chips"></div>
+              <div class="ask-chat" id="ask-chat" aria-live="polite"></div>
+              <form class="search-form" id="ask-form">
+                <input class="field" id="ask-input" type="text" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Ask for encouragement, prayer, worship…" aria-label="Ask for encouragement, prayer, worship…" />
+                <button class="search-go" type="submit" id="ask-go" data-i18n="askGo">Ask</button>
+              </form>
             </div>
           </div>
         </div>
@@ -3310,10 +3578,10 @@
           wallPausedTitle: ["The community wall is open","Le mur de la communauté est ouvert","El muro de la comunidad está abierto","O muro da comunidade está aberto"],
           wallPausedText: ["Post a testimony, ask for prayer, or leave a word that lifts someone today.","Publiez un témoignage, demandez la prière ou laissez une parole qui relève quelqu’un aujourd’hui.","Publica un testimonio, pide oración o deja una palabra que levante a alguien hoy.","Publique um testemunho, peça oração ou deixe uma palavra que levante alguém hoje."],
           msgKicker: ["Talk Together in Christ","Échanger ensemble en Christ","Hablar juntos en Cristo","Conversar juntos em Cristo"],
-          msgLede: ["Groups for fellowship, teams for ministry, and direct messages between people — communication for the whole JESUS platform, in one place.",
-            "Des groupes pour la communion, des équipes pour le ministère et des messages directs entre les personnes — la communication de toute la plateforme JESUS, au même endroit.",
-            "Grupos para la comunión, equipos para el ministerio y mensajes directos entre personas: la comunicación de toda la plataforma JESUS, en un solo lugar.",
-            "Grupos para a comunhão, equipas para o ministério e mensagens diretas entre pessoas — a comunicação de toda a plataforma JESUS, num só lugar."],
+          msgLede: ["Groups for fellowship, teams for ministry, direct messages between people, and Faith Chat to talk about God and the Bible — communication for the whole JESUS platform, in one place.",
+            "Des groupes pour la communion, des équipes pour le ministère, des messages directs entre les personnes et le Chat de la Foi pour parler de Dieu et de la Bible — la communication de toute la plateforme JESUS, au même endroit.",
+            "Grupos para la comunión, equipos para el ministerio, mensajes directos entre personas y el Chat de Fe para hablar de Dios y la Biblia: la comunicación de toda la plataforma JESUS, en un solo lugar.",
+            "Grupos para a comunhão, equipas para o ministério, mensagens diretas entre pessoas e o Chat da Fé para falar de Deus e da Bíblia — a comunicação de toda a plataforma JESUS, num só lugar."],
           msgPausedTitle: ["Messaging is open","La messagerie est ouverte","La mensajería está abierta","As mensagens estão abertas"],
           msgPausedText: ["Group, team and direct messages are live. Choose your display name and talk together in Christ.","Les messages de groupe, d’équipe et directs sont en ligne. Choisissez votre nom affiché et parlez ensemble en Christ.","Los mensajes de grupo, equipo y directos están activos. Elige tu nombre visible y hablen juntos en Cristo.","As mensagens de grupo, equipa e diretas estão ativas. Escolha o seu nome de exibição e falem juntos em Cristo."],
           msgTabsAria: ["Message types","Types de messages","Tipos de mensajes","Tipos de mensagens"],
@@ -3691,7 +3959,95 @@
           founderTimesLabel: ["Service times","Heures des cultes","Horarios de culto","Horários dos cultos"],
           founderTitleLabel: ["Title","Titre","Título","Título"],
           founderUrlLabel: ["Link","Lien","Enlace","Link"],
-          founderDescLabel: ["Description","Description","Descripción","Descrição"]
+          founderDescLabel: ["Description","Description","Descripción","Descrição"],
+          searchKicker: ["Edifying in Faith","Édifier dans la foi","Edificando en la fe","Edificando na fé"],
+          searchLede: ["Search the platform, or ask the AI assistant to find good Christian content for you on the web — worship, prayer, Bible verses, Christian books and encouraging words, focused on Jesus.",
+            "Recherchez sur la plateforme, ou demandez à l’assistant IA de trouver pour vous du bon contenu chrétien sur le web — louange, prière, versets bibliques, livres chrétiens et paroles d’encouragement, centré sur Jésus.",
+            "Busca en la plataforma, o pide al asistente de IA que encuentre buen contenido cristiano para ti en la web: adoración, oración, versículos bíblicos, libros cristianos y palabras de ánimo, centrado en Jesús.",
+            "Pesquise na plataforma, ou peça ao assistente de IA para encontrar bom conteúdo cristão para você na web — louvor, oração, versículos bíblicos, livros cristãos e palavras de encorajamento, focado em Jesus."],
+          askAiTab: ["Ask AI assistant","Demander à l’assistant IA","Preguntar al asistente de IA","Perguntar ao assistente de IA"],
+          askGo: ["Ask","Demander","Preguntar","Perguntar"],
+          searchNote: ["Search for edifying in faith — focused on Jesus. Worship, prayer, Bible verses, Christian books and encouraging words only.",
+            "Recherchez ce qui édifie dans la foi — centré sur Jésus. Louange, prière, versets bibliques, livres chrétiens et paroles d’encouragement seulement.",
+            "Busca lo que edifica en la fe — centrado en Jesús. Solo adoración, oración, versículos bíblicos, libros cristianos y palabras de ánimo.",
+            "Pesquise o que edifica na fé — focado em Jesus. Somente louvor, oração, versículos bíblicos, livros cristãos e palavras de encorajamento."],
+          askNote: ["Ask, and receive encouragement, a Bible verse, a prayer, and edifying content focused on Jesus.",
+            "Demandez, et recevez un encouragement, un verset biblique, une prière et du contenu édifiant centré sur Jésus.",
+            "Pregunta y recibe ánimo, un versículo bíblico, una oración y contenido edificante centrado en Jesús.",
+            "Pergunte e receba encorajamento, um versículo bíblico, uma oração e conteúdo edificante focado em Jesus."],
+          phSearch: ["Search worship, prayer, a verse, a book…","Recherchez une louange, une prière, un verset, un livre…","Busca adoración, oración, un versículo, un libro…","Pesquise louvor, oração, um versículo, um livro…"],
+          phAsk: ["Ask for encouragement, prayer, worship…","Demandez un encouragement, une prière, une louange…","Pide ánimo, oración, adoración…","Peça encorajamento, oração, louvor…"],
+          searchingNow: ["Searching…","Recherche en cours…","Buscando…","Pesquisando…"],
+          assistantThinking: ["Preparing encouragement for you…","Préparation d’un encouragement pour vous…","Preparando ánimo para ti…","Preparando encorajamento para você…"],
+          searchBlocked: ["This search is kept for what edifies in faith, focused on Jesus. Try searching for worship, prayer, a Bible verse, or encouragement instead. God bless you.",
+            "Cette recherche est réservée à ce qui édifie dans la foi, centré sur Jésus. Essayez plutôt une louange, une prière, un verset biblique ou un encouragement. Que Dieu vous bénisse.",
+            "Esta búsqueda se guarda para lo que edifica en la fe, centrado en Jesús. Prueba buscar adoración, oración, un versículo bíblico o ánimo. Dios te bendiga.",
+            "Esta pesquisa é guardada para o que edifica na fé, focado em Jesus. Tente pesquisar louvor, oração, um versículo bíblico ou encorajamento. Deus te abençoe."],
+          searchNoResults: ["Nothing found yet. Try another word — for example worship, prayer, hope, or love.",
+            "Rien trouvé pour le moment. Essayez un autre mot — par exemple louange, prière, espérance ou amour.",
+            "Nada encontrado todavía. Prueba otra palabra: por ejemplo adoración, oración, esperanza o amor.",
+            "Nada encontrado ainda. Tente outra palavra — por exemplo louvor, oração, esperança ou amor."],
+          searchActivating: ["The wider search is being activated. Here is what was found on this site:",
+            "La recherche élargie est en cours d’activation. Voici ce qui a été trouvé sur ce site :",
+            "La búsqueda ampliada se está activando. Esto es lo que se encontró en este sitio:",
+            "A pesquisa ampliada está sendo ativada. Aqui está o que foi encontrado neste site:"],
+          assistantActivating: ["The assistant is being activated and will answer here very soon. Until then, hold on to this word:",
+            "L’assistant est en cours d’activation et répondra ici très bientôt. En attendant, gardez cette parole :",
+            "El asistente se está activando y responderá aquí muy pronto. Hasta entonces, guarda esta palabra:",
+            "O assistente está sendo ativado e responderá aqui muito em breve. Até lá, guarde esta palavra:"],
+          onThisSite: ["On this site","Sur ce site","En este sitio","Neste site"],
+          readLink: ["Read ↗","Lire ↗","Leer ↗","Ler ↗"],
+          watchLink: ["Watch ↗","Regarder ↗","Ver ↗","Assistir ↗"],
+          fullscreenLabel: ["Full screen","Plein écran","Pantalla completa","Tela cheia"],
+          verseLabel: ["Bible verse","Verset biblique","Versículo bíblico","Versículo bíblico"],
+          prayerLabel: ["Prayer","Prière","Oración","Oração"],
+          foundForYou: ["For you","Pour vous","Para ti","Para você"],
+          videoLabel: ["Video","Vidéo","Video","Vídeo"],
+          christianBookLabel: ["Christian book","Livre chrétien","Libro cristiano","Livro cristão"],
+          postLabel: ["Post","Publication","Publicación","Publicação"],
+          askChip1: ["I need encouragement","J’ai besoin d’encouragement","Necesito ánimo","Preciso de encorajamento"],
+          askChip2: ["Pray for my anxiety","Prie pour mon anxiété","Ora por mi ansiedad","Ore pela minha ansiedade"],
+          askChip3: ["A worship song to lift my heart","Une louange pour relever mon cœur","Una adoración para levantar mi corazón","Um louvor para levantar meu coração"],
+          searchFallbackVerse: ["“Be strong and courageous… for the LORD your God will be with you wherever you go.”",
+            "« Fortifie-toi et prends courage… car l’Éternel, ton Dieu, est avec toi dans tout ce que tu entreprendras. »",
+            "« Esfuérzate y sé valiente… porque Jehová tu Dios estará contigo en dondequiera que vayas. »",
+            "« Esforça-te e tem bom ânimo… porque o SENHOR, teu Deus, é contigo, por onde quer que andares. »"],
+          searchFallbackRef: ["Joshua 1:9 (KJV)","Josué 1:9","Josué 1:9","Josué 1:9"],
+          msgTabFaith: ["Faith Chat","Chat de la Foi","Chat de Fe","Chat da Fé"],
+          faithSubtitle: ["Ask about God, the Bible, the Gospel and Jesus",
+            "Posez vos questions sur Dieu, la Bible, l’Évangile et Jésus",
+            "Pregunta sobre Dios, la Biblia, el Evangelio y Jesús",
+            "Pergunte sobre Deus, a Bíblia, o Evangelho e Jesus"],
+          faithWelcome: ["Peace be with you! I am Faith Chat. Ask me about God, the Bible, the Gospel and Jesus — or tap a question below to begin.",
+            "Que la paix soit avec vous ! Je suis le Chat de la Foi. Posez-moi vos questions sur Dieu, la Bible, l’Évangile et Jésus — ou touchez une question ci-dessous pour commencer.",
+            "¡La paz sea contigo! Soy el Chat de Fe. Pregúntame sobre Dios, la Biblia, el Evangelio y Jesús, o toca una pregunta abajo para comenzar.",
+            "A paz seja com você! Eu sou o Chat da Fé. Pergunte-me sobre Deus, a Bíblia, o Evangelho e Jesus — ou toque numa pergunta abaixo para começar."],
+          faithPrivacy: ["Your Faith Chat conversation stays on this device, under your display name. It is not posted anywhere.",
+            "Votre conversation du Chat de la Foi reste sur cet appareil, sous votre nom d’affichage. Elle n’est publiée nulle part.",
+            "Tu conversación del Chat de Fe permanece en este dispositivo, bajo tu nombre visible. No se publica en ningún lugar.",
+            "A sua conversa do Chat da Fé fica neste dispositivo, sob o seu nome de exibição. Não é publicada em lugar nenhum."],
+          phFaith: ["Ask about God, the Bible, Jesus…","Posez une question sur Dieu, la Bible, Jésus…","Pregunta sobre Dios, la Biblia, Jesús…","Pergunte sobre Deus, a Bíblia, Jesus…"],
+          faithSend: ["Send","Envoyer","Enviar","Enviar"],
+          faithTyping: ["Faith Chat is typing…","Chat de la Foi est en train d’écrire…","Chat de Fe está escribiendo…","Chat da Fé está digitando…"],
+          faithClear: ["Clear chat","Effacer la conversation","Borrar la conversación","Limpar a conversa"],
+          faithClearSure: ["Tap again to clear","Touchez encore pour effacer","Toca otra vez para borrar","Toque novamente para limpar"],
+          faithActivating: ["Faith Chat is being activated and will answer here very soon. Please try again in a little while. Until then, hold on to this word of Jesus:",
+            "Le Chat de la Foi est en cours d’activation et répondra ici très bientôt. Veuillez réessayer dans un petit moment. En attendant, gardez cette parole de Jésus :",
+            "El Chat de Fe se está activando y responderá aquí muy pronto. Inténtalo de nuevo en un momento. Hasta entonces, guarda esta palabra de Jesús:",
+            "O Chat da Fé está sendo ativado e responderá aqui muito em breve. Tente novamente daqui a pouco. Até lá, guarde esta palavra de Jesus:"],
+          faithBlocked: ["Faith Chat is kept for what edifies in faith, focused on Jesus. Ask me about God, the Bible, the Gospel, prayer or encouragement instead. God bless you.",
+            "Le Chat de la Foi est réservé à ce qui édifie dans la foi, centré sur Jésus. Posez-moi plutôt une question sur Dieu, la Bible, l’Évangile, la prière ou l’encouragement. Que Dieu vous bénisse.",
+            "El Chat de Fe se guarda para lo que edifica en la fe, centrado en Jesús. Pregúntame sobre Dios, la Biblia, el Evangelio, la oración o el ánimo. Dios te bendiga.",
+            "O Chat da Fé é guardado para o que edifica na fé, focado em Jesus. Pergunte-me sobre Deus, a Bíblia, o Evangelho, oração ou encorajamento. Deus te abençoe."],
+          faithStarter1: ["Who is Jesus?","Qui est Jésus ?","¿Quién es Jesús?","Quem é Jesus?"],
+          faithStarter2: ["What is the Gospel?","Qu’est-ce que l’Évangile ?","¿Qué es el Evangelio?","O que é o Evangelho?"],
+          faithStarter3: ["Help me pray","Aide-moi à prier","Ayúdame a orar","Ajude-me a orar"],
+          faithStarter4: ["Verse for strength","Un verset pour la force","Un versículo para fortalecerme","Um versículo para força"],
+          faithFallbackVerse: ["“Jesus saith unto him, I am the way, the truth, and the life: no man cometh unto the Father, but by me.”",
+            "« Jésus lui dit : Je suis le chemin, la vérité, et la vie. Nul ne vient au Père que par moi. »",
+            "« Jesús le dice: Yo soy el camino, y la verdad, y la vida; nadie viene al Padre, sino por mí. »",
+            "« Disse-lhe Jesus: Eu sou o caminho, e a verdade e a vida; ninguém vem ao Pai, senão por mim. »"],
+          faithFallbackRef: ["John 14:6 (KJV)","Jean 14:6","Juan 14:6","João 14:6"]
         };
         var LANGS = ["en", "fr", "es", "pt"];
         var LOCALES = { en: "en-CA", fr: "fr-CA", es: "es", pt: "pt-BR" };
@@ -3849,11 +4205,12 @@
       (function () {
         "use strict";
         /* ---------- Multi-page routing: one page visible at a time ---------- */
-        var PAGES = ["feed","bible","about","blog","media","messages","community","prophetic","prayers","churches","evangelist","help-the-poor","give-and-receive"];
+        var PAGES = ["feed","bible","about","blog","media","messages","search","community","prophetic","prayers","churches","evangelist","help-the-poor","give-and-receive"];
         var nav = document.getElementById("site-nav");
         function pageFromHash() {
-          var hash = (window.location.hash || "").replace(/^#/, "");
+          var hash = (window.location.hash || "").replace(/^#/, "").split("?")[0];
           if (hash === "support") hash = "give-and-receive"; /* old Support link */
+          if (hash === "faith-chat") hash = "messages"; /* Faith Chat tab in Messages */
           return PAGES.indexOf(hash) >= 0 ? hash : "feed";
         }
         function showPage(name, scrollTop) {
@@ -8479,1719 +8836,757 @@
         loadDms();
       })();
     </script>
-  <!-- JESUS Search + AI assistant layer (Endel 2026-12-16).
-     Append this whole block once, immediately before the closing body tag.
-     Idempotent: the script guards on window.__jesusSearchAI / #jesus-search-ai-root,
-     so a double-append never creates a second button, overlay, or listener set.
-     It only adds a header search button + a #search overlay; it does not modify
-     existing pages, the bottom nav (Feed/Bible/Media/Messages/Profile), or routing
-     (the site router already falls back to Feed for unknown hashes; the overlay
-     covers that and hides on any other hash). -->
-<style id="jesus-search-ai-style">
-  #jesus-search-btn{
-    flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
-    width:2.6rem;height:2.6rem;margin-left:.5rem;padding:0;cursor:pointer;
-    border:1px solid var(--border,#e1e4e1);border-radius:999px;
-    background:var(--surface,#fff);color:var(--text,#121413);
-  }
-  #jesus-search-btn:hover{color:var(--red,#9e0a1f);border-color:var(--red,#9e0a1f)}
-  #jesus-search-btn:focus-visible{outline:2px solid var(--red,#9e0a1f);outline-offset:3px}
-  #jesus-search-btn.jesus-search-floating{
-    position:fixed;top:.7rem;right:.7rem;z-index:65;margin:0;
-    box-shadow:0 8px 24px rgba(0,0,0,.18);
-  }
-  #jesus-search-ai-root{
-    position:fixed;inset:0;z-index:55;overflow-y:auto;-webkit-overflow-scrolling:touch;
-    background:var(--bg,#f6f7f6);color:var(--text,#121413);
-    font-family:var(--font-body,"Manrope",-apple-system,"Segoe UI",sans-serif);
-    padding:1rem 1rem 7.5rem;
-  }
-  #jesus-search-ai-root[hidden]{display:none}
-  .jsa-wrap{max-width:44rem;margin:0 auto}
-  .jsa-head{display:flex;align-items:center;gap:.75rem;margin:.4rem 0 1rem}
-  .jsa-head h2{margin:0;font-size:1.55rem;line-height:1.15;flex:1 1 auto}
-  .jsa-head h2 .jsa-brand{color:var(--red,#9e0a1f);letter-spacing:.08em}
-  .jsa-close{
-    flex:0 0 auto;width:2.6rem;height:2.6rem;border-radius:999px;cursor:pointer;
-    border:1px solid var(--border,#e1e4e1);background:var(--surface,#fff);
-    color:var(--text,#121413);font-size:1.15rem;line-height:1;
-  }
-  .jsa-tabs{display:flex;gap:.5rem;margin:0 0 1rem}
-  .jsa-tab{
-    flex:1 1 0;padding:.7rem .5rem;border-radius:999px;cursor:pointer;font-weight:700;
-    border:1px solid var(--border,#e1e4e1);background:var(--surface,#fff);
-    color:var(--dim,#5b615d);font:inherit;font-weight:700;
-  }
-  .jsa-tab[aria-selected="true"]{background:#9e0a1f;border-color:#9e0a1f;color:#fff}
-  .jsa-note{color:var(--dim,#5b615d);margin:.2rem 0 1rem;line-height:1.5}
-  .jsa-note strong{color:var(--red,#9e0a1f)}
-  .jsa-form{display:flex;gap:.5rem;margin:0 0 1rem}
-  .jsa-input{
-    flex:1 1 auto;min-width:0;padding:.85rem 1rem;border-radius:16px;font:inherit;
-    border:1px solid var(--border-strong,#c6cbc7);background:var(--surface,#fff);
-    color:var(--text,#121413);
-  }
-  .jsa-input:focus-visible{outline:2px solid var(--red,#9e0a1f);outline-offset:2px}
-  .jsa-go{
-    flex:0 0 auto;padding:.85rem 1.25rem;border-radius:16px;border:1px solid #9e0a1f;
-    background:#9e0a1f;color:#fff;font:inherit;font-weight:800;cursor:pointer;
-  }
-  .jsa-go[disabled]{opacity:.55;cursor:wait}
-  .jsa-status{color:var(--dim,#5b615d);margin:.5rem 0 1rem;line-height:1.5}
-  .jsa-status.jsa-gentle{
-    background:var(--surface,#fff);border:1px solid var(--border,#e1e4e1);
-    border-left:4px solid var(--red,#9e0a1f);border-radius:16px;padding:1rem;
-    color:var(--text,#121413);
-  }
-  .jsa-results{display:grid;gap:.85rem}
-  .jsa-card{
-    background:var(--surface,#fff);border:1px solid var(--border,#e1e4e1);
-    border-radius:20px;padding:1rem;line-height:1.5;
-  }
-  .jsa-card h3{margin:.15rem 0 .35rem;font-size:1.08rem;line-height:1.3}
-  .jsa-card p{margin:.25rem 0;color:var(--dim,#5b615d)}
-  .jsa-kicker{
-    font-size:.72rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
-    color:var(--red,#9e0a1f);
-  }
-  .jsa-card a.jsa-link{color:var(--red,#9e0a1f);font-weight:800;text-decoration:none}
-  .jsa-card a.jsa-link:hover{text-decoration:underline}
-  .jsa-thumb{width:100%;border-radius:14px;display:block;margin:0 0 .7rem;aspect-ratio:16/9;object-fit:cover;background:var(--surface-alt,#eceeed)}
-  .jsa-video{position:relative;width:min(100%,21rem);margin:0 auto .7rem;aspect-ratio:9/16;
-    border-radius:18px;overflow:hidden;background:#000}
-  .jsa-video iframe,.jsa-video video{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .jsa-video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .jsa-fs{
-    position:absolute;right:.55rem;bottom:.55rem;z-index:2;padding:.45rem .8rem;
-    border-radius:999px;border:0;background:rgba(0,0,0,.72);color:#fff;
-    font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;
-  }
-  .jsa-chat{display:grid;gap:.85rem;margin:0 0 1rem}
-  .jsa-bubble{border-radius:20px;padding:1rem;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
-  .jsa-bubble.jsa-user{background:#9e0a1f;color:#fff;justify-self:end;max-width:88%}
-  .jsa-bubble.jsa-assistant{background:var(--surface,#fff);border:1px solid var(--border,#e1e4e1);justify-self:start;max-width:96%}
-  .jsa-verse{font-family:var(--font-serif,Georgia,serif);font-style:italic;font-size:1.12rem}
-  .jsa-verse-ref{color:var(--red,#9e0a1f);font-weight:800;font-style:normal}
-  .jsa-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem}
-  .jsa-chip{
-    padding:.55rem .9rem;border-radius:999px;cursor:pointer;font:inherit;font-weight:700;
-    border:1px solid var(--border,#e1e4e1);background:var(--surface,#fff);color:var(--text,#121413);
-  }
-  .jsa-chip:hover{border-color:var(--red,#9e0a1f);color:var(--red,#9e0a1f)}
-  .jsa-group-title{margin:1.2rem 0 .6rem;font-size:1.05rem}
-  @media (max-width:560px){
-    .jsa-form{flex-direction:column}
-    .jsa-go{width:100%}
-  }
-</style>
-<script id="jesus-search-ai">
-(function () {
-  "use strict";
-  /* Idempotent guard: never build twice, even if appended twice. */
-  if (window.__jesusSearchAI || document.getElementById("jesus-search-ai-root")) return;
-  window.__jesusSearchAI = true;
+    <script>
+      (function () {
+        "use strict";
+        /* ===== Search + AI assistant & Faith Chat (approved 2026-12-16) =====
+           Search (header button, #search page) searches the platform through
+           GET /api/search plus the page's own blog/verse/post cards, and its
+           Ask tab posts to /api/assistant, which finds good Christian
+           content on the web. Faith Chat is a tab beside Groups/Teams/DM in
+           Messages (#faith-chat opens Messages with it selected): a DM-style
+           AI chat about God, the truth of the Bible, the Gospel, and that
+           Jesus is God. Its conversation is stored only in this browser's
+           localStorage, per display name — private, never mirrored; only the
+           question, recent history, language and display name are sent to
+           /api/assistant. Content rule everywhere: no violent, no sexually
+           explicit, no political content — edifying in faith only, focused
+           on Jesus. Blocked queries get a gentle refusal and redirect. */
+        var API = "https://api.jesuschristcanada.com";
+        var T = function (k, params) { return window.JesusI18n ? window.JesusI18n.t(k, params) : k; };
+        function lang() { return window.JesusI18n ? window.JesusI18n.lang() : "en"; }
+        function $(id) { return document.getElementById(id); }
 
-  var API = "https://api.jesuschristcanada.com";
-  var LANGS = ["en", "fr", "es", "pt"];
-
-  var STR = {
-    title:        ["Search", "Rechercher", "Buscar", "Pesquisar"],
-    ask:          ["Ask", "Demander", "Preguntar", "Perguntar"],
-    searchBtn:    ["Search", "Rechercher", "Buscar", "Pesquisar"],
-    note: [
-      "Search for edifying in faith — focused on Jesus. Worship, prayer, Bible verses, Christian books and encouraging words only.",
-      "Recherchez ce qui édifie dans la foi — centré sur Jésus. Louange, prière, versets bibliques, livres chrétiens et paroles d'encouragement seulement.",
-      "Busca lo que edifica en la fe — centrado en Jesús. Solo adoración, oración, versículos bíblicos, libros cristianos y palabras de ánimo.",
-      "Pesquise o que edifica na fé — focado em Jesus. Somente louvor, oração, versículos bíblicos, livros cristãos e palavras de encorajamento."
-    ],
-    placeholder: [
-      "Search worship, prayer, a verse, a book…",
-      "Recherchez une louange, une prière, un verset, un livre…",
-      "Busca adoración, oración, un versículo, un libro…",
-      "Pesquise louvor, oração, um versículo, um livro…"
-    ],
-    askPlaceholder: [
-      "Ask for encouragement, prayer, worship…",
-      "Demandez un encouragement, une prière, une louange…",
-      "Pide ánimo, oración, adoración…",
-      "Peça encorajamento, oração, louvor…"
-    ],
-    askNote: [
-      "Ask, and receive encouragement, a Bible verse, a prayer, and edifying content focused on Jesus.",
-      "Demandez, et recevez un encouragement, un verset biblique, une prière et du contenu édifiant centré sur Jésus.",
-      "Pregunta y recibe ánimo, un versículo bíblico, una oración y contenido edificante centrado en Jesús.",
-      "Pergunte e receba encorajamento, um versículo bíblico, uma oração e conteúdo edificante focado em Jesus."
-    ],
-    searching: ["Searching…", "Recherche en cours…", "Buscando…", "Pesquisando…"],
-    thinking:  ["Preparing encouragement for you…", "Préparation d'un encouragement pour vous…",
-                "Preparando ánimo para ti…", "Preparando encorajamento para você…"],
-    blocked: [
-      "This search is kept for what edifies in faith, focused on Jesus. Try searching for worship, prayer, a Bible verse, or encouragement instead. God bless you.",
-      "Cette recherche est réservée à ce qui édifie dans la foi, centré sur Jésus. Essayez plutôt une louange, une prière, un verset biblique ou un encouragement. Que Dieu vous bénisse.",
-      "Esta búsqueda se guarda para lo que edifica en la fe, centrado en Jesús. Prueba buscar adoración, oración, un versículo bíblico o ánimo. Dios te bendiga.",
-      "Esta pesquisa é guardada para o que edifica na fé, focado em Jesus. Tente pesquisar louvor, oração, um versículo bíblico ou encorajamento. Deus te abençoe."
-    ],
-    noResults: [
-      "Nothing found yet. Try another word — for example worship, prayer, hope, or love.",
-      "Rien trouvé pour le moment. Essayez un autre mot — par exemple louange, prière, espérance ou amour.",
-      "Nada encontrado todavía. Prueba otra palabra: por ejemplo adoración, oración, esperanza o amor.",
-      "Nada encontrado ainda. Tente outra palavra — por exemplo louvor, oração, esperança ou amor."
-    ],
-    searchActivating: [
-      "The wider search is being activated. Here is what was found on this site:",
-      "La recherche élargie est en cours d'activation. Voici ce qui a été trouvé sur ce site :",
-      "La búsqueda ampliada se está activando. Esto es lo que se encontró en este sitio:",
-      "A pesquisa ampliada está sendo ativada. Aqui está o que foi encontrado neste site:"
-    ],
-    assistantActivating: [
-      "The assistant is being activated and will answer here very soon. Until then, hold on to this word:",
-      "L'assistant est en cours d'activation et répondra ici très bientôt. En attendant, gardez cette parole :",
-      "El asistente se está activando y responderá aquí muy pronto. Hasta entonces, guarda esta palabra:",
-      "O assistente está sendo ativado e responderá aqui muito em breve. Até lá, guarde esta palavra:"
-    ],
-    onThisSite: ["On this site", "Sur ce site", "En este sitio", "Neste site"],
-    open:       ["Open", "Ouvrir", "Abrir", "Abrir"],
-    read:       ["Read ↗", "Lire ↗", "Leer ↗", "Ler ↗"],
-    watch:      ["Watch ↗", "Regarder ↗", "Ver ↗", "Assistir ↗"],
-    fullscreen: ["Full screen", "Plein écran", "Pantalla completa", "Tela cheia"],
-    verse:      ["Bible verse", "Verset biblique", "Versículo bíblico", "Versículo bíblico"],
-    prayer:     ["Prayer", "Prière", "Oración", "Oração"],
-    foundForYou:["For you", "Pour vous", "Para ti", "Para você"],
-    video:      ["Video", "Vidéo", "Video", "Vídeo"],
-    book:       ["Christian book", "Livre chrétien", "Libro cristiano", "Livro cristão"],
-    post:       ["Post", "Publication", "Publicación", "Publicação"],
-    close:      ["Close search", "Fermer la recherche", "Cerrar la búsqueda", "Fechar a pesquisa"],
-    chips: [
-      ["I need encouragement", "Pray for my anxiety", "A worship song to lift my heart"],
-      ["J'ai besoin d'encouragement", "Prie pour mon anxiété", "Une louange pour relever mon cœur"],
-      ["Necesito ánimo", "Ora por mi ansiedad", "Una adoración para levantar mi corazón"],
-      ["Preciso de encorajamento", "Ore pela minha ansiedade", "Um louvor para levantar meu coração"]
-    ],
-    fallbackVerse: [
-      ["“Be strong and courageous… for the LORD your God will be with you wherever you go.”", "Joshua 1:9 (KJV)"],
-      ["« Fortifie-toi et prends courage… car l'Éternel, ton Dieu, est avec toi dans tout ce que tu entreprendras. »", "Josué 1:9"],
-      ["« Esfuérzate y sé valiente… porque Jehová tu Dios estará contigo en dondequiera que vayas. »", "Josué 1:9"],
-      ["« Esforça-te e tem bom ânimo… porque o SENHOR, teu Deus, é contigo, por onde quer que andares. »", "Josué 1:9"]
-    ]
-  };
-
-  /* Client content rule: never render a card whose title matches these core
-     terms (violence / war / politics / sexually explicit, EN/FR/ES/PT).
-     Matched accent-insensitively on word boundaries, so e.g. "worship"
-     never trips "war". */
-  var BLOCKED_TERMS = [
-    "violence","violent","war","warfare","murder","killing","weapon","weapons","gun","guns",
-    "bomb","terrorist","terrorism","politics","political","election","elections","politician",
-    "porn","pornography","erotic","nude","nudity","sexual","xxx",
-    "guerre","meurtre","arme","armes","politique","pornographie","erotique","nudite","sexuel","sexuelle",
-    "violencia","guerra","asesinato","arma","armas","politica","eleccion","elecciones","sexo","pornografia","erotico","desnudo",
-    "violencia","assassinato","eleicao","eleicoes","pornografia","erotico","nudez","sexual"
-  ];
-  var BLOCK_RE = new RegExp("\\b(" + BLOCKED_TERMS.join("|") + ")\\b", "i");
-
-  function normalize(s) {
-    return String(s == null ? "" : s).toLowerCase()
-      .normalize("NFD").replace(/[̀-ͯ]/g, "");
-  }
-  function titleBlocked(title) { return BLOCK_RE.test(normalize(title)); }
-  function esc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
-  function safeUrl(u) {
-    u = String(u == null ? "" : u).trim();
-    if (/^#[a-z0-9\-]+$/i.test(u)) return u;
-    if (/^https?:\/\//i.test(u)) return u;
-    return "";
-  }
-
-  /* Language: the site's own i18n stores jesus-lang and drives #lang-select;
-     fall back to <html lang>, then the browser language, then English. */
-  function currentLang() {
-    var v = null;
-    try { v = window.localStorage.getItem("jesus-lang"); } catch (e) {}
-    if (LANGS.indexOf(v) < 0) {
-      var sel = document.getElementById("lang-select");
-      v = sel ? sel.value : null;
-    }
-    if (LANGS.indexOf(v) < 0) v = (document.documentElement.lang || "").slice(0, 2).toLowerCase();
-    if (LANGS.indexOf(v) < 0) v = (navigator.language || "en").slice(0, 2).toLowerCase();
-    return LANGS.indexOf(v) >= 0 ? v : "en";
-  }
-  var lang = currentLang();
-  function t(key) {
-    var entry = STR[key];
-    if (!entry) return key;
-    return entry[LANGS.indexOf(lang)] || entry[0];
-  }
-
-  /* ---------- DOM: overlay page ---------- */
-  var root = document.createElement("section");
-  root.id = "jesus-search-ai-root";
-  root.hidden = true;
-  root.setAttribute("role", "dialog");
-  root.setAttribute("aria-modal", "false");
-  root.innerHTML =
-    '<div class="jsa-wrap">' +
-      '<div class="jsa-head"><h2><span class="jsa-brand">JESUS</span> <span data-jsa="title"></span></h2>' +
-      '<button type="button" class="jsa-close" data-jsa="close" aria-label="">✕</button></div>' +
-      '<div class="jsa-tabs" role="tablist">' +
-        '<button type="button" class="jsa-tab" role="tab" data-jsa-tab="search" aria-selected="true"></button>' +
-        '<button type="button" class="jsa-tab" role="tab" data-jsa-tab="ask" aria-selected="false"></button>' +
-      '</div>' +
-      '<div data-jsa-panel="search">' +
-        '<p class="jsa-note" data-jsa="note"></p>' +
-        '<form class="jsa-form" data-jsa="search-form">' +
-          '<input class="jsa-input" type="search" data-jsa="search-input" autocomplete="off" enterkeyhint="search">' +
-          '<button class="jsa-go" type="submit" data-jsa="search-go"></button>' +
-        '</form>' +
-        '<div data-jsa="search-out" aria-live="polite"></div>' +
-      '</div>' +
-      '<div data-jsa-panel="ask" hidden>' +
-        '<p class="jsa-note" data-jsa="ask-note"></p>' +
-        '<div class="jsa-chips" data-jsa="chips"></div>' +
-        '<div class="jsa-chat" data-jsa="chat" aria-live="polite"></div>' +
-        '<form class="jsa-form" data-jsa="ask-form">' +
-          '<input class="jsa-input" type="text" data-jsa="ask-input" autocomplete="off" enterkeyhint="send">' +
-          '<button class="jsa-go" type="submit" data-jsa="ask-go"></button>' +
-        '</form>' +
-      '</div>' +
-    '</div>';
-  document.body.appendChild(root);
-
-  function q(sel) { return root.querySelector(sel); }
-  var searchInput = q('[data-jsa="search-input"]');
-  var askInput = q('[data-jsa="ask-input"]');
-  var searchOut = q('[data-jsa="search-out"]');
-  var chat = q('[data-jsa="chat"]');
-
-  function applyStrings() {
-    lang = currentLang();
-    root.setAttribute("aria-label", t("title"));
-    q('[data-jsa="title"]').textContent = t("title");
-    q('[data-jsa="close"]').setAttribute("aria-label", t("close"));
-    q('[data-jsa-tab="search"]').textContent = t("searchBtn");
-    q('[data-jsa-tab="ask"]').textContent = t("ask");
-    q('[data-jsa="note"]').innerHTML = "<strong>" + esc(t("note").split(". ")[0]) + ".</strong> " +
-      esc(t("note").split(". ").slice(1).join(". "));
-    q('[data-jsa="ask-note"]').textContent = t("askNote");
-    searchInput.placeholder = t("placeholder");
-    askInput.placeholder = t("askPlaceholder");
-    q('[data-jsa="search-go"]').textContent = t("searchBtn");
-    q('[data-jsa="ask-go"]').textContent = t("ask");
-    var btn = document.getElementById("jesus-search-btn");
-    if (btn) btn.setAttribute("aria-label", t("searchBtn"));
-    var chips = q('[data-jsa="chips"]');
-    chips.innerHTML = "";
-    (STR.chips[LANGS.indexOf(lang)] || STR.chips[0]).forEach(function (label) {
-      var c = document.createElement("button");
-      c.type = "button"; c.className = "jsa-chip"; c.textContent = label;
-      c.addEventListener("click", function () { askInput.value = label; submitAsk(); });
-      chips.appendChild(c);
-    });
-  }
-
-  /* ---------- Header search button (defensive placement) ---------- */
-  function insertButton() {
-    if (document.getElementById("jesus-search-btn")) return;
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "jesus-search-btn";
-    btn.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" ' +
-      'stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' +
-      '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>';
-    btn.addEventListener("click", function () {
-      if (window.location.hash === "#search" || window.location.hash.indexOf("#search?") === 0) {
-        showOverlay(); searchInput.focus();
-      } else {
-        window.location.hash = "search";
-      }
-    });
-    var nav = document.getElementById("site-nav") ||
-              document.querySelector("header.site nav") ||
-              document.querySelector("header nav");
-    var anchor = document.getElementById("theme-toggle") || document.getElementById("lang-select");
-    if (nav && anchor && anchor.parentNode === nav) nav.insertBefore(btn, anchor);
-    else if (nav) nav.appendChild(btn);
-    else {
-      var header = document.querySelector("header.site") || document.querySelector("header");
-      if (header) header.appendChild(btn);
-      else { btn.className = "jesus-search-floating"; document.body.appendChild(btn); }
-    }
-  }
-
-  /* ---------- Tabs ---------- */
-  function selectTab(name) {
-    root.querySelectorAll("[data-jsa-tab]").forEach(function (tab) {
-      tab.setAttribute("aria-selected", tab.getAttribute("data-jsa-tab") === name ? "true" : "false");
-    });
-    root.querySelectorAll("[data-jsa-panel]").forEach(function (panel) {
-      panel.hidden = panel.getAttribute("data-jsa-panel") !== name;
-    });
-  }
-  root.querySelectorAll("[data-jsa-tab]").forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      selectTab(tab.getAttribute("data-jsa-tab"));
-      (tab.getAttribute("data-jsa-tab") === "ask" ? askInput : searchInput).focus();
-    });
-  });
-
-  /* ---------- Hash route: #search (optionally #search?q=…) ---------- */
-  var lastNonSearchHash = "#feed";
-  var bodyOverflow = "";
-  function isSearchHash() {
-    var h = window.location.hash || "";
-    return h === "#search" || h.indexOf("#search?") === 0;
-  }
-  function showOverlay() {
-    if (!root.hidden) return;
-    root.hidden = false;
-    bodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    root.scrollTop = 0;
-    applyStrings();
-  }
-  function hideOverlay() {
-    if (root.hidden) return;
-    root.hidden = true;
-    document.body.style.overflow = bodyOverflow;
-  }
-  function onHash() {
-    if (isSearchHash()) {
-      showOverlay();
-      var m = /[?&]q=([^&]+)/.exec(window.location.hash);
-      if (m) {
-        var query = decodeURIComponent(m[1].replace(/\+/g, " "));
-        if (query && searchInput.value !== query) { searchInput.value = query; runSearch(query); }
-      }
-      setTimeout(function () { searchInput.focus({ preventScroll: true }); }, 30);
-    } else {
-      lastNonSearchHash = window.location.hash || "#feed";
-      hideOverlay();
-    }
-  }
-  window.addEventListener("hashchange", onHash);
-  q('[data-jsa="close"]').addEventListener("click", function () {
-    window.location.hash = lastNonSearchHash.replace(/^#/, "") || "feed";
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !root.hidden) {
-      window.location.hash = lastNonSearchHash.replace(/^#/, "") || "feed";
-    }
-  });
-
-  /* Keep labels in step with the site's language selector / html lang.
-     Theme needs no JS: the layer uses the site's CSS variables, which
-     already follow html[data-theme] and prefers-color-scheme. */
-  var langSelect = document.getElementById("lang-select");
-  if (langSelect) langSelect.addEventListener("change", function () {
-    setTimeout(applyStrings, 0);
-  });
-  if (window.MutationObserver) {
-    new MutationObserver(function () { if (currentLang() !== lang) applyStrings(); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  }
-
-  /* ---------- Result cards (shared by search + assistant) ---------- */
-  function embedUrl(url) {
-    var m;
-    if ((m = /(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/.exec(url)))
-      return "https://www.youtube.com/embed/" + m[1] + "?rel=0";
-    if ((m = /instagram\.com\/(reel|p)\/([\w-]+)/.exec(url)))
-      return "https://www.instagram.com/" + m[1] + "/" + m[2] + "/embed";
-    if ((m = /tiktok\.com\/@[\w.-]+\/video\/(\d+)/.exec(url)))
-      return "https://www.tiktok.com/embed/v2/" + m[1];
-    if (/facebook\.com\//.test(url))
-      return "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(url);
-    return "";
-  }
-  function itemType(item) {
-    var raw = normalize(item.type || item.kind || item.category || "");
-    if (/video|reel|song|worship|music|podcast|movie|film|documentary/.test(raw)) return "video";
-    if (/book|livre|libro|livro/.test(raw)) return "book";
-    var url = String(item.url || item.link || item.href || item.embedUrl || "");
-    if (embedUrl(url) || /\.(mp4|webm)(\?|$)/i.test(url)) return "video";
-    return "post";
-  }
-  function cardHtml(item) {
-    var title = item.title || item.name || item.heading || "";
-    if (!title || titleBlocked(title)) return "";
-    var desc = item.description || item.snippet || item.excerpt || item.text || item.summary || "";
-    var url = safeUrl(item.url || item.link || item.href || "");
-    var thumb = safeUrl(item.thumbnail || item.image || item.poster || item.cover || "");
-    var type = itemType(item);
-    var source = item.source || item.platform || item.author || "";
-    var html = '<article class="jsa-card">';
-    if (type === "video") {
-      var embed = embedUrl(url) || safeUrl(item.embedUrl || "");
-      html += '<div class="jsa-video">';
-      if (embed) {
-        html += '<iframe src="' + esc(embed) + '" title="' + esc(title) + '" loading="lazy" ' +
-          'allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
-      } else if (/\.(mp4|webm)(\?|$)/i.test(url)) {
-        html += '<video src="' + esc(url) + '" controls playsinline preload="metadata"' +
-          (thumb ? ' poster="' + esc(thumb) + '"' : "") + '></video>';
-      } else if (thumb) {
-        html += '<img src="' + esc(thumb) + '" alt="" loading="lazy">';
-      }
-      html += '<button type="button" class="jsa-fs" data-jsa-fs>' + esc(t("fullscreen")) + '</button></div>';
-    } else if (thumb) {
-      html += '<img class="jsa-thumb" src="' + esc(thumb) + '" alt="" loading="lazy">';
-    }
-    html += '<div class="jsa-kicker">' + esc(t(type)) + (source ? " · " + esc(source) : "") + "</div>";
-    html += "<h3>" + esc(title) + "</h3>";
-    if (desc) html += "<p>" + esc(String(desc).slice(0, 320)) + "</p>";
-    if (type === "book" && url) {
-      html += '<a class="jsa-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(t("read")) + "</a>";
-    } else if (type === "video" && url && !embedUrl(url)) {
-      html += '<a class="jsa-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(t("watch")) + "</a>";
-    } else if (type === "post") {
-      var target = /^#/.test(url) ? url : (normalize(item.category || "") === "media" ? "#media" : "#feed");
-      html += '<a class="jsa-link" href="' + esc(target) + '">' + esc(t("open")) + "</a>";
-    }
-    return html + "</article>";
-  }
-  function wireFullscreen(container) {
-    container.querySelectorAll("[data-jsa-fs]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var frame = btn.closest(".jsa-video");
-        if (!frame) return;
-        var req = frame.requestFullscreen || frame.webkitRequestFullscreen;
-        if (req) { try { req.call(frame); } catch (e) {} }
-      });
-    });
-  }
-  function asArray(data, keys) {
-    if (Array.isArray(data)) return data;
-    if (!data || typeof data !== "object") return [];
-    for (var i = 0; i < keys.length; i++) {
-      if (Array.isArray(data[keys[i]])) return data[keys[i]];
-    }
-    return [];
-  }
-
-  /* ---------- Local search over the page's own cards ---------- */
-  function localSearch(query) {
-    var terms = normalize(query).split(/\s+/).filter(Boolean);
-    if (!terms.length) return [];
-    var seen = {}, out = [];
-    var nodes = document.querySelectorAll(
-      "main article, main .blog-post, main .prayer-card, main .book-card, main .deep-card, main .card.roomy");
-    nodes.forEach(function (node) {
-      if (out.length >= 12 || root.contains(node)) return;
-      var head = node.querySelector("h1,h2,h3,h4");
-      var title = head ? head.textContent.trim() : "";
-      var text = (node.textContent || "").replace(/\s+/g, " ").trim();
-      if (!title || titleBlocked(title)) return;
-      var hay = normalize(title + " " + text);
-      if (!terms.every(function (term) { return hay.indexOf(term) >= 0; })) return;
-      var key = normalize(title);
-      if (seen[key]) return;
-      seen[key] = true;
-      var page = node.closest ? node.closest("[data-page]") : null;
-      var snippetNode = node.querySelector("p, blockquote");
-      out.push({
-        title: title,
-        description: snippetNode ? snippetNode.textContent.replace(/\s+/g, " ").trim().slice(0, 240) : "",
-        url: page ? "#" + page.getAttribute("data-page") : "#feed",
-        source: t("onThisSite"),
-        type: "post"
-      });
-    });
-    return out;
-  }
-
-  /* ---------- Search ---------- */
-  function fetchJson(url, options) {
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
-    var opts = options || {};
-    if (ctrl) opts.signal = ctrl.signal;
-    return fetch(url, opts).then(function (res) {
-      if (timer) clearTimeout(timer);
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { status: res.status, ok: res.ok, data: data || {} };
-      });
-    }, function (err) {
-      if (timer) clearTimeout(timer);
-      throw err;
-    });
-  }
-  function isBlockedResponse(r) {
-    var d = r.data || {};
-    return d.blocked === true || d.allowed === false ||
-      /block|not allowed|edif/i.test(String(d.error || d.reason || "")) ||
-      r.status === 403 || r.status === 422;
-  }
-
-  var searchSeq = 0;
-  function runSearch(query) {
-    query = String(query || "").trim();
-    if (!query) return;
-    var seq = ++searchSeq;
-    var go = q('[data-jsa="search-go"]');
-    go.disabled = true;
-    searchOut.innerHTML = '<p class="jsa-status">' + esc(t("searching")) + "</p>";
-    var local = localSearch(query);
-    fetchJson(API + "/api/search?q=" + encodeURIComponent(query) +
-              "&language=" + encodeURIComponent(lang))
-      .then(function (r) {
-        if (seq !== searchSeq) return;
-        go.disabled = false;
-        if (isBlockedResponse(r)) {
-          searchOut.innerHTML = '<p class="jsa-status jsa-gentle">' + esc(t("blocked")) + "</p>";
-          return;
+        /* Client content rule: never render a card whose title matches these
+           core terms (violence / war / politics / sexually explicit,
+           EN/FR/ES/PT), matched accent-insensitively on word boundaries so
+           "worship" never trips "war". The server enforces the same rule. */
+        var BLOCKED_TERMS = [
+          "violence","violent","war","warfare","murder","killing","weapon","weapons","gun","guns",
+          "bomb","terrorist","terrorism","politics","political","election","elections","politician",
+          "porn","pornography","erotic","nude","nudity","sexual","explicit","xxx",
+          "guerre","meurtre","assassinat","arme","armes","terroriste","politique","pornographie",
+          "erotique","nudite","sexuel","sexuelle","explicite",
+          "violencia","guerra","asesinato","arma","armas","terrorista","politica","eleccion",
+          "elecciones","sexo","pornografia","erotico","desnudo","explicito",
+          "assassinato","eleicao","eleicoes","nudez"
+        ];
+        var BLOCK_RE = new RegExp("\\b(" + BLOCKED_TERMS.join("|") + ")\\b", "i");
+        function normalize(s) {
+          return String(s == null ? "" : s).toLowerCase()
+            .normalize("NFD").replace(/[̀-ͯ]/g, "");
         }
-        var remote = asArray(r.data, ["results", "items", "content", "posts", "videos", "books"]);
-        var seen = {}, cards = [];
-        remote.concat(local).forEach(function (item) {
-          var key = normalize(item.title || item.name || "");
-          if (!key || seen[key]) return;
-          var html = cardHtml(item);
-          if (!html) return;
-          seen[key] = true;
-          cards.push(html);
+        function titleBlocked(title) { return BLOCK_RE.test(normalize(title)); }
+        function esc(s) {
+          return String(s == null ? "" : s)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+        function safeUrl(u) {
+          u = String(u == null ? "" : u).trim();
+          if (/^#[a-z0-9\-]+$/i.test(u)) return u;
+          return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : "";
+        }
+        function displayName() {
+          var v = "";
+          try { v = (window.localStorage.getItem("jesus-display-name") || "").trim(); } catch (e) {}
+          if (!v) {
+            var input = document.querySelector(".js-display-name");
+            if (input) v = String(input.value || "").trim();
+          }
+          return v.slice(0, 80);
+        }
+        function fetchJson(url, options, timeoutMs) {
+          var ctrl = window.AbortController ? new AbortController() : null;
+          var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 15000) : null;
+          var opts = options || {};
+          if (ctrl) opts.signal = ctrl.signal;
+          return fetch(url, opts).then(function (res) {
+            if (timer) clearTimeout(timer);
+            return res.json().catch(function () { return {}; }).then(function (data) {
+              return { status: res.status, ok: res.ok, data: data || {} };
+            });
+          }, function (err) {
+            if (timer) clearTimeout(timer);
+            throw err;
+          });
+        }
+        function isBlockedResponse(r) {
+          var d = r.data || {};
+          return d.blocked === true || d.allowed === false ||
+            /block|not allowed|edif/i.test(String(d.error || d.reason || "")) ||
+            r.status === 403 || r.status === 422;
+        }
+        function asArray(data, keys) {
+          if (Array.isArray(data)) return data;
+          if (!data || typeof data !== "object") return [];
+          for (var i = 0; i < keys.length; i++) {
+            if (Array.isArray(data[keys[i]])) return data[keys[i]];
+          }
+          return [];
+        }
+
+        /* ---------- Found-content cards (search, assistant, Faith Chat) ---------- */
+        function embedUrl(url) {
+          var m;
+          if ((m = /(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/.exec(url)))
+            return "https://www.youtube.com/embed/" + m[1] + "?rel=0";
+          if ((m = /instagram\.com\/(reel|p)\/([\w-]+)/.exec(url)))
+            return "https://www.instagram.com/" + m[1] + "/" + m[2] + "/embed";
+          if ((m = /tiktok\.com\/@[\w.-]+\/video\/(\d+)/.exec(url)))
+            return "https://www.tiktok.com/embed/v2/" + m[1];
+          if (/facebook\.com\//.test(url))
+            return "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(url);
+          return "";
+        }
+        function itemType(item) {
+          var raw = normalize(item.type || item.kind || item.category || "");
+          if (/video|reel|song|worship|music|podcast|movie|film|documentary/.test(raw)) return "video";
+          if (/book|livre|libro|livro/.test(raw)) return "book";
+          var url = String(item.url || item.media_url || item.link || item.href || item.embedUrl || "");
+          if (embedUrl(url) || /\.(mp4|webm)(\?|$)/i.test(url)) return "video";
+          return "post";
+        }
+        function cardHtml(item) {
+          var title = String(item.title || item.name || item.heading || "").trim();
+          if (!title || titleBlocked(title)) return "";
+          var desc = String(item.description || item.snippet || item.excerpt ||
+                            item.text || item.summary || "").trim();
+          var url = safeUrl(item.url || item.media_url || item.link || item.href || "");
+          var thumb = safeUrl(item.thumbnail || item.image_url || item.image ||
+                              item.poster || item.cover || "");
+          var type = itemType(item);
+          var source = String(item.source || item.platform || item.author || "").trim();
+          var label = type === "video" ? T("videoLabel") :
+                      type === "book" ? T("christianBookLabel") : T("postLabel");
+          var html = '<article class="found-card">';
+          if (type === "video") {
+            var embed = embedUrl(url) || safeUrl(item.embedUrl || item.embed_url || "");
+            html += '<div class="found-video">';
+            if (embed) {
+              html += '<iframe src="' + esc(embed) + '" title="' + esc(title) + '" loading="lazy" ' +
+                'allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+            } else if (/\.(mp4|webm)(\?|$)/i.test(url)) {
+              html += '<video src="' + esc(url) + '" controls playsinline preload="metadata"' +
+                (thumb ? ' poster="' + esc(thumb) + '"' : "") + "></video>";
+            } else if (thumb) {
+              html += '<img src="' + esc(thumb) + '" alt="" loading="lazy">';
+            }
+            html += '<button type="button" class="found-fs" data-found-fs>' +
+              esc(T("fullscreenLabel")) + "</button></div>";
+          } else if (thumb) {
+            html += '<img class="found-thumb" src="' + esc(thumb) + '" alt="" loading="lazy">';
+          }
+          html += '<div class="found-kicker">' + esc(label) +
+            (source ? " · " + esc(source) : "") + "</div>";
+          html += "<h3>" + esc(title) + "</h3>";
+          if (desc && normalize(desc) !== normalize(title))
+            html += "<p>" + esc(desc.slice(0, 320)) + "</p>";
+          if (type === "book" && url && url.charAt(0) !== "#") {
+            html += '<a class="found-link" href="' + esc(url) +
+              '" target="_blank" rel="noopener noreferrer">' + esc(T("readLink")) + "</a>";
+          } else if (type === "video" && url && url.charAt(0) !== "#" && !embedUrl(url)) {
+            html += '<a class="found-link" href="' + esc(url) +
+              '" target="_blank" rel="noopener noreferrer">' + esc(T("watchLink")) + "</a>";
+          } else if (type === "post" && url && url.charAt(0) !== "#") {
+            html += '<a class="found-link" href="' + esc(url) +
+              '" target="_blank" rel="noopener noreferrer">' + esc(T("openLink")) + "</a>";
+          } else if (type === "post") {
+            var target = /^#/.test(url) ? url :
+              (normalize(item.category || "") === "media" ? "#media" : "#feed");
+            html += '<a class="found-link" href="' + esc(target) + '">' + esc(T("openLink")) + "</a>";
+          }
+          return html + "</article>";
+        }
+        function cardsHtml(items) {
+          var seen = {}, cards = [];
+          (items || []).forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+            var key = normalize(item.title || item.name || "");
+            if (!key || seen[key]) return;
+            var html = cardHtml(item);
+            if (!html) return;
+            seen[key] = true;
+            cards.push(html);
+          });
+          return cards;
+        }
+        document.addEventListener("click", function (e) {
+          var btn = e.target.closest ? e.target.closest("[data-found-fs]") : null;
+          if (!btn) return;
+          var frame = btn.closest(".found-video");
+          if (!frame) return;
+          var req = frame.requestFullscreen || frame.webkitRequestFullscreen;
+          if (req) { try { req.call(frame); } catch (err) {} }
         });
-        searchOut.innerHTML = cards.length
-          ? '<div class="jsa-results">' + cards.join("") + "</div>"
-          : '<p class="jsa-status">' + esc(t("noResults")) + "</p>";
-        wireFullscreen(searchOut);
-      })
-      .catch(function () {
-        if (seq !== searchSeq) return;
-        go.disabled = false;
-        var cards = local.map(cardHtml).filter(Boolean);
-        searchOut.innerHTML = '<p class="jsa-status">' + esc(t("searchActivating")) + "</p>" +
-          (cards.length ? '<div class="jsa-results">' + cards.join("") + "</div>"
-                        : '<p class="jsa-status">' + esc(t("noResults")) + "</p>");
-        wireFullscreen(searchOut);
-      });
-  }
-  q('[data-jsa="search-form"]').addEventListener("submit", function (e) {
-    e.preventDefault();
-    runSearch(searchInput.value);
-  });
-
-  /* ---------- AI assistant ---------- */
-  function addBubble(text, who) {
-    var b = document.createElement("div");
-    b.className = "jsa-bubble " + (who === "user" ? "jsa-user" : "jsa-assistant");
-    b.textContent = text;
-    chat.appendChild(b);
-    root.scrollTop = root.scrollHeight;
-    return b;
-  }
-  function renderAssistant(data) {
-    var answer = data.answer || data.message || data.text || data.reply || "";
-    if (answer) addBubble(answer, "assistant");
-    var verse = data.verse || {};
-    var verseText = (typeof verse === "string" ? verse : verse.text) || data.verseText || "";
-    var verseRef = (typeof verse === "object" ? (verse.reference || verse.ref) : "") ||
-                   data.verseReference || data.verseRef || "";
-    if (verseText && !titleBlocked(verseText)) {
-      var v = document.createElement("article");
-      v.className = "jsa-card";
-      v.innerHTML = '<div class="jsa-kicker">' + esc(t("verse")) + '</div>' +
-        '<p class="jsa-verse" style="color:var(--text,#121413)">' + esc(verseText) + "</p>" +
-        (verseRef ? '<p class="jsa-verse-ref">' + esc(verseRef) + "</p>" : "");
-      chat.appendChild(v);
-    }
-    var prayer = typeof data.prayer === "string" ? data.prayer : (data.prayer && data.prayer.text) || "";
-    if (prayer) {
-      var p = document.createElement("article");
-      p.className = "jsa-card";
-      p.innerHTML = '<div class="jsa-kicker">' + esc(t("prayer")) + "</div><p style=\"color:var(--text,#121413)\">" +
-        esc(prayer) + "</p>";
-      chat.appendChild(p);
-    }
-    var found = asArray(data, ["results", "content", "found", "items"])
-      .concat(asArray(data, ["videos"]), asArray(data, ["books"]), asArray(data, ["posts"]));
-    var seen = {}, cards = [];
-    found.forEach(function (item) {
-      var key = normalize(item.title || item.name || "");
-      if (!key || seen[key]) return;
-      var html = cardHtml(item);
-      if (!html) return;
-      seen[key] = true;
-      cards.push(html);
-    });
-    if (cards.length) {
-      var wrap = document.createElement("div");
-      wrap.innerHTML = '<h3 class="jsa-group-title">' + esc(t("foundForYou")) + "</h3>" +
-        '<div class="jsa-results">' + cards.join("") + "</div>";
-      chat.appendChild(wrap);
-      wireFullscreen(wrap);
-    }
-    root.scrollTop = root.scrollHeight;
-  }
-  function assistantFallback() {
-    addBubble(t("assistantActivating"), "assistant");
-    var fv = STR.fallbackVerse[LANGS.indexOf(lang)] || STR.fallbackVerse[0];
-    var v = document.createElement("article");
-    v.className = "jsa-card";
-    v.innerHTML = '<div class="jsa-kicker">' + esc(t("verse")) + '</div>' +
-      '<p class="jsa-verse" style="color:var(--text,#121413)">' + esc(fv[0]) + "</p>" +
-      '<p class="jsa-verse-ref">' + esc(fv[1]) + "</p>";
-    chat.appendChild(v);
-    root.scrollTop = root.scrollHeight;
-  }
-  var askSeq = 0;
-  function submitAsk() {
-    var question = askInput.value.trim();
-    if (!question) return;
-    var seq = ++askSeq;
-    addBubble(question, "user");
-    askInput.value = "";
-    var go = q('[data-jsa="ask-go"]');
-    go.disabled = true;
-    var pending = addBubble(t("thinking"), "assistant");
-    fetchJson(API + "/api/assistant", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: question, language: lang })
-    }).then(function (r) {
-      if (seq !== askSeq) return;
-      go.disabled = false;
-      pending.remove();
-      if (isBlockedResponse(r)) { addBubble(t("blocked"), "assistant"); return; }
-      if (!r.ok || !(r.data.answer || r.data.message || r.data.text || r.data.reply ||
-                     r.data.verse || r.data.prayer || r.data.results || r.data.content)) {
-        assistantFallback();
-        return;
-      }
-      renderAssistant(r.data);
-    }).catch(function () {
-      if (seq !== askSeq) return;
-      go.disabled = false;
-      pending.remove();
-      assistantFallback();
-    });
-  }
-  q('[data-jsa="ask-form"]').addEventListener("submit", function (e) {
-    e.preventDefault();
-    submitAsk();
-  });
-
-  /* ---------- Boot ---------- */
-  insertButton();
-  applyStrings();
-  if (window.location.hash && !isSearchHash()) lastNonSearchHash = window.location.hash;
-  onHash();
-})();
-</script>
-
-<!-- JESUS Faith Chat layer (Endel 2026-12-16).
-     Append this whole block once, immediately before the closing body tag
-     (after the search layer if both are present; they are independent).
-     Idempotent: the script guards on window.__jesusFaithChat and on the
-     panel id, so a double-append never creates a second tab, panel, or
-     listener set. It adds one "Faith Chat" tab beside Groups/Teams/DM in
-     Messages (floating button on #messages only if that tab bar cannot be
-     found), a DM-style chat panel, and the #faith-chat deep link, which
-     opens Messages with Faith Chat selected. It does not modify the
-     bottom nav (Feed/Bible/Media/Messages/Profile) or site routing:
-     #faith-chat is normalised to #messages once opened, because the site
-     router falls back to Feed for unknown hashes. The conversation is
-     stored only in this browser's localStorage, per display name, and is
-     never mirrored, synced, or sent anywhere except the question, recent
-     history, language and display name posted to /api/assistant. -->
-<style id="jesus-faith-chat-style">
-  .jfc-tab{flex:1}
-  .jfc-panel{margin-top:1.6rem;padding-bottom:5rem}
-  .jfc-panel[hidden]{display:none}
-  .jfc-panel.jfc-overlay{
-    position:fixed;inset:0;z-index:55;overflow-y:auto;-webkit-overflow-scrolling:touch;
-    margin:0;padding:1rem 1rem 7.5rem;background:var(--bg,#f6f7f6);
-  }
-  .jfc-panel.jfc-overlay .jfc-shell{max-width:44rem;margin:0 auto}
-  #jesus-faith-chat-fab{
-    position:fixed;right:1rem;bottom:5.6rem;z-index:60;cursor:pointer;
-    display:inline-flex;align-items:center;gap:.5rem;padding:.8rem 1.15rem;
-    border:1px solid var(--red,#9e0a1f);border-radius:999px;
-    background:var(--red,#9e0a1f);color:#fff;
-    font-family:var(--font-body,"Manrope",-apple-system,"Segoe UI",sans-serif);
-    font-weight:800;font-size:.95rem;box-shadow:0 10px 28px rgba(0,0,0,.25);
-  }
-  #jesus-faith-chat-fab[hidden]{display:none}
-  #jesus-faith-chat-fab:focus-visible{outline:2px solid var(--red,#9e0a1f);outline-offset:3px}
-  .jfc-shell{
-    border:1px solid var(--border,#e1e4e1);border-radius:24px;overflow:hidden;
-    background:var(--surface,#fff);color:var(--text,#121413);
-    font-family:var(--font-body,"Manrope",-apple-system,"Segoe UI",sans-serif);
-    box-shadow:var(--shadow-sm,0 1px 2px rgba(18,20,19,.04));
-  }
-  .jfc-head{
-    display:flex;align-items:center;gap:.8rem;padding:1rem 1.1rem;
-    border-bottom:1px solid var(--border,#e1e4e1);
-  }
-  .jfc-avatar{
-    flex:0 0 auto;width:3rem;height:3rem;border-radius:999px;
-    background:var(--red,#9e0a1f);color:#fff;
-    display:flex;align-items:center;justify-content:center;
-  }
-  .jfc-head-text{flex:1 1 auto;min-width:0}
-  .jfc-name{margin:0;font-size:1.12rem;font-weight:800;line-height:1.25}
-  .jfc-subtitle{margin:.15rem 0 0;color:var(--dim,#5b615d);font-size:.92rem;line-height:1.45}
-  .jfc-clear,.jfc-close{
-    flex:0 0 auto;display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;
-    padding:.55rem .85rem;border-radius:999px;font:inherit;font-size:.85rem;font-weight:700;
-    border:1px solid var(--border,#e1e4e1);background:var(--surface,#fff);color:var(--dim,#5b615d);
-  }
-  .jfc-clear:hover,.jfc-close:hover{color:var(--red,#9e0a1f);border-color:var(--red,#9e0a1f)}
-  .jfc-close{display:none;width:2.6rem;height:2.6rem;padding:0;justify-content:center;font-size:1.1rem}
-  .jfc-panel.jfc-overlay .jfc-close{display:inline-flex}
-  .jfc-privacy{
-    margin:0;padding:.7rem 1.1rem 0;color:var(--dim,#5b615d);
-    font-size:.84rem;line-height:1.5;
-  }
-  .jfc-thread{
-    height:min(56vh,32rem);min-height:17rem;overflow-y:auto;
-    -webkit-overflow-scrolling:touch;padding:1rem 1.1rem;
-    background:var(--bg,#f6f7f6);
-  }
-  .jfc-entries{display:grid;gap:.8rem}
-  .jfc-row{display:flex;gap:.55rem;align-items:flex-end}
-  .jfc-row.jfc-mine{justify-content:flex-end}
-  .jfc-mini{
-    flex:0 0 auto;width:1.9rem;height:1.9rem;border-radius:999px;
-    background:var(--red,#9e0a1f);color:#fff;
-    display:flex;align-items:center;justify-content:center;
-  }
-  .jfc-bubble{
-    max-width:85%;padding:.8rem 1rem;border-radius:20px;line-height:1.6;
-    white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;
-  }
-  .jfc-bubble.jfc-bot{
-    background:var(--surface,#fff);border:1px solid var(--border,#e1e4e1);
-    border-bottom-left-radius:6px;color:var(--text,#121413);
-  }
-  .jfc-bubble.jfc-user{
-    background:var(--red,#9e0a1f);color:#fff;border-bottom-right-radius:6px;
-  }
-  .jfc-from{margin:0 0 .25rem;font-size:.8rem;font-weight:800;color:var(--red,#9e0a1f)}
-  .jfc-card{
-    margin-left:2.45rem;max-width:calc(100% - 2.45rem);
-    background:var(--surface,#fff);border:1px solid var(--border,#e1e4e1);
-    border-radius:20px;padding:1rem;line-height:1.55;
-  }
-  .jfc-card h3{margin:.15rem 0 .35rem;font-size:1.05rem;line-height:1.3}
-  .jfc-card p{margin:.25rem 0;color:var(--dim,#5b615d)}
-  .jfc-kicker{
-    font-size:.72rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
-    color:var(--red,#9e0a1f);
-  }
-  .jfc-verse{
-    font-family:var(--font-serif,Georgia,serif);font-style:italic;font-size:1.1rem;
-    color:var(--text,#121413) !important;
-  }
-  .jfc-verse-ref{color:var(--red,#9e0a1f) !important;font-weight:800}
-  .jfc-prayer-text{color:var(--text,#121413) !important;white-space:pre-wrap}
-  .jfc-thumb{
-    width:100%;border-radius:14px;display:block;margin:0 0 .7rem;
-    aspect-ratio:16/9;object-fit:cover;background:var(--surface-alt,#eceeed);
-  }
-  .jfc-video{
-    position:relative;width:min(100%,20rem);margin:0 auto .7rem;aspect-ratio:9/16;
-    border-radius:18px;overflow:hidden;background:#000;
-  }
-  .jfc-video iframe,.jfc-video video{
-    position:absolute;inset:0;width:100%;height:100%;border:0;
-  }
-  .jfc-video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .jfc-fs{
-    position:absolute;right:.55rem;bottom:.55rem;z-index:2;padding:.45rem .8rem;
-    border-radius:999px;border:0;background:rgba(0,0,0,.72);color:#fff;
-    font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;
-  }
-  .jfc-link{color:var(--red,#9e0a1f);font-weight:800;text-decoration:none}
-  .jfc-link:hover{text-decoration:underline}
-  .jfc-typing{
-    display:flex;align-items:center;gap:.55rem;margin-top:.8rem;
-    color:var(--dim,#5b615d);font-size:.92rem;
-  }
-  .jfc-typing[hidden]{display:none}
-  .jfc-dots{display:inline-flex;gap:.28rem;padding:.7rem .9rem;border-radius:18px;
-    background:var(--surface,#fff);border:1px solid var(--border,#e1e4e1)}
-  .jfc-dots span{
-    width:.45rem;height:.45rem;border-radius:999px;background:var(--red,#9e0a1f);
-    animation:jfc-blink 1.2s infinite ease-in-out;
-  }
-  .jfc-dots span:nth-child(2){animation-delay:.18s}
-  .jfc-dots span:nth-child(3){animation-delay:.36s}
-  @keyframes jfc-blink{0%,80%,100%{opacity:.25;transform:translateY(0)}
-    40%{opacity:1;transform:translateY(-2px)}}
-  @media (prefers-reduced-motion:reduce){.jfc-dots span{animation:none}}
-  .jfc-chips{
-    display:flex;flex-wrap:wrap;gap:.5rem;padding:.85rem 1.1rem 0;
-    border-top:1px solid var(--border,#e1e4e1);
-  }
-  .jfc-chips:empty{display:none}
-  .jfc-chip{
-    padding:.55rem .9rem;border-radius:999px;cursor:pointer;font:inherit;
-    font-size:.92rem;font-weight:700;
-    border:1px solid var(--border,#e1e4e1);background:var(--surface,#fff);
-    color:var(--text,#121413);
-  }
-  .jfc-chip:hover{border-color:var(--red,#9e0a1f);color:var(--red,#9e0a1f)}
-  .jfc-form{display:flex;gap:.55rem;padding:.85rem 1.1rem 1.1rem;align-items:flex-end}
-  .jfc-input{
-    flex:1 1 auto;min-width:0;padding:.85rem 1rem;border-radius:18px;font:inherit;
-    border:1px solid var(--border-strong,#c6cbc7);background:var(--surface,#fff);
-    color:var(--text,#121413);
-  }
-  .jfc-input:focus-visible{outline:2px solid var(--red,#9e0a1f);outline-offset:2px}
-  .jfc-send{
-    flex:0 0 auto;width:3.1rem;height:3.1rem;border-radius:999px;cursor:pointer;
-    display:inline-flex;align-items:center;justify-content:center;
-    border:1px solid var(--red,#9e0a1f);background:var(--red,#9e0a1f);color:#fff;
-  }
-  .jfc-send[disabled]{opacity:.55;cursor:wait}
-  .jfc-send:focus-visible,.jfc-chip:focus-visible,.jfc-clear:focus-visible,
-  .jfc-close:focus-visible{outline:2px solid var(--red,#9e0a1f);outline-offset:2px}
-  @media (max-width:560px){
-    .jfc-bubble{max-width:88%}
-    .jfc-card{margin-left:0;max-width:100%}
-    .jfc-clear span{display:none}
-    .jfc-clear{padding:.55rem .7rem}
-    .jfc-thread{height:min(52vh,28rem);padding:.85rem .8rem}
-    .jfc-head,.jfc-form{padding-left:.85rem;padding-right:.85rem}
-    .jfc-chips{padding-left:.85rem;padding-right:.85rem}
-  }
-</style>
-<script id="jesus-faith-chat">
-(function () {
-  "use strict";
-  /* Idempotent guard: never build twice, even if appended twice. */
-  if (window.__jesusFaithChat || document.getElementById("msg-panel-faith-chat")) return;
-  window.__jesusFaithChat = true;
-
-  var API = "https://api.jesuschristcanada.com";
-  var LANGS = ["en", "fr", "es", "pt"];
-  var STORE_PREFIX = "jesus-faith-chat:v1:";
-  var MAX_ENTRIES = 80;
-
-  var STR = {
-    title: ["Faith Chat", "Chat de la Foi", "Chat de Fe", "Chat da Fé"],
-    subtitle: [
-      "Ask about God, the Bible, the Gospel and Jesus",
-      "Posez vos questions sur Dieu, la Bible, l'Évangile et Jésus",
-      "Pregunta sobre Dios, la Biblia, el Evangelio y Jesús",
-      "Pergunte sobre Deus, a Bíblia, o Evangelho e Jesus"
-    ],
-    welcome: [
-      "Peace be with you! I am Faith Chat. Ask me about God, the Bible, the Gospel and Jesus — or tap a question below to begin.",
-      "Que la paix soit avec vous ! Je suis le Chat de la Foi. Posez-moi vos questions sur Dieu, la Bible, l'Évangile et Jésus — ou touchez une question ci-dessous pour commencer.",
-      "¡La paz sea contigo! Soy el Chat de Fe. Pregúntame sobre Dios, la Biblia, el Evangelio y Jesús, o toca una pregunta abajo para comenzar.",
-      "A paz seja com você! Eu sou o Chat da Fé. Pergunte-me sobre Deus, a Bíblia, o Evangelho e Jesus — ou toque numa pergunta abaixo para começar."
-    ],
-    privacy: [
-      "Your Faith Chat conversation stays on this device, under your display name. It is not posted anywhere.",
-      "Votre conversation du Chat de la Foi reste sur cet appareil, sous votre nom d'affichage. Elle n'est publiée nulle part.",
-      "Tu conversación del Chat de Fe permanece en este dispositivo, bajo tu nombre visible. No se publica en ningún lugar.",
-      "A sua conversa do Chat da Fé fica neste dispositivo, sob o seu nome de exibição. Não é publicada em lugar nenhum."
-    ],
-    placeholder: [
-      "Ask about God, the Bible, Jesus…",
-      "Posez une question sur Dieu, la Bible, Jésus…",
-      "Pregunta sobre Dios, la Biblia, Jesús…",
-      "Pergunte sobre Deus, a Bíblia, Jesus…"
-    ],
-    send: ["Send", "Envoyer", "Enviar", "Enviar"],
-    typing: [
-      "Faith Chat is typing…",
-      "Chat de la Foi est en train d'écrire…",
-      "Chat de Fe está escribiendo…",
-      "Chat da Fé está digitando…"
-    ],
-    clear: ["Clear chat", "Effacer la conversation", "Borrar la conversación", "Limpar a conversa"],
-    clearConfirm: [
-      "Clear this Faith Chat conversation from this device?",
-      "Effacer cette conversation du Chat de la Foi de cet appareil ?",
-      "¿Borrar esta conversación del Chat de Fe de este dispositivo?",
-      "Limpar esta conversa do Chat da Fé deste dispositivo?"
-    ],
-    close: ["Close Faith Chat", "Fermer le Chat de la Foi", "Cerrar el Chat de Fe", "Fechar o Chat da Fé"],
-    activating: [
-      "Faith Chat is being activated and will answer here very soon. Please try again in a little while. Until then, hold on to this word of Jesus:",
-      "Le Chat de la Foi est en cours d'activation et répondra ici très bientôt. Veuillez réessayer dans un petit moment. En attendant, gardez cette parole de Jésus :",
-      "El Chat de Fe se está activando y responderá aquí muy pronto. Inténtalo de nuevo en un momento. Hasta entonces, guarda esta palabra de Jesús:",
-      "O Chat da Fé está sendo ativado e responderá aqui muito em breve. Tente novamente daqui a pouco. Até lá, guarde esta palavra de Jesus:"
-    ],
-    blocked: [
-      "Faith Chat is kept for what edifies in faith, focused on Jesus. Ask me about God, the Bible, the Gospel, prayer or encouragement instead. God bless you.",
-      "Le Chat de la Foi est réservé à ce qui édifie dans la foi, centré sur Jésus. Posez-moi plutôt une question sur Dieu, la Bible, l'Évangile, la prière ou l'encouragement. Que Dieu vous bénisse.",
-      "El Chat de Fe se guarda para lo que edifica en la fe, centrado en Jesús. Pregúntame sobre Dios, la Biblia, el Evangelio, la oración o el ánimo. Dios te bendiga.",
-      "O Chat da Fé é guardado para o que edifica na fé, focado em Jesus. Pergunte-me sobre Deus, a Bíblia, o Evangelho, oração ou encorajamento. Deus te abençoe."
-    ],
-    verse: ["Bible verse", "Verset biblique", "Versículo bíblico", "Versículo bíblico"],
-    prayer: ["Prayer", "Prière", "Oración", "Oração"],
-    open: ["Open ↗", "Ouvrir ↗", "Abrir ↗", "Abrir ↗"],
-    read: ["Read ↗", "Lire ↗", "Leer ↗", "Ler ↗"],
-    watch: ["Watch ↗", "Regarder ↗", "Ver ↗", "Assistir ↗"],
-    fullscreen: ["Full screen", "Plein écran", "Pantalla completa", "Tela cheia"],
-    video: ["Video", "Vidéo", "Video", "Vídeo"],
-    book: ["Christian book", "Livre chrétien", "Libro cristiano", "Livro cristão"],
-    post: ["Post", "Publication", "Publicación", "Publicação"],
-    starters: [
-      ["Who is Jesus?", "What is the Gospel?", "Help me pray", "Verse for strength"],
-      ["Qui est Jésus ?", "Qu'est-ce que l'Évangile ?", "Aide-moi à prier", "Un verset pour la force"],
-      ["¿Quién es Jesús?", "¿Qué es el Evangelio?", "Ayúdame a orar", "Un versículo para fortalecerme"],
-      ["Quem é Jesus?", "O que é o Evangelho?", "Ajude-me a orar", "Um versículo para força"]
-    ],
-    fallbackVerse: [
-      ["“Jesus saith unto him, I am the way, the truth, and the life: no man cometh unto the Father, but by me.”", "John 14:6 (KJV)"],
-      ["« Jésus lui dit : Je suis le chemin, la vérité, et la vie. Nul ne vient au Père que par moi. »", "Jean 14:6"],
-      ["« Jesús le dice: Yo soy el camino, y la verdad, y la vida; nadie viene al Padre, sino por mí. »", "Juan 14:6"],
-      ["« Disse-lhe Jesus: Eu sou o caminho, e a verdade e a vida; ninguém vem ao Pai, senão por mim. »", "João 14:6"]
-    ]
-  };
-
-  /* Client content rule: never render a card whose title matches these core
-     terms (violence / war / politics / sexually explicit, EN/FR/ES/PT).
-     Matched accent-insensitively on word boundaries, so e.g. "worship"
-     never trips "war". Same core list as the search layer. */
-  var BLOCKED_TERMS = [
-    "violence","violent","war","warfare","murder","killing","weapon","weapons","gun","guns",
-    "bomb","terrorist","terrorism","politics","political","election","elections","politician",
-    "porn","pornography","erotic","nude","nudity","sexual","explicit","xxx",
-    "guerre","meurtre","assassinat","arme","armes","terroriste","politique","pornographie",
-    "erotique","nudite","sexuel","sexuelle","explicite",
-    "violencia","guerra","asesinato","arma","armas","terrorista","politica","eleccion",
-    "elecciones","sexo","pornografia","erotico","desnudo","explicito",
-    "violencia","assassinato","eleicao","eleicoes","pornografia","erotico","nudez","sexual","explicito"
-  ];
-  var BLOCK_RE = new RegExp("\\b(" + BLOCKED_TERMS.join("|") + ")\\b", "i");
-
-  function normalize(s) {
-    return String(s == null ? "" : s).toLowerCase()
-      .normalize("NFD").replace(/[̀-ͯ]/g, "");
-  }
-  function titleBlocked(title) { return BLOCK_RE.test(normalize(title)); }
-  function esc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
-  /* http(s) URLs only — never javascript:, data:, or protocol-relative. */
-  function safeUrl(u) {
-    u = String(u == null ? "" : u).trim();
-    return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : "";
-  }
-  function slice(list) { return Array.prototype.slice.call(list || []); }
-
-  /* Language: the site's own i18n stores jesus-lang and drives #lang-select;
-     fall back to <html lang>, then the browser language, then English. */
-  function currentLang() {
-    var v = null;
-    try { v = window.localStorage.getItem("jesus-lang"); } catch (e) {}
-    if (LANGS.indexOf(v) < 0) {
-      var sel = document.getElementById("lang-select");
-      v = sel ? sel.value : null;
-    }
-    if (LANGS.indexOf(v) < 0) v = (document.documentElement.lang || "").slice(0, 2).toLowerCase();
-    if (LANGS.indexOf(v) < 0) v = (navigator.language || "en").slice(0, 2).toLowerCase();
-    return LANGS.indexOf(v) >= 0 ? v : "en";
-  }
-  var lang = currentLang();
-  function t(key) {
-    var entry = STR[key];
-    if (!entry) return key;
-    return entry[LANGS.indexOf(lang)] || entry[0];
-  }
-
-  /* Display name: the site stores it in localStorage "jesus-display-name"
-     and mirrors it into .js-display-name inputs. */
-  function displayName() {
-    var v = "";
-    try { v = (window.localStorage.getItem("jesus-display-name") || "").trim(); } catch (e) {}
-    if (!v) {
-      var input = document.querySelector(".js-display-name") ||
-                  document.getElementById("msg-name-input");
-      if (input) v = String(input.value || "").trim();
-    }
-    return v.slice(0, 80);
-  }
-
-  /* ---------- Local conversation store (private, per display name) ---------- */
-  var entries = [];
-  var loadedKey = null;
-  function storeKey() {
-    var name = normalize(displayName()).replace(/\s+/g, " ").trim();
-    return STORE_PREFIX + (name || "guest");
-  }
-  function loadEntries() {
-    loadedKey = storeKey();
-    entries = [];
-    try {
-      var raw = window.localStorage.getItem(loadedKey);
-      var parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) {
-        entries = parsed.filter(function (e) {
-          return e && (e.role === "user" || e.role === "bot") &&
-                 typeof e.text === "string" && e.text;
-        }).slice(-MAX_ENTRIES);
-      }
-    } catch (e) { entries = []; }
-  }
-  function saveEntries() {
-    try {
-      window.localStorage.setItem(loadedKey || storeKey(),
-        JSON.stringify(entries.slice(-MAX_ENTRIES)));
-    } catch (e) { /* private mode / quota: chat still works for the session */ }
-  }
-  function reloadIfNameChanged() {
-    if (storeKey() !== loadedKey) {
-      loadEntries(); chipsAreStarters = true; renderAll(); renderChips(starters());
-    }
-  }
-
-  /* ---------- Panel DOM (built once, then placed) ---------- */
-  var CROSS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" ' +
-    'stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">' +
-    '<path d="M12 3v18M7 8.5h10"/></svg>';
-  var CROSS_SM = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" ' +
-    'stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true">' +
-    '<path d="M12 3v18M7 8.5h10"/></svg>';
-
-  var panel = document.createElement("div");
-  panel.className = "msg-panel jfc-panel";
-  panel.id = "msg-panel-faith-chat";
-  panel.setAttribute("role", "tabpanel");
-  panel.setAttribute("aria-labelledby", "msg-tab-faith-chat");
-  panel.hidden = true;
-  panel.innerHTML =
-    '<div class="jfc-shell">' +
-      '<div class="jfc-head">' +
-        '<span class="jfc-avatar" aria-hidden="true">' + CROSS + "</span>" +
-        '<div class="jfc-head-text">' +
-          '<p class="jfc-name" data-jfc="name"></p>' +
-          '<p class="jfc-subtitle" data-jfc="subtitle"></p>' +
-        "</div>" +
-        '<button type="button" class="jfc-clear" data-jfc="clear">' +
-          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
-          'stroke-width="2.1" stroke-linecap="round" aria-hidden="true">' +
-          '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0l-.8 12.2a1 1 0 0 1-1 .8H7.8a1 1 0 0 1-1-.8L6 7"/></svg>' +
-          "<span data-jfc=\"clear-label\"></span></button>" +
-        '<button type="button" class="jfc-close" data-jfc="close" aria-label="">✕</button>' +
-      "</div>" +
-      '<p class="jfc-privacy" data-jfc="privacy"></p>' +
-      '<div class="jfc-thread" data-jfc="thread">' +
-        '<div class="jfc-entries" data-jfc="entries" aria-live="polite"></div>' +
-        '<div class="jfc-typing" data-jfc="typing" hidden>' +
-          '<span class="jfc-mini" aria-hidden="true">' + CROSS_SM + "</span>" +
-          '<span class="jfc-dots" aria-hidden="true"><span></span><span></span><span></span></span>' +
-          '<span data-jfc="typing-label"></span>' +
-        "</div>" +
-      "</div>" +
-      '<div class="jfc-chips" data-jfc="chips"></div>' +
-      '<form class="jfc-form" data-jfc="form">' +
-        '<input class="jfc-input" type="text" data-jfc="input" maxlength="500" ' +
-          'autocomplete="off" enterkeyhint="send">' +
-        '<button class="jfc-send" type="submit" data-jfc="send" aria-label="">' +
-          '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" ' +
-          'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<path d="M21 3L10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8 21 3z"/></svg>' +
-        "</button>" +
-      "</form>" +
-    "</div>";
-
-  function q(sel) { return panel.querySelector(sel); }
-  var threadEl = q('[data-jfc="thread"]');
-  var entriesEl = q('[data-jfc="entries"]');
-  var typingEl = q('[data-jfc="typing"]');
-  var chipsEl = q('[data-jfc="chips"]');
-  var inputEl = q('[data-jfc="input"]');
-  var sendEl = q('[data-jfc="send"]');
-
-  var tabEl = null;      /* injected Faith Chat tab, when the tab bar is found */
-  var fabEl = null;      /* floating fallback button, only when no tab bar */
-  var siteTabs = [];     /* Groups/Teams/DM tabs we found */
-  var placed = false;    /* panel placed inside Messages */
-  var pendingOpen = false;
-  var sending = false;
-  var chipsAreStarters = true;
-
-  function starters() { return STR.starters[LANGS.indexOf(lang)] || STR.starters[0]; }
-
-  function applyStrings() {
-    lang = currentLang();
-    if (tabEl) tabEl.textContent = t("title");
-    if (fabEl) fabEl.querySelector("[data-jfc-fab-label]").textContent = t("title");
-    q('[data-jfc="name"]').textContent = t("title");
-    q('[data-jfc="subtitle"]').textContent = t("subtitle");
-    q('[data-jfc="privacy"]').textContent = t("privacy");
-    q('[data-jfc="clear-label"]').textContent = t("clear");
-    q('[data-jfc="clear"]').setAttribute("aria-label", t("clear"));
-    q('[data-jfc="close"]').setAttribute("aria-label", t("close"));
-    q('[data-jfc="typing-label"]').textContent = t("typing");
-    inputEl.placeholder = t("placeholder");
-    inputEl.setAttribute("aria-label", t("placeholder"));
-    sendEl.setAttribute("aria-label", t("send"));
-    sendEl.title = t("send");
-    if (!entries.length) renderAll();
-    if (chipsAreStarters) renderChips(starters());
-  }
-
-  /* ---------- Rendering ---------- */
-  function scrollThread() {
-    threadEl.scrollTop = threadEl.scrollHeight;
-  }
-  function botRow(html) {
-    return '<div class="jfc-row"><span class="jfc-mini" aria-hidden="true">' +
-      CROSS_SM + '</span><div class="jfc-bubble jfc-bot">' +
-      '<p class="jfc-from">' + esc(t("title")) + "</p>" + html + "</div></div>";
-  }
-  function embedUrl(url) {
-    var m;
-    if ((m = /(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/.exec(url)))
-      return "https://www.youtube.com/embed/" + m[1] + "?rel=0";
-    if ((m = /instagram\.com\/(reel|p)\/([\w-]+)/.exec(url)))
-      return "https://www.instagram.com/" + m[1] + "/" + m[2] + "/embed";
-    if ((m = /tiktok\.com\/@[\w.-]+\/video\/(\d+)/.exec(url)))
-      return "https://www.tiktok.com/embed/v2/" + m[1];
-    if (/facebook\.com\//.test(url))
-      return "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(url);
-    return "";
-  }
-  function cardType(item) {
-    var raw = normalize(item.type || item.kind || item.category || "");
-    if (/video|reel|song|worship|music|podcast|movie|film|documentary/.test(raw)) return "video";
-    if (/book|livre|libro|livro/.test(raw)) return "book";
-    var url = String(item.url || item.media_url || item.link || item.href || "");
-    if (embedUrl(url) || /\.(mp4|webm)(\?|$)/i.test(url)) return "video";
-    return "post";
-  }
-  function cardHtml(item) {
-    var title = String(item.title || item.name || item.heading || "").trim();
-    if (!title || titleBlocked(title)) return "";
-    var desc = String(item.text || item.description || item.snippet ||
-                      item.excerpt || item.summary || "").trim();
-    var url = safeUrl(item.url || item.media_url || item.link || item.href || "");
-    var thumb = safeUrl(item.thumbnail || item.image_url || item.image ||
-                        item.poster || item.cover || "");
-    var type = cardType(item);
-    var source = String(item.platform || item.source || item.author || "").trim();
-    var html = '<article class="jfc-card">';
-    if (type === "video") {
-      var embed = embedUrl(url) || safeUrl(item.embedUrl || item.embed_url || "");
-      html += '<div class="jfc-video">';
-      if (embed) {
-        html += '<iframe src="' + esc(embed) + '" title="' + esc(title) + '" loading="lazy" ' +
-          'allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
-      } else if (/\.(mp4|webm)(\?|$)/i.test(url)) {
-        html += '<video src="' + esc(url) + '" controls playsinline preload="metadata"' +
-          (thumb ? ' poster="' + esc(thumb) + '"' : "") + "></video>";
-      } else if (thumb) {
-        html += '<img src="' + esc(thumb) + '" alt="" loading="lazy">';
-      }
-      html += '<button type="button" class="jfc-fs" data-jfc-fs>' +
-        esc(t("fullscreen")) + "</button></div>";
-    } else if (thumb) {
-      html += '<img class="jfc-thumb" src="' + esc(thumb) + '" alt="" loading="lazy">';
-    }
-    html += '<div class="jfc-kicker">' + esc(t(type)) +
-      (source ? " · " + esc(source) : "") + "</div>";
-    html += "<h3>" + esc(title) + "</h3>";
-    if (desc && normalize(desc) !== normalize(title))
-      html += "<p>" + esc(desc.slice(0, 320)) + "</p>";
-    if (url && !(type === "video" && embedUrl(url))) {
-      var label = type === "book" ? t("read") : (type === "video" ? t("watch") : t("open"));
-      html += '<a class="jfc-link" href="' + esc(url) +
-        '" target="_blank" rel="noopener noreferrer">' + esc(label) + "</a>";
-    }
-    return html + "</article>";
-  }
-  function verseHtml(verse) {
-    if (!verse || !verse.text || titleBlocked(verse.text)) return "";
-    return '<article class="jfc-card"><div class="jfc-kicker">' + esc(t("verse")) +
-      '</div><p class="jfc-verse">' + esc(verse.text) + "</p>" +
-      (verse.reference
-        ? '<p class="jfc-verse-ref">' + esc(verse.reference) +
-          (verse.version ? " (" + esc(verse.version) + ")" : "") + "</p>"
-        : "") + "</article>";
-  }
-  function prayerHtml(prayer) {
-    if (!prayer) return "";
-    return '<article class="jfc-card"><div class="jfc-kicker">' + esc(t("prayer")) +
-      '</div><p class="jfc-prayer-text">' + esc(prayer) + "</p></article>";
-  }
-  function entryHtml(entry) {
-    if (entry.role === "user") {
-      return '<div class="jfc-row jfc-mine"><div class="jfc-bubble jfc-user">' +
-        esc(entry.text) + "</div></div>";
-    }
-    var html = botRow(esc(entry.text));
-    html += verseHtml(entry.verse);
-    html += prayerHtml(entry.prayer);
-    (entry.cards || []).forEach(function (card) { html += cardHtml(card); });
-    return html;
-  }
-  function renderAll() {
-    if (!entries.length) {
-      entriesEl.innerHTML = botRow(esc(t("welcome")));
-    } else {
-      entriesEl.innerHTML = entries.map(entryHtml).join("");
-    }
-    scrollThread();
-  }
-  function renderChips(list) {
-    chipsEl.innerHTML = "";
-    (list || []).slice(0, 4).forEach(function (label) {
-      label = String(label || "").trim().slice(0, 120);
-      if (!label || titleBlocked(label)) return;
-      var c = document.createElement("button");
-      c.type = "button";
-      c.className = "jfc-chip";
-      c.textContent = label;
-      c.setAttribute("data-jfc-chip", label);
-      chipsEl.appendChild(c);
-    });
-  }
-
-  /* ---------- Placement: tab beside Groups/Teams/DM, else floating ---------- */
-  var TAB_TEXT_RE = /\b(group|groupe|grupo|grupos|team|equipe|equipo|equipa|dm|direct|directs|directos|diretas)\b/;
-  function findTabBar() {
-    var bar = document.getElementById("msg-tabs");
-    if (bar) return bar;
-    var section = document.querySelector('[data-page="messages"]') ||
-                  document.getElementById("messages");
-    var scope = section || document;
-    var bars = slice(scope.querySelectorAll('[role="tablist"], .msg-tabs'));
-    for (var i = 0; i < bars.length; i++) {
-      var btns = slice(bars[i].querySelectorAll("button, [role='tab']"));
-      var hits = btns.filter(function (b) {
-        return TAB_TEXT_RE.test(normalize(b.textContent));
-      }).length;
-      if (hits >= 2) return bars[i];
-    }
-    /* Last resort: the parent of matching tab buttons inside Messages. */
-    if (section) {
-      var candidates = slice(section.querySelectorAll("button")).filter(function (b) {
-        return TAB_TEXT_RE.test(normalize(b.textContent)) && b.parentNode;
-      });
-      if (candidates.length >= 2) return candidates[0].parentNode;
-    }
-    return null;
-  }
-  function hideFaith() {
-    panel.hidden = true;
-    if (tabEl) {
-      tabEl.setAttribute("aria-selected", "false");
-      tabEl.tabIndex = -1;
-    }
-  }
-  function openFaith(scroll) {
-    tryPlace();
-    reloadIfNameChanged();
-    applyStrings();
-    if (tabEl) {
-      siteTabs.forEach(function (tab) {
-        tab.setAttribute("aria-selected", "false");
-        tab.tabIndex = -1;
-        var p = document.getElementById(tab.getAttribute("aria-controls") || "");
-        if (p && p !== panel) p.hidden = true;
-      });
-      tabEl.setAttribute("aria-selected", "true");
-      tabEl.tabIndex = 0;
-    }
-    panel.hidden = false;
-    updateFab();
-    renderAll();
-    if (scroll && panel.scrollIntoView) {
-      try { panel.scrollIntoView({ block: "start", behavior: "smooth" }); }
-      catch (e) { panel.scrollIntoView(); }
-    }
-  }
-  function wireSiteTabs() {
-    siteTabs.forEach(function (tab) {
-      if (tab.__jfcWired) return;
-      tab.__jfcWired = true;
-      /* The site's own tab handler shows its panel; ours only steps aside. */
-      tab.addEventListener("click", hideFaith);
-    });
-  }
-  function tryPlace() {
-    if (placed) return true;
-    var bar = findTabBar();
-    if (!bar) return false;
-    siteTabs = slice(bar.querySelectorAll("button, [role='tab']")).filter(function (b) {
-      return b !== tabEl;
-    });
-    if (!tabEl) {
-      tabEl = document.createElement("button");
-      tabEl.type = "button";
-      tabEl.className = "msg-tab jfc-tab";
-      tabEl.id = "msg-tab-faith-chat";
-      tabEl.setAttribute("role", "tab");
-      tabEl.setAttribute("aria-controls", "msg-panel-faith-chat");
-      tabEl.setAttribute("aria-selected", "false");
-      tabEl.setAttribute("data-jfc-tab", "faith-chat");
-      tabEl.tabIndex = -1;
-      tabEl.textContent = t("title");
-      tabEl.addEventListener("click", function () { openFaith(false); });
-    }
-    bar.appendChild(tabEl);
-    if (!bar.__jfcKeys) {
-      bar.__jfcKeys = true;
-      bar.addEventListener("keydown", onTabKeydown, true);
-    }
-    /* Panel goes right after the last existing message panel. */
-    var anchor = null;
-    siteTabs.forEach(function (tab) {
-      var p = document.getElementById(tab.getAttribute("aria-controls") || "");
-      if (p) anchor = p;
-    });
-    panel.classList.remove("jfc-overlay");
-    if (anchor && anchor.parentNode) {
-      anchor.parentNode.insertBefore(panel, anchor.nextSibling);
-    } else if (bar.parentNode) {
-      bar.parentNode.insertBefore(panel, bar.nextSibling);
-    } else {
-      return false;
-    }
-    placed = true;
-    wireSiteTabs();
-    if (fabEl) { fabEl.remove(); fabEl = null; }
-    applyStrings();
-    return true;
-  }
-  /* Arrow-key travel across all four tabs, Faith Chat included. Capture
-     phase so the site's three-tab handler does not also fire. */
-  function onTabKeydown(event) {
-    if (["ArrowRight", "ArrowLeft", "Home", "End"].indexOf(event.key) < 0) return;
-    var bar = tabEl && tabEl.parentNode;
-    if (!bar) return;
-    var tabs = slice(bar.querySelectorAll("button, [role='tab']"));
-    var i = tabs.indexOf(document.activeElement);
-    if (i < 0) return;
-    var next = null;
-    if (event.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
-    else if (event.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
-    else if (event.key === "Home") next = tabs[0];
-    else if (event.key === "End") next = tabs[tabs.length - 1];
-    if (!next) return;
-    event.preventDefault();
-    event.stopPropagation();
-    next.focus();
-    next.click();
-  }
-
-  /* Floating fallback: only when no tab bar can be found, and visible
-     only while the Messages page is showing. */
-  function ensureFab() {
-    if (placed || fabEl) return;
-    panel.classList.add("jfc-overlay");
-    if (!panel.parentNode) document.body.appendChild(panel);
-    fabEl = document.createElement("button");
-    fabEl.type = "button";
-    fabEl.id = "jesus-faith-chat-fab";
-    fabEl.innerHTML = CROSS_SM + '<span data-jfc-fab-label></span>';
-    fabEl.addEventListener("click", function () { openFaith(false); });
-    document.body.appendChild(fabEl);
-    applyStrings();
-    updateFab();
-  }
-  function onMessagesHash() {
-    var h = window.location.hash || "";
-    return h === "#messages" || h === "#faith-chat" || h.indexOf("#faith-chat?") === 0;
-  }
-  function updateFab() {
-    if (!fabEl) return;
-    fabEl.hidden = !onMessagesHash() || !panel.hidden;
-  }
-
-  /* ---------- Ask / answer ---------- */
-  function historyForApi() {
-    return entries.filter(function (e) { return !e.fallback; })
-      .slice(-8)
-      .map(function (e) {
-        return {
-          role: e.role === "user" ? "user" : "assistant",
-          content: String(e.text || "").slice(0, 500)
-        };
-      });
-  }
-  function sanitizeCard(item) {
-    if (!item || typeof item !== "object") return null;
-    var title = String(item.title || item.name || item.heading || "").trim();
-    if (!title || titleBlocked(title)) return null;
-    return {
-      type: String(item.type || item.kind || "post").slice(0, 24),
-      title: title.slice(0, 200),
-      text: String(item.text || item.description || item.snippet ||
-                   item.excerpt || item.summary || "").slice(0, 400),
-      url: safeUrl(item.url || item.media_url || item.link || item.href || ""),
-      thumbnail: safeUrl(item.thumbnail || item.image_url || item.image ||
-                         item.poster || item.cover || ""),
-      platform: String(item.platform || item.source || "").slice(0, 40),
-      author: String(item.author || "").slice(0, 80),
-      category: String(item.category || "").slice(0, 40)
-    };
-  }
-  function asArray(data, keys) {
-    if (Array.isArray(data)) return data;
-    if (!data || typeof data !== "object") return [];
-    for (var i = 0; i < keys.length; i++) {
-      if (Array.isArray(data[keys[i]])) return data[keys[i]];
-    }
-    return [];
-  }
-  function botEntryFrom(data) {
-    var answer = String(data.answer || data.message || data.encouragement ||
-                        data.text || data.reply || "").trim();
-    var verse = null;
-    var rawVerse = data.verse ||
-      (Array.isArray(data.verses) && data.verses.length ? data.verses[0] : null);
-    if (typeof rawVerse === "string" && rawVerse) {
-      verse = { text: rawVerse, reference: data.verseReference || data.verseRef || "" };
-    } else if (rawVerse && typeof rawVerse === "object" && rawVerse.text) {
-      verse = {
-        text: String(rawVerse.text).slice(0, 600),
-        reference: String(rawVerse.reference || rawVerse.ref || "").slice(0, 80),
-        version: String(rawVerse.version || "").slice(0, 24)
-      };
-    }
-    var prayer = "";
-    if (typeof data.prayer_suggestion === "string") prayer = data.prayer_suggestion;
-    else if (typeof data.prayer === "string") prayer = data.prayer;
-    else if (data.prayer && typeof data.prayer.text === "string") prayer = data.prayer.text;
-
-    var found = asArray(data, ["cards", "results", "content", "items", "found"])
-      .concat(asArray(data, ["videos"]), asArray(data, ["books"]),
-              asArray(data, ["posts"]));
-    var seen = {}, cards = [];
-    found.forEach(function (item) {
-      if (!item || typeof item !== "object") return;
-      var type = normalize(item.type || item.kind || "");
-      if (type === "verse") {
-        /* The API repeats the verse as a card; show it once, as the
-           verse card (promote it if no verse field arrived). */
-        if (!verse && item.text) {
-          verse = { text: String(item.text).slice(0, 600),
-                    reference: String(item.title || "").slice(0, 80) };
+        function verseCardHtml(verse) {
+          if (!verse || !verse.text || titleBlocked(verse.text)) return "";
+          return '<article class="found-card"><div class="found-kicker">' + esc(T("verseLabel")) +
+            '</div><p class="verse-text">' + esc(verse.text) + "</p>" +
+            (verse.reference
+              ? '<p class="verse-ref">' + esc(verse.reference) +
+                (verse.version ? " (" + esc(verse.version) + ")" : "") + "</p>"
+              : "") + "</article>";
         }
-        return;
-      }
-      var card = sanitizeCard(item);
-      if (!card) return;
-      var key = card.url || normalize(card.title);
-      if (seen[key]) return;
-      seen[key] = true;
-      if (cards.length < 6) cards.push(card);
-    });
+        function prayerCardHtml(prayer) {
+          if (!prayer) return "";
+          return '<article class="found-card"><div class="found-kicker">' + esc(T("prayerLabel")) +
+            '</div><p class="prayer-text">' + esc(prayer) + "</p></article>";
+        }
+        /* Normalise an /api/assistant answer: encouragement text, verse,
+           prayer, found content cards and follow-up suggestions. */
+        function parseAssistant(data) {
+          var answer = String(data.answer || data.message || data.encouragement ||
+                              data.text || data.reply || "").trim();
+          var verse = null;
+          var rawVerse = data.verse ||
+            (Array.isArray(data.verses) && data.verses.length ? data.verses[0] : null);
+          if (typeof rawVerse === "string" && rawVerse) {
+            verse = { text: rawVerse, reference: data.verseReference || data.verseRef || "" };
+          } else if (rawVerse && typeof rawVerse === "object" && rawVerse.text) {
+            verse = {
+              text: String(rawVerse.text).slice(0, 600),
+              reference: String(rawVerse.reference || rawVerse.ref || "").slice(0, 80),
+              version: String(rawVerse.version || "").slice(0, 24)
+            };
+          }
+          var prayer = "";
+          if (typeof data.prayer_suggestion === "string") prayer = data.prayer_suggestion;
+          else if (typeof data.prayer === "string") prayer = data.prayer;
+          else if (data.prayer && typeof data.prayer.text === "string") prayer = data.prayer.text;
+          var found = asArray(data, ["cards", "results", "content", "items", "found"])
+            .concat(asArray(data, ["videos"]), asArray(data, ["books"]), asArray(data, ["posts"]));
+          var seen = {}, cards = [];
+          found.forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+            if (normalize(item.type || item.kind || "") === "verse") {
+              if (!verse && item.text) {
+                verse = { text: String(item.text).slice(0, 600),
+                          reference: String(item.title || "").slice(0, 80) };
+              }
+              return;
+            }
+            var title = String(item.title || item.name || item.heading || "").trim();
+            if (!title || titleBlocked(title)) return;
+            var key = safeUrl(item.url || item.media_url || "") || normalize(title);
+            if (seen[key]) return;
+            seen[key] = true;
+            if (cards.length < 6) cards.push({
+              type: String(item.type || item.kind || "post").slice(0, 24),
+              title: title.slice(0, 200),
+              text: String(item.text || item.description || item.snippet ||
+                           item.excerpt || item.summary || "").slice(0, 400),
+              url: safeUrl(item.url || item.media_url || item.link || item.href || ""),
+              thumbnail: safeUrl(item.thumbnail || item.image_url || item.image ||
+                                 item.poster || item.cover || ""),
+              platform: String(item.platform || item.source || "").slice(0, 40),
+              author: String(item.author || "").slice(0, 80),
+              category: String(item.category || "").slice(0, 40)
+            });
+          });
+          var suggestions = asArray(data, ["suggestions", "followUps", "follow_ups"])
+            .map(function (s) {
+              return typeof s === "string" ? s :
+                String((s && (s.label || s.text || s.question)) || "");
+            })
+            .map(function (s) { return s.trim().slice(0, 120); })
+            .filter(function (s) { return s && !titleBlocked(s); })
+            .slice(0, 4);
+          return {
+            answer: answer.slice(0, 4000), verse: verse,
+            prayer: prayer ? prayer.slice(0, 1500) : "",
+            cards: cards, suggestions: suggestions
+          };
+        }
+        function assistantHasContent(data) {
+          return !!(data && (data.answer || data.message || data.encouragement ||
+            data.verse || (Array.isArray(data.verses) && data.verses.length) ||
+            data.prayer || data.prayer_suggestion ||
+            (Array.isArray(data.cards) && data.cards.length) ||
+            (Array.isArray(data.results) && data.results.length) ||
+            (Array.isArray(data.content) && data.content.length)));
+        }
+        function askAssistant(question, history) {
+          var body = { question: question, language: lang(), history: history || [] };
+          var name = displayName();
+          if (name) body.name = name;
+          return fetchJson(API + "/api/assistant", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          }, 20000);
+        }
 
-    var suggestions = asArray(data, ["suggestions", "followUps", "follow_ups"])
-      .map(function (s) {
-        return typeof s === "string" ? s :
-          String((s && (s.label || s.text || s.question)) || "");
-      })
-      .map(function (s) { return s.trim().slice(0, 120); })
-      .filter(function (s) { return s && !titleBlocked(s); })
-      .slice(0, 4);
+        /* ---------- Search page: Search / Ask AI assistant tabs ---------- */
+        var searchInput = $("search-input"), askInput = $("ask-input");
+        var searchOut = $("search-out"), askChat = $("ask-chat");
+        var searchTabs = Array.prototype.slice.call(document.querySelectorAll("[data-search-tab]"));
+        function selectSearchTab(name, focus) {
+          searchTabs.forEach(function (tab) {
+            var selected = tab.getAttribute("data-search-tab") === name;
+            tab.setAttribute("aria-selected", selected ? "true" : "false");
+            tab.tabIndex = selected ? 0 : -1;
+            var panel = $(tab.getAttribute("aria-controls"));
+            if (panel) panel.hidden = !selected;
+            if (selected && focus) tab.focus();
+          });
+        }
+        searchTabs.forEach(function (tab, i) {
+          tab.addEventListener("click", function () {
+            selectSearchTab(tab.getAttribute("data-search-tab"), false);
+            (tab.getAttribute("data-search-tab") === "ask" ? askInput : searchInput).focus();
+          });
+          tab.addEventListener("keydown", function (event) {
+            var next = null;
+            if (event.key === "ArrowRight") next = searchTabs[(i + 1) % searchTabs.length];
+            else if (event.key === "ArrowLeft") next = searchTabs[(i + searchTabs.length - 1) % searchTabs.length];
+            else if (event.key === "Home") next = searchTabs[0];
+            else if (event.key === "End") next = searchTabs[searchTabs.length - 1];
+            if (next) { event.preventDefault(); selectSearchTab(next.getAttribute("data-search-tab"), true); }
+          });
+        });
 
-    return {
-      entry: {
-        role: "bot",
-        text: answer.slice(0, 4000),
-        verse: verse,
-        prayer: prayer ? prayer.slice(0, 1500) : "",
-        cards: cards,
-        ts: Date.now()
-      },
-      suggestions: suggestions
-    };
-  }
-  function fallbackEntry() {
-    var fv = STR.fallbackVerse[LANGS.indexOf(lang)] || STR.fallbackVerse[0];
-    return {
-      role: "bot",
-      text: t("activating"),
-      verse: { text: fv[0], reference: fv[1] },
-      prayer: "",
-      cards: [],
-      fallback: true,
-      ts: Date.now()
-    };
-  }
-  function finishSend(entry, suggestions) {
-    sending = false;
-    sendEl.disabled = false;
-    typingEl.hidden = true;
-    entries.push(entry);
-    entries = entries.slice(-MAX_ENTRIES);
-    saveEntries();
-    renderAll();
-    if (suggestions && suggestions.length) {
-      chipsAreStarters = false;
-      renderChips(suggestions);
-    }
-    scrollThread();
-  }
-  function sendQuestion(question) {
-    question = String(question || "").trim().slice(0, 500);
-    if (!question || sending) return;
-    reloadIfNameChanged();
-    lang = currentLang();
-    var history = historyForApi();
-    entries.push({ role: "user", text: question, ts: Date.now() });
-    entries = entries.slice(-MAX_ENTRIES);
-    saveEntries();
-    renderAll();
-    inputEl.value = "";
-    sending = true;
-    sendEl.disabled = true;
-    typingEl.hidden = false;
-    q('[data-jfc="typing-label"]').textContent = t("typing");
-    scrollThread();
+        /* Local search over the page's own blog/verse/post cards. */
+        function localSearch(query) {
+          var terms = normalize(query).split(/\s+/).filter(Boolean);
+          if (!terms.length) return [];
+          var seen = {}, out = [];
+          document.querySelectorAll(
+            "main article, main .blog-post, main .prayer-card, main .book-card, main .deep-card, main .card.roomy"
+          ).forEach(function (node) {
+            if (out.length >= 12) return;
+            if (node.closest && node.closest("#search, #msg-panel-faith-chat")) return;
+            var head = node.querySelector("h1,h2,h3,h4");
+            var title = head ? head.textContent.trim() : "";
+            var text = (node.textContent || "").replace(/\s+/g, " ").trim();
+            if (!title || titleBlocked(title)) return;
+            var hay = normalize(title + " " + text);
+            if (!terms.every(function (term) { return hay.indexOf(term) >= 0; })) return;
+            var key = normalize(title);
+            if (seen[key]) return;
+            seen[key] = true;
+            var page = node.closest ? node.closest("[data-page]") : null;
+            var snippetNode = node.querySelector("p, blockquote");
+            out.push({
+              title: title,
+              description: snippetNode ?
+                snippetNode.textContent.replace(/\s+/g, " ").trim().slice(0, 240) : "",
+              url: page ? "#" + page.getAttribute("data-page") : "#feed",
+              source: T("onThisSite"),
+              type: "post"
+            });
+          });
+          return out;
+        }
 
-    var body = { question: question, language: lang, history: history };
-    var name = displayName();
-    if (name) body.name = name;
+        var searchSeq = 0;
+        function runSearch(query) {
+          query = String(query || "").trim();
+          if (!query) return;
+          var seq = ++searchSeq;
+          if (titleBlocked(query)) {
+            searchOut.innerHTML = '<p class="search-status is-gentle">' + esc(T("searchBlocked")) + "</p>";
+            return;
+          }
+          var go = $("search-go");
+          go.disabled = true;
+          searchOut.innerHTML = '<p class="search-status">' + esc(T("searchingNow")) + "</p>";
+          var local = localSearch(query);
+          fetchJson(API + "/api/search?q=" + encodeURIComponent(query) +
+                    "&language=" + encodeURIComponent(lang()))
+            .then(function (r) {
+              if (seq !== searchSeq) return;
+              go.disabled = false;
+              if (isBlockedResponse(r)) {
+                searchOut.innerHTML = '<p class="search-status is-gentle">' +
+                  esc(T("searchBlocked")) + "</p>";
+                return;
+              }
+              /* /api/search groups results: {posts, books, portfolios,
+                 churches, prayers, community} — flatten every group. */
+              var remote = [];
+              var grouped = r.data && r.data.results;
+              if (Array.isArray(grouped)) remote = grouped;
+              else if (grouped && typeof grouped === "object") {
+                ["posts", "books", "videos", "portfolios", "churches", "prayers", "community"]
+                  .forEach(function (key) {
+                    if (Array.isArray(grouped[key])) remote = remote.concat(grouped[key]);
+                  });
+              }
+              if (!remote.length)
+                remote = asArray(r.data, ["items", "content", "posts", "videos", "books"]);
+              remote = remote.slice(0, 24);
+              var cards = cardsHtml(remote.concat(local));
+              searchOut.innerHTML = cards.length
+                ? '<div class="found-results">' + cards.join("") + "</div>"
+                : '<p class="search-status">' + esc(T("searchNoResults")) + "</p>";
+            })
+            .catch(function () {
+              if (seq !== searchSeq) return;
+              go.disabled = false;
+              var cards = cardsHtml(local);
+              searchOut.innerHTML = '<p class="search-status">' + esc(T("searchActivating")) + "</p>" +
+                (cards.length ? '<div class="found-results">' + cards.join("") + "</div>"
+                              : '<p class="search-status">' + esc(T("searchNoResults")) + "</p>");
+            });
+        }
+        $("search-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          runSearch(searchInput.value);
+        });
 
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
-    fetch(API + "/api/assistant", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: ctrl ? ctrl.signal : undefined
-    }).then(function (res) {
-      if (timer) clearTimeout(timer);
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data || {} };
-      });
-    }).then(function (r) {
-      var data = r.data;
-      if (data && data.blocked === true) {
-        var refused = botEntryFrom(data);
-        if (!refused.entry.text) refused.entry.text = t("blocked");
-        refused.entry.verse = null;
-        refused.entry.prayer = "";
-        refused.entry.cards = [];
-        finishSend(refused.entry, refused.suggestions);
-        return;
-      }
-      var hasContent = data && (data.answer || data.message || data.encouragement ||
-        data.verse || (Array.isArray(data.verses) && data.verses.length) ||
-        data.prayer || data.prayer_suggestion ||
-        (Array.isArray(data.cards) && data.cards.length));
-      if (!r.ok || !hasContent) {
-        /* API not redeployed yet (404), rate-limited, or empty: honest
-           gentle fallback with John 14:6, never a fake answer. */
-        finishSend(fallbackEntry(), null);
-        return;
-      }
-      var built = botEntryFrom(data);
-      if (!built.entry.text && !built.entry.verse && !built.entry.cards.length) {
-        finishSend(fallbackEntry(), null);
-        return;
-      }
-      finishSend(built.entry, built.suggestions);
-    }).catch(function () {
-      if (timer) clearTimeout(timer);
-      finishSend(fallbackEntry(), null);
-    });
-  }
+        /* Ask AI assistant tab */
+        var askHistory = [];
+        function addAskBubble(text, who) {
+          var b = document.createElement("div");
+          b.className = "ask-bubble " + (who === "user" ? "is-user" : "is-assistant");
+          b.textContent = text;
+          askChat.appendChild(b);
+          return b;
+        }
+        function renderAskAnswer(parsed) {
+          if (parsed.answer) addAskBubble(parsed.answer, "assistant");
+          var extra = verseCardHtml(parsed.verse) + prayerCardHtml(parsed.prayer);
+          if (extra) {
+            var wrap = document.createElement("div");
+            wrap.className = "found-results";
+            wrap.innerHTML = extra;
+            askChat.appendChild(wrap);
+          }
+          var cards = cardsHtml(parsed.cards);
+          if (cards.length) {
+            var group = document.createElement("div");
+            group.innerHTML = '<h3 class="found-group-title">' + esc(T("foundForYou")) + "</h3>" +
+              '<div class="found-results">' + cards.join("") + "</div>";
+            askChat.appendChild(group);
+          }
+        }
+        function askFallback() {
+          addAskBubble(T("assistantActivating"), "assistant");
+          var wrap = document.createElement("div");
+          wrap.className = "found-results";
+          wrap.innerHTML = verseCardHtml({
+            text: T("searchFallbackVerse"), reference: T("searchFallbackRef")
+          });
+          askChat.appendChild(wrap);
+        }
+        var askSeq = 0;
+        function submitAsk() {
+          var question = askInput.value.trim();
+          if (!question) return;
+          var seq = ++askSeq;
+          addAskBubble(question, "user");
+          askInput.value = "";
+          if (titleBlocked(question)) {
+            addAskBubble(T("searchBlocked"), "assistant");
+            return;
+          }
+          var go = $("ask-go");
+          go.disabled = true;
+          var pending = addAskBubble(T("assistantThinking"), "assistant");
+          askAssistant(question, askHistory.slice(-8)).then(function (r) {
+            if (seq !== askSeq) return;
+            go.disabled = false;
+            pending.remove();
+            if (isBlockedResponse(r)) { addAskBubble(T("searchBlocked"), "assistant"); return; }
+            if (!r.ok || !assistantHasContent(r.data)) { askFallback(); return; }
+            var parsed = parseAssistant(r.data);
+            if (!parsed.answer && !parsed.verse && !parsed.cards.length) { askFallback(); return; }
+            askHistory.push({ role: "user", content: question.slice(0, 500) });
+            if (parsed.answer)
+              askHistory.push({ role: "assistant", content: parsed.answer.slice(0, 500) });
+            renderAskAnswer(parsed);
+          }).catch(function () {
+            if (seq !== askSeq) return;
+            go.disabled = false;
+            pending.remove();
+            askFallback();
+          });
+        }
+        $("ask-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          submitAsk();
+        });
+        function renderAskChips() {
+          var chips = $("ask-chips");
+          chips.innerHTML = "";
+          ["askChip1", "askChip2", "askChip3"].forEach(function (key) {
+            var c = document.createElement("button");
+            c.type = "button";
+            c.className = "chat-chip";
+            c.textContent = T(key);
+            c.addEventListener("click", function () { askInput.value = T(key); submitAsk(); });
+            chips.appendChild(c);
+          });
+        }
 
-  q('[data-jfc="form"]').addEventListener("submit", function (e) {
-    e.preventDefault();
-    sendQuestion(inputEl.value);
-  });
-  panel.addEventListener("click", function (e) {
-    var chip = e.target.closest ? e.target.closest("[data-jfc-chip]") : null;
-    if (chip) { sendQuestion(chip.getAttribute("data-jfc-chip")); return; }
-    var fs = e.target.closest ? e.target.closest("[data-jfc-fs]") : null;
-    if (fs) {
-      var frame = fs.closest(".jfc-video");
-      if (frame) {
-        var req = frame.requestFullscreen || frame.webkitRequestFullscreen;
-        if (req) { try { req.call(frame); } catch (err) {} }
-      }
-    }
-  });
-  q('[data-jfc="clear"]').addEventListener("click", function () {
-    if (!window.confirm(t("clearConfirm"))) return;
-    entries = [];
-    try { window.localStorage.removeItem(loadedKey || storeKey()); } catch (e) {}
-    chipsAreStarters = true;
-    renderAll();
-    renderChips(starters());
-  });
-  q('[data-jfc="close"]').addEventListener("click", function () {
-    hideFaith();
-    updateFab();
-  });
+        /* ---------- Faith Chat (Messages tab) ---------- */
+        var STORE_PREFIX = "jesus-faith-chat:v1:";
+        var MAX_ENTRIES = 80;
+        var faithEntries = [], faithLoadedKey = null;
+        var faithSending = false, faithChipsAreStarters = true;
+        var faithThread = $("faith-thread"), faithEntriesEl = $("faith-entries");
+        var faithTyping = $("faith-typing"), faithChips = $("faith-chips");
+        var faithInput = $("faith-input"), faithSend = $("faith-send");
+        var CROSS_SM = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" ' +
+          'stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true">' +
+          '<path d="M12 3v18M7 8.5h10"/></svg>';
+        function faithStoreKey() {
+          var name = normalize(displayName()).replace(/\s+/g, " ").trim();
+          return STORE_PREFIX + (name || "guest");
+        }
+        function loadFaithEntries() {
+          faithLoadedKey = faithStoreKey();
+          faithEntries = [];
+          try {
+            var parsed = JSON.parse(window.localStorage.getItem(faithLoadedKey) || "[]");
+            if (Array.isArray(parsed)) {
+              faithEntries = parsed.filter(function (e) {
+                return e && (e.role === "user" || e.role === "bot") &&
+                       typeof e.text === "string" && e.text;
+              }).slice(-MAX_ENTRIES);
+            }
+          } catch (e) { faithEntries = []; }
+        }
+        function saveFaithEntries() {
+          try {
+            window.localStorage.setItem(faithLoadedKey || faithStoreKey(),
+              JSON.stringify(faithEntries.slice(-MAX_ENTRIES)));
+          } catch (e) { /* private mode / quota: chat still works for the session */ }
+        }
+        function reloadFaithIfNameChanged() {
+          if (faithStoreKey() !== faithLoadedKey) {
+            loadFaithEntries();
+            faithChipsAreStarters = true;
+            renderFaith();
+            renderFaithChips(starters());
+          }
+        }
+        function starters() {
+          return [T("faithStarter1"), T("faithStarter2"), T("faithStarter3"), T("faithStarter4")];
+        }
+        function scrollFaith() { faithThread.scrollTop = faithThread.scrollHeight; }
+        function faithBotRow(html) {
+          return '<div class="faith-row"><span class="faith-mini" aria-hidden="true">' +
+            CROSS_SM + '</span><div class="faith-bubble is-bot">' +
+            '<p class="faith-from">' + esc(T("msgTabFaith")) + "</p>" + html + "</div></div>";
+        }
+        function faithEntryHtml(entry) {
+          if (entry.role === "user") {
+            return '<div class="faith-row is-mine"><div class="faith-bubble is-user">' +
+              esc(entry.text) + "</div></div>";
+          }
+          var html = faithBotRow(esc(entry.text));
+          html += verseCardHtml(entry.verse);
+          html += prayerCardHtml(entry.prayer);
+          (entry.cards || []).forEach(function (card) { html += cardHtml(card); });
+          return html;
+        }
+        function renderFaith() {
+          faithEntriesEl.innerHTML = faithEntries.length
+            ? faithEntries.map(faithEntryHtml).join("")
+            : faithBotRow(esc(T("faithWelcome")));
+          scrollFaith();
+        }
+        function renderFaithChips(list) {
+          faithChips.innerHTML = "";
+          (list || []).slice(0, 4).forEach(function (label) {
+            label = String(label || "").trim().slice(0, 120);
+            if (!label || titleBlocked(label)) return;
+            var c = document.createElement("button");
+            c.type = "button";
+            c.className = "chat-chip";
+            c.textContent = label;
+            c.setAttribute("data-faith-chip", label);
+            faithChips.appendChild(c);
+          });
+        }
+        function faithHistory() {
+          return faithEntries.filter(function (e) { return !e.fallback; })
+            .slice(-8)
+            .map(function (e) {
+              return {
+                role: e.role === "user" ? "user" : "assistant",
+                content: String(e.text || "").slice(0, 500)
+              };
+            });
+        }
+        function finishFaith(entry, suggestions) {
+          faithSending = false;
+          faithSend.disabled = false;
+          faithTyping.hidden = true;
+          faithEntries.push(entry);
+          faithEntries = faithEntries.slice(-MAX_ENTRIES);
+          saveFaithEntries();
+          renderFaith();
+          if (suggestions && suggestions.length) {
+            faithChipsAreStarters = false;
+            renderFaithChips(suggestions);
+          }
+          scrollFaith();
+        }
+        function faithFallbackEntry() {
+          return {
+            role: "bot", text: T("faithActivating"),
+            verse: { text: T("faithFallbackVerse"), reference: T("faithFallbackRef") },
+            prayer: "", cards: [], fallback: true, ts: Date.now()
+          };
+        }
+        function sendFaith(question) {
+          question = String(question || "").trim().slice(0, 500);
+          if (!question || faithSending) return;
+          reloadFaithIfNameChanged();
+          var history = faithHistory();
+          faithEntries.push({ role: "user", text: question, ts: Date.now() });
+          faithEntries = faithEntries.slice(-MAX_ENTRIES);
+          saveFaithEntries();
+          renderFaith();
+          faithInput.value = "";
+          if (titleBlocked(question)) {
+            finishFaith({ role: "bot", text: T("faithBlocked"), verse: null,
+                          prayer: "", cards: [], ts: Date.now() }, null);
+            return;
+          }
+          faithSending = true;
+          faithSend.disabled = true;
+          faithTyping.hidden = false;
+          scrollFaith();
+          askAssistant(question, history).then(function (r) {
+            if (r.data && r.data.blocked === true) {
+              var refused = parseAssistant(r.data);
+              finishFaith({ role: "bot", text: refused.answer || T("faithBlocked"),
+                            verse: null, prayer: "", cards: [], ts: Date.now() },
+                          refused.suggestions);
+              return;
+            }
+            if (!r.ok || !assistantHasContent(r.data)) {
+              finishFaith(faithFallbackEntry(), null);
+              return;
+            }
+            var parsed = parseAssistant(r.data);
+            if (!parsed.answer && !parsed.verse && !parsed.cards.length) {
+              finishFaith(faithFallbackEntry(), null);
+              return;
+            }
+            finishFaith({ role: "bot", text: parsed.answer, verse: parsed.verse,
+                          prayer: parsed.prayer, cards: parsed.cards, ts: Date.now() },
+                        parsed.suggestions);
+          }).catch(function () {
+            finishFaith(faithFallbackEntry(), null);
+          });
+        }
+        $("faith-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          sendFaith(faithInput.value);
+        });
+        faithChips.addEventListener("click", function (e) {
+          var chip = e.target.closest ? e.target.closest("[data-faith-chip]") : null;
+          if (chip) sendFaith(chip.getAttribute("data-faith-chip"));
+        });
+        /* Clear: two taps (no confirm dialog in the app shell). */
+        var clearBtn = $("faith-clear"), clearLabel = $("faith-clear-label");
+        var clearArmed = false, clearTimer = null;
+        function disarmClear() {
+          clearArmed = false;
+          clearBtn.classList.remove("is-sure");
+          clearLabel.textContent = T("faithClear");
+          if (clearTimer) { clearTimeout(clearTimer); clearTimer = null; }
+        }
+        clearBtn.addEventListener("click", function () {
+          if (!clearArmed) {
+            clearArmed = true;
+            clearBtn.classList.add("is-sure");
+            clearLabel.textContent = T("faithClearSure");
+            clearTimer = setTimeout(disarmClear, 4000);
+            return;
+          }
+          disarmClear();
+          faithEntries = [];
+          try { window.localStorage.removeItem(faithLoadedKey || faithStoreKey()); } catch (e) {}
+          faithChipsAreStarters = true;
+          renderFaith();
+          renderFaithChips(starters());
+        });
+        /* Opening the tab: fresh name check, welcome/conversation, scroll. */
+        var faithTab = $("msg-tab-faith-chat");
+        function openFaith() {
+          reloadFaithIfNameChanged();
+          renderFaith();
+          scrollFaith();
+        }
+        if (faithTab) faithTab.addEventListener("click", openFaith);
+        document.addEventListener("change", function (e) {
+          if (e.target && e.target.classList &&
+              e.target.classList.contains("js-display-name")) {
+            setTimeout(reloadFaithIfNameChanged, 50);
+          }
+        });
+        var nameForm = $("msg-name-form");
+        if (nameForm) nameForm.addEventListener("submit", function () {
+          setTimeout(reloadFaithIfNameChanged, 50);
+        });
+        window.addEventListener("storage", function (e) {
+          if (e.key === "jesus-display-name") reloadFaithIfNameChanged();
+        });
 
-  /* Display-name changes switch to that name's own conversation. */
-  document.addEventListener("change", function (e) {
-    if (e.target && e.target.classList &&
-        e.target.classList.contains("js-display-name")) {
-      setTimeout(reloadIfNameChanged, 50);
-    }
-  });
-  var nameForm = document.getElementById("msg-name-form");
-  if (nameForm) nameForm.addEventListener("submit", function () {
-    setTimeout(reloadIfNameChanged, 50);
-  });
-  window.addEventListener("storage", function (e) {
-    if (e.key === "jesus-display-name") reloadIfNameChanged();
-    if (e.key === "jesus-lang") applyStrings();
-  });
+        /* ---------- Paint labels, language changes, deep links ---------- */
+        function paint() {
+          var note = $("search-note");
+          if (note) {
+            var parts = T("searchNote").split(". ");
+            note.innerHTML = "<strong>" + esc(parts[0]) + ".</strong> " +
+              esc(parts.slice(1).join(". "));
+          }
+          var btn = $("search-btn");
+          if (btn) btn.setAttribute("aria-label", T("search"));
+          searchInput.setAttribute("aria-label", T("phSearch"));
+          askInput.setAttribute("aria-label", T("phAsk"));
+          faithInput.setAttribute("aria-label", T("phFaith"));
+          faithSend.setAttribute("aria-label", T("faithSend"));
+          faithSend.title = T("faithSend");
+          clearBtn.setAttribute("aria-label", T("faithClear"));
+          clearLabel.textContent = clearArmed ? T("faithClearSure") : T("faithClear");
+          renderAskChips();
+          if (faithChipsAreStarters) renderFaithChips(starters());
+          renderFaith();
+        }
+        document.addEventListener("jesus-lang", paint);
 
-  /* Language changes: site event, selector, and <html lang>. */
-  document.addEventListener("jesus-lang", applyStrings);
-  var langSelect = document.getElementById("lang-select");
-  if (langSelect) langSelect.addEventListener("change", function () {
-    setTimeout(applyStrings, 0);
-  });
-  if (window.MutationObserver) {
-    new MutationObserver(function () {
-      if (currentLang() !== lang) applyStrings();
-    }).observe(document.documentElement,
-      { attributes: true, attributeFilter: ["lang"] });
-  }
+        function onHash() {
+          var hash = window.location.hash || "";
+          if (hash === "#faith-chat" || hash.indexOf("#faith-chat?") === 0) {
+            /* Router already shows Messages; select the Faith Chat tab. */
+            if (faithTab) faithTab.click();
+            var panel = $("msg-panel-faith-chat");
+            if (panel && panel.scrollIntoView) {
+              setTimeout(function () {
+                try { panel.scrollIntoView({ block: "start", behavior: "smooth" }); }
+                catch (e) { panel.scrollIntoView(); }
+              }, 60);
+            }
+          } else if (hash === "#search" || hash.indexOf("#search?") === 0) {
+            var m = /[?&]q=([^&]+)/.exec(hash);
+            if (m) {
+              var query = decodeURIComponent(m[1].replace(/\+/g, " "));
+              if (query && searchInput.value !== query) {
+                selectSearchTab("search", false);
+                searchInput.value = query;
+                runSearch(query);
+              }
+            }
+            setTimeout(function () {
+              try { searchInput.focus({ preventScroll: true }); }
+              catch (e) { searchInput.focus(); }
+            }, 60);
+          }
+        }
+        window.addEventListener("hashchange", onHash);
 
-  /* ---------- Routing: #faith-chat deep link, #messages fallback ---------- */
-  function isFaithHash() {
-    var h = window.location.hash || "";
-    return h === "#faith-chat" || h.indexOf("#faith-chat?") === 0;
-  }
-  function onHash() {
-    if (isFaithHash()) {
-      pendingOpen = true;
-      /* The site router sends unknown hashes to Feed; normalise to
-         #messages (which shows Messages) and open Faith Chat there. */
-      window.location.hash = "messages";
-      return;
-    }
-    if (pendingOpen && (window.location.hash || "") === "#messages") {
-      pendingOpen = false;
-      setTimeout(function () { openFaith(true); }, 30);
-    }
-    if (!placed) { tryPlace(); if (!placed) ensureFab(); }
-    updateFab();
-  }
-  window.addEventListener("hashchange", onHash);
-
-  /* ---------- Boot ---------- */
-  loadEntries();
-  renderAll();
-  renderChips(starters());
-  if (!tryPlace()) ensureFab();
-  applyStrings();
-  /* The Messages DOM is static, but retry briefly in case another layer
-     or a late render rebuilds it; stop as soon as the tab is placed. */
-  var attempts = 0;
-  var retry = setInterval(function () {
-    attempts++;
-    if (placed || attempts > 10) { clearInterval(retry); return; }
-    if (tryPlace()) clearInterval(retry);
-  }, 500);
-  if (isFaithHash()) onHash();
-  else updateFab();
-})();
-</script>
-
-</body>
+        /* ---------- Boot ---------- */
+        loadFaithEntries();
+        paint();
+        onHash();
+      })();
+    </script>
+  </body>
 </html>
