@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const express = require('express');
+const discovery = require('./discovery');
 
 const TIERS = {
   bronze: { label: 'Bronze', amountCents: 195 },
@@ -889,6 +890,113 @@ function createApp(db) {
     })
   );
 
+
+  // ---- Discovery engine (Christian content from trusted sources) ----
+  // Seed the sources registry (idempotent) whenever the app boots.
+  db.seedDiscoverySources(discovery.SEED_SOURCES).catch(() => {});
+
+  function requireAdmin(req, res) {
+    const adminKey = process.env.ADMIN_KEY;
+    if (!adminKey) {
+      res.status(503).json({
+        error: 'Admin access is not configured. Set ADMIN_KEY in Railway to use discovery controls; the automatic discovery interval still runs.',
+      });
+      return false;
+    }
+    const provided = req.headers['x-admin-key'];
+    if (!provided || !timingSafeEqual(provided, adminKey)) {
+      res.status(401).json({ error: 'Unauthorized.' });
+      return false;
+    }
+    return true;
+  }
+
+  app.get(
+    '/api/discovery/sources',
+    wrap(async (req, res) => {
+      res.json({ sources: await db.listDiscoverySources() });
+    })
+  );
+
+  app.post(
+    '/api/discovery/sources',
+    wrap(async (req, res) => {
+      if (!requireAdmin(req, res)) return;
+      const body = req.body || {};
+      const platform = cleanText(body.platform).toLowerCase();
+      const handle = cleanText(body.handle);
+      if (!['youtube', 'instagram', 'facebook', 'tiktok'].includes(platform) || !handle || handle.length > 80) {
+        return res.status(400).json({ error: 'platform (youtube|instagram|facebook|tiktok) and handle are required.' });
+      }
+      const url = body.url ? cleanUrl(body.url) : null;
+      if (url === undefined) return res.status(400).json({ error: 'url must be a valid http(s) URL.' });
+      const trust = ['owner', 'trusted', 'curated'].includes(cleanText(body.trust).toLowerCase())
+        ? cleanText(body.trust).toLowerCase() : 'curated';
+      const source = await db.upsertDiscoverySource({
+        platform,
+        handle,
+        name: optionalText(body.name, 80),
+        external_id: optionalText(body.external_id, 80),
+        url,
+        trust,
+        enabled: body.enabled !== false,
+      });
+      res.status(201).json({ source });
+    })
+  );
+
+  let discoveryRunning = false;
+  app.post(
+    '/api/discovery/run',
+    wrap(async (req, res) => {
+      if (!requireAdmin(req, res)) return;
+      if (discoveryRunning) {
+        return res.status(409).json({ error: 'A discovery run is already in progress.' });
+      }
+      discoveryRunning = true;
+      try {
+        const summary = await discovery.runDiscovery(db);
+        res.json({ ok: true, ...summary });
+      } finally {
+        discoveryRunning = false;
+      }
+    })
+  );
+
+  // Curated intake: add an approved Instagram/Facebook/TikTok/YouTube link.
+  // Validated via official oEmbed where available, deduped, then shared as
+  // a platform post with its video/image displayed by the frontend embeds.
+  app.post(
+    '/api/discovery/queue',
+    wrap(async (req, res) => {
+      if (!requireAdmin(req, res)) return;
+      const body = req.body || {};
+      const link = discovery.detectSocialLink(cleanText(body.url));
+      if (!link) {
+        return res.status(400).json({
+          error: 'url must be an Instagram, Facebook, TikTok or YouTube post/reel/video link.',
+        });
+      }
+      if (await db.findDiscoveryItem(link.platform, link.external_id)) {
+        return res.status(409).json({ error: 'This content is already shared on the platform.' });
+      }
+      const validated = await discovery.validateSocialLink(link);
+      if (!validated.ok) {
+        return res.status(422).json({ error: validated.error || 'The platform could not validate this link.' });
+      }
+      const post = await db.createDiscoveryPost({
+        platform: link.platform,
+        external_id: link.external_id,
+        url: link.url,
+        title: optionalText(body.text, 500) || validated.title || null,
+        author_name: optionalText(body.author_name, 60) || validated.author_name || null,
+        image_url: validated.thumbnail || null,
+        source_id: null,
+      });
+      res.status(201).json({ post, validation: validated.validation });
+    })
+  );
+
   // ---- Admin moderation ----
   app.delete(
     '/api/admin/:resource/:id',
@@ -902,7 +1010,7 @@ function createApp(db) {
         return res.status(401).json({ error: 'Unauthorized.' });
       }
       const { resource } = req.params;
-      if (!['community', 'prayers', 'churches', 'posts', 'portfolios', 'comments', 'conversations', 'messages', 'support-requests'].includes(resource)) {
+      if (!['community', 'prayers', 'churches', 'posts', 'portfolios', 'comments', 'conversations', 'messages', 'support-requests', 'discovery-sources'].includes(resource)) {
         return res.status(400).json({ error: 'Unknown resource.' });
       }
       const id = Number.parseInt(req.params.id, 10);

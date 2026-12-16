@@ -22,6 +22,7 @@ const TABLES = {
   conversations: 'conversations',
   messages: 'messages',
   'support-requests': 'support_requests',
+  'discovery-sources': 'discovery_sources',
 };
 
 function nowIso() {
@@ -189,6 +190,32 @@ const DDL = {
        message TEXT,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS discovery_sources (
+       id SERIAL PRIMARY KEY,
+       platform TEXT NOT NULL,
+       handle TEXT NOT NULL,
+       name TEXT,
+       external_id TEXT,
+       url TEXT,
+       trust TEXT NOT NULL DEFAULT 'curated',
+       enabled INTEGER NOT NULL DEFAULT 1,
+       created_at TEXT NOT NULL,
+       last_run_at TEXT,
+       last_error TEXT,
+       UNIQUE (platform, handle)
+     )`,
+    `CREATE TABLE IF NOT EXISTS discovery_items (
+       id SERIAL PRIMARY KEY,
+       platform TEXT NOT NULL,
+       external_id TEXT NOT NULL,
+       url TEXT NOT NULL,
+       title TEXT,
+       author_name TEXT,
+       source_id INTEGER,
+       post_id INTEGER,
+       created_at TEXT NOT NULL,
+       UNIQUE (platform, external_id)
+     )`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -297,6 +324,32 @@ const DDL = {
        message TEXT,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS discovery_sources (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       platform TEXT NOT NULL,
+       handle TEXT NOT NULL,
+       name TEXT,
+       external_id TEXT,
+       url TEXT,
+       trust TEXT NOT NULL DEFAULT 'curated',
+       enabled INTEGER NOT NULL DEFAULT 1,
+       created_at TEXT NOT NULL,
+       last_run_at TEXT,
+       last_error TEXT,
+       UNIQUE (platform, handle)
+     )`,
+    `CREATE TABLE IF NOT EXISTS discovery_items (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       platform TEXT NOT NULL,
+       external_id TEXT NOT NULL,
+       url TEXT NOT NULL,
+       title TEXT,
+       author_name TEXT,
+       source_id INTEGER,
+       post_id INTEGER,
+       created_at TEXT NOT NULL,
+       UNIQUE (platform, external_id)
+     )`,
   ],
 };
 
@@ -306,6 +359,14 @@ function buildAdapter(kind, query, runDdl) {
 
     async init() {
       await runDdl(DDL);
+      // Discovery columns on posts (added after first launch; ignore
+      // "column exists" errors on either backend).
+      for (const stmt of [
+        `ALTER TABLE posts ADD COLUMN source TEXT`,
+        `ALTER TABLE posts ADD COLUMN source_id INTEGER`,
+      ]) {
+        try { await query(stmt); } catch { /* already migrated */ }
+      }
       await this.seedConversations();
     },
 
@@ -578,7 +639,7 @@ function buildAdapter(kind, query, runDdl) {
       const rows = await query(
         `SELECT id, author_name, text, image_url,
                 CASE WHEN image_data IS NULL THEN 0 ELSE 1 END AS has_image,
-                media_url, media_platform, created_at
+                media_url, media_platform, source, source_id, created_at
            FROM posts ${where} ORDER BY id DESC LIMIT ?`,
         [limit]
       );
@@ -591,9 +652,9 @@ function buildAdapter(kind, query, runDdl) {
     async createPost(p) {
       const rows = await query(
         `INSERT INTO posts
-           (author_name, text, image_url, image_data, media_url, media_platform, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
-        [p.author_name, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, nowIso()]
+           (author_name, text, image_url, image_data, media_url, media_platform, source, source_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [p.author_name, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, p.source || null, p.source_id || null, nowIso()]
       );
       const all = await this.listPosts(1);
       return all.find((r) => r.id === rows[0].id) || { id: rows[0].id, created_at: rows[0].created_at };
@@ -703,6 +764,89 @@ function buildAdapter(kind, query, runDdl) {
         [post_key, author_name, text, nowIso()]
       );
       return rows[0];
+    },
+
+
+    // ---- Discovery engine (sources registry + dedupe items) ----
+    async seedDiscoverySources(seeds) {
+      for (const s of seeds) {
+        await query(
+          `INSERT INTO discovery_sources
+             (platform, handle, name, external_id, url, trust, enabled, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+           ON CONFLICT (platform, handle) DO NOTHING`,
+          [s.platform, s.handle, s.name, s.external_id, s.url, s.trust, nowIso()]
+        );
+      }
+    },
+    async listDiscoverySources() {
+      const rows = await query(
+        `SELECT id, platform, handle, name, external_id, url, trust, enabled,
+                created_at, last_run_at, last_error
+           FROM discovery_sources ORDER BY platform ASC, id ASC`
+      );
+      return rows.map((r) => ({ ...r, enabled: Boolean(Number(r.enabled)) }));
+    },
+    async upsertDiscoverySource(s) {
+      await query(
+        `INSERT INTO discovery_sources
+           (platform, handle, name, external_id, url, trust, enabled, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (platform, handle) DO UPDATE SET
+           name = excluded.name, external_id = excluded.external_id,
+           url = excluded.url, trust = excluded.trust, enabled = excluded.enabled`,
+        [s.platform, s.handle, s.name, s.external_id, s.url, s.trust,
+         s.enabled === false ? 0 : 1, nowIso()]
+      );
+      const rows = await query(
+        `SELECT id, platform, handle, name, external_id, url, trust, enabled,
+                created_at, last_run_at, last_error
+           FROM discovery_sources WHERE platform = ? AND handle = ?`,
+        [s.platform, s.handle]
+      );
+      const r = rows[0];
+      return r ? { ...r, enabled: Boolean(Number(r.enabled)) } : null;
+    },
+    async recordDiscoveryRun(sourceId, error) {
+      await query(
+        `UPDATE discovery_sources SET last_run_at = ?, last_error = ? WHERE id = ?`,
+        [nowIso(), error || null, sourceId]
+      );
+    },
+    async findDiscoveryItem(platform, externalId) {
+      const rows = await query(
+        `SELECT id, platform, external_id, url, post_id, created_at
+           FROM discovery_items WHERE platform = ? AND external_id = ?`,
+        [platform, externalId]
+      );
+      return rows[0] || null;
+    },
+    async findPostByMediaUrl(mediaUrl) {
+      const rows = await query(
+        `SELECT id FROM posts WHERE media_url = ? LIMIT 1`, [mediaUrl]
+      );
+      return rows[0] || null;
+    },
+    async createDiscoveryPost(item) {
+      const post = await this.createPost({
+        author_name: item.author_name,
+        text: item.title,
+        image_url: item.image_url || null,
+        image_data: null,
+        media_url: item.url,
+        media_platform: item.platform,
+        source: 'discovery',
+        source_id: item.source_id || null,
+      });
+      await query(
+        `INSERT INTO discovery_items
+           (platform, external_id, url, title, author_name, source_id, post_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (platform, external_id) DO NOTHING`,
+        [item.platform, item.external_id, item.url, item.title,
+         item.author_name, item.source_id || null, post.id, nowIso()]
+      );
+      return post;
     },
 
     // ---- Admin moderation ----

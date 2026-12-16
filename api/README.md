@@ -6,7 +6,7 @@ with **Railway Postgres** and is reachable at `api.jesuschristcanada.com`.
 It powers real messaging (groups, teams and DMs), publishing (words,
 pictures, reel/video links), member Christian portfolios, Like/Amen/Save
 reactions and comments, the community wall, prayer requests, the church
-directory, and Stripe donations (hosted Checkout — no card details ever
+directory, Christian content discovery (below), and Stripe donations (hosted Checkout — no card details ever
 touch this server).
 
 Identity is a **display name** (no accounts yet): visitors pick a name,
@@ -50,7 +50,11 @@ welcome message from "JESUS platform").
 | GET | `/api/comments?post_key=` | Comments for a post key, oldest first |
 | POST | `/api/comments` | Add comment `{ post_key, author_name?, text, website }` |
 | POST | `/api/support-requests` | Receive-help request `{ name, contact, need?, message?, website }` — private, never listed publicly |
-| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`, `support-requests`); requires header `x-admin-key` |
+| GET | `/api/discovery/sources` | Discovery source registry (platform, handle, trust, last run) |
+| POST | `/api/discovery/run` | Run discovery now (admin `x-admin-key`; 503 until `ADMIN_KEY` set) |
+| POST | `/api/discovery/queue` | Queue an approved reel/video link `{ url, author_name?, text? }` (admin); validated via oEmbed where available, shared as a post |
+| POST | `/api/discovery/sources` | Add/update a source `{ platform, handle, display_name?, channel_id?, url?, trust? }` (admin) |
+| DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`, `support-requests`, `discovery-sources`); requires header `x-admin-key` |
 
 > **Honeypot note:** every public form includes a hidden field that humans
 > leave empty and bots fill in. It is named `website` on the community,
@@ -76,6 +80,29 @@ If `STRIPE_SECRET_KEY` is not set, the donation endpoints return **503**
 with a clear message and everything else works normally — so the API can go
 live before the Stripe account exists.
 
+## Christian content discovery
+
+Lawful sources only — no scraping. **YouTube**: public channel RSS feeds
+(`youtube.com/feeds/videos.xml?channel_id=...`, no API key) for a curated
+registry of ministry/worship channels (seeded in `src/discovery.js`, each
+verified live; Endel's own channel first). Runs on startup (30 s delay) and
+every 6 hours (`DISCOVERY_INTERVAL_HOURS`, `DISCOVERY_ENABLED=0` to disable).
+New videos pass a Christian keyword filter (EN/FR/ES/PT; owner/trusted
+channels pass by source), a blocklist (horoscope/tarot/casino/etc.) always
+rejects, dedupe is by video id, caps are 3 per source / 12 per run newest
+first, and each video becomes a platform post (`source='discovery'`,
+author = channel, text = title, thumbnail as image) shown in Feed/Media
+with the autoplay embed. Discovery posts are platform content — never
+deleted by syncs; remove one only via admin moderation.
+
+**Instagram/Facebook/TikTok** have no open search API, so intake is
+curated: approved accounts live in the same registry (Endel's seeded), and
+approved reel links are added via `POST /api/discovery/queue` (admin key).
+Links are validated with official oEmbed where available (TikTok and
+YouTube work without a token; Meta oEmbed needs `META_OEMBED_TOKEN`,
+otherwise Instagram/Facebook links are pattern-validated and reported as
+such), deduped, and shared as posts.
+
 ## Environment variables
 
 See `.env.example`. Summary:
@@ -89,6 +116,9 @@ See `.env.example`. Summary:
 | `SITE_URL` | Public site origin for Stripe return URLs (default `https://jesuschristcanada.com`) |
 | `CORS_ORIGINS` | Comma-separated allowed browser origins |
 | `PORT` | Listen port (Railway sets this) |
+| `DISCOVERY_ENABLED` | `0` disables the discovery interval (default on) |
+| `DISCOVERY_INTERVAL_HOURS` | Discovery cadence in hours (default 6) |
+| `META_OEMBED_TOKEN` | Optional Meta token enabling Instagram/Facebook oEmbed validation |
 
 No secrets live in code. Tables are created automatically on startup.
 

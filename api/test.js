@@ -14,6 +14,7 @@ delete process.env.STRIPE_WEBHOOK_SECRET;
 
 const { createDb } = require('./src/db');
 const { createApp } = require('./src/app');
+const discovery = require('./src/discovery');
 
 let failures = 0;
 function check(label, condition, extra) {
@@ -255,6 +256,68 @@ async function main() {
     check('delete conversation (cascades) -> 200', r.status === 200);
     r = await call('GET', `/api/conversations/${groupId}/messages`);
     check('deleted conversation is gone', r.status === 404);
+
+
+    console.log('Discovery engine');
+    check('filter: worship title passes', discovery.isChristianContent({ title: 'Worship Night Live', trust: 'curated' }));
+    check('filter: French prière passes (accent-insensitive)', discovery.isChristianContent({ title: 'Prière du matin', trust: 'curated' }));
+    check('filter: unrelated curated title blocked', !discovery.isChristianContent({ title: 'Top 10 Gadgets 2026', trust: 'curated' }));
+    check('filter: trusted channel song title passes by source', discovery.isChristianContent({ title: 'Goodness', trust: 'trusted' }));
+    check('filter: blocklist wins over trusted', !discovery.isChristianContent({ title: 'Daily Horoscope', trust: 'trusted' }));
+
+    const rssFixture = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <title>Test Worship</title>
+ <entry>
+  <yt:videoId>vidNewest01</yt:videoId>
+  <title>Praise &amp; Worship Live</title>
+  <author><name>Test Worship</name></author>
+  <published>2026-12-16T10:00:00+00:00</published>
+  <media:group><media:description>Jesus is Lord</media:description>
+  <media:thumbnail url="https://i.ytimg.com/vi/vidNewest01/hqdefault.jpg"/></media:group>
+ </entry>
+ <entry>
+  <yt:videoId>vidOlder002</yt:videoId>
+  <title>Morning Prayer</title>
+  <author><name>Test Worship</name></author>
+  <published>2026-12-15T10:00:00+00:00</published>
+  <media:group><media:description>Pray with us</media:description></media:group>
+ </entry>
+</feed>`;
+    const parsed = discovery.parseYouTubeRss(rssFixture);
+    check('RSS parse: 2 entries, entities decoded', parsed.length === 2 && parsed[0].title === 'Praise & Worship Live' && parsed[0].external_id === 'vidNewest01');
+    check('RSS parse: thumbnail + watch URL', parsed[0].thumbnail.includes('vidNewest01') && parsed[0].url === 'https://www.youtube.com/watch?v=vidNewest01');
+
+    r = await call('GET', '/api/discovery/sources');
+    check('sources seeded (YouTube + IG/TikTok/FB owner)', r.status === 200 && r.json.sources.some((x) => x.handle === '@endel_christian') && r.json.sources.some((x) => x.platform === 'instagram') && r.json.sources.some((x) => x.platform === 'tiktok') && r.json.sources.some((x) => x.platform === 'facebook'), JSON.stringify(r.json.sources && r.json.sources.length));
+
+    const fakeFetch = async () => ({ ok: true, text: async () => rssFixture });
+    // Limit to one source by disabling others through the registry.
+    for (const src of r.json.sources) {
+      if (src.handle !== '@endel_christian') {
+        await db.upsertDiscoverySource({ ...src, enabled: false });
+      }
+    }
+    let summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
+    check('discovery run adds 2 posts', summary.added === 2, JSON.stringify(summary));
+    summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
+    check('discovery dedupe: second run adds 0', summary.added === 0 && summary.skipped >= 2, JSON.stringify(summary));
+    r = await call('GET', '/api/posts?media=1');
+    const discovered = r.json.posts.filter((x) => x.source === 'discovery');
+    check('discovered posts in media list, newest first', discovered.length === 2 && discovered[0].media_url.includes('vidNewest01') && discovered[0].author_name === 'Test Worship');
+
+    r = await call('POST', '/api/discovery/run', {});
+    check('discovery run without admin key -> 401', r.status === 401);
+    r = await call('POST', '/api/discovery/queue', { url: 'https://www.instagram.com/reel/XYZabc123/' });
+    check('queue without admin key -> 401', r.status === 401);
+    r = await call('POST', '/api/discovery/queue', { url: 'https://www.instagram.com/reel/XYZabc123/', author_name: 'Endel' }, { 'x-admin-key': 'test-admin-key' });
+    check('queue IG reel (pattern validation, no Meta token) -> 201', r.status === 201 && r.json.validation === 'pattern' && r.json.post.media_platform === 'instagram', JSON.stringify(r.json));
+    r = await call('POST', '/api/discovery/queue', { url: 'https://www.instagram.com/reel/XYZabc123/' }, { 'x-admin-key': 'test-admin-key' });
+    check('queue duplicate -> 409', r.status === 409);
+    r = await call('POST', '/api/discovery/queue', { url: 'https://example.com/not-social' }, { 'x-admin-key': 'test-admin-key' });
+    check('queue non-social link -> 400', r.status === 400);
+    check('detect TikTok video link', discovery.detectSocialLink('https://www.tiktok.com/@endel.christian.a/video/123456').platform === 'tiktok');
+    check('detect Facebook reel link', discovery.detectSocialLink('https://www.facebook.com/reel/123456').platform === 'facebook');
 
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
