@@ -364,6 +364,8 @@ function buildAdapter(kind, query, runDdl) {
       for (const stmt of [
         `ALTER TABLE posts ADD COLUMN source TEXT`,
         `ALTER TABLE posts ADD COLUMN source_id INTEGER`,
+        `ALTER TABLE posts ADD COLUMN category TEXT`,
+        `ALTER TABLE discovery_sources ADD COLUMN category TEXT`,
       ]) {
         try { await query(stmt); } catch { /* already migrated */ }
       }
@@ -632,16 +634,23 @@ function buildAdapter(kind, query, runDdl) {
     },
 
     // ---- Publishing posts (words, picture, reel/video link) ----
-    async listPosts(limit = 100, mediaOnly = false) {
-      const where = mediaOnly
-        ? `WHERE image_url IS NOT NULL OR image_data IS NOT NULL OR media_url IS NOT NULL`
-        : '';
+    async listPosts(limit = 100, mediaOnly = false, category = null) {
+      const conditions = [];
+      const params = [];
+      if (mediaOnly) {
+        conditions.push(`(image_url IS NOT NULL OR image_data IS NOT NULL OR media_url IS NOT NULL)`);
+      }
+      if (category) {
+        conditions.push(`category = ?`);
+        params.push(category);
+      }
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const rows = await query(
         `SELECT id, author_name, text, image_url,
                 CASE WHEN image_data IS NULL THEN 0 ELSE 1 END AS has_image,
-                media_url, media_platform, source, source_id, created_at
+                media_url, media_platform, source, source_id, category, created_at
            FROM posts ${where} ORDER BY id DESC LIMIT ?`,
-        [limit]
+        [...params, limit]
       );
       return rows.map((r) => ({
         ...r,
@@ -652,9 +661,9 @@ function buildAdapter(kind, query, runDdl) {
     async createPost(p) {
       const rows = await query(
         `INSERT INTO posts
-           (author_name, text, image_url, image_data, media_url, media_platform, source, source_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
-        [p.author_name, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, p.source || null, p.source_id || null, nowIso()]
+           (author_name, text, image_url, image_data, media_url, media_platform, source, source_id, category, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [p.author_name, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, p.source || null, p.source_id || null, p.category || null, nowIso()]
       );
       const all = await this.listPosts(1);
       return all.find((r) => r.id === rows[0].id) || { id: rows[0].id, created_at: rows[0].created_at };
@@ -770,19 +779,22 @@ function buildAdapter(kind, query, runDdl) {
     // ---- Discovery engine (sources registry + dedupe items) ----
     async seedDiscoverySources(seeds) {
       for (const s of seeds) {
+        // Idempotent seed; refresh the default category on existing
+        // rows (e.g. sources seeded before categories existed) without
+        // touching enabled/trust an admin may have changed.
         await query(
           `INSERT INTO discovery_sources
-             (platform, handle, name, external_id, url, trust, enabled, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-           ON CONFLICT (platform, handle) DO NOTHING`,
-          [s.platform, s.handle, s.name, s.external_id, s.url, s.trust, nowIso()]
+             (platform, handle, name, external_id, url, trust, enabled, category, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+           ON CONFLICT (platform, handle) DO UPDATE SET category = excluded.category`,
+          [s.platform, s.handle, s.name, s.external_id, s.url, s.trust, s.category || null, nowIso()]
         );
       }
     },
     async listDiscoverySources() {
       const rows = await query(
         `SELECT id, platform, handle, name, external_id, url, trust, enabled,
-                created_at, last_run_at, last_error
+                category, created_at, last_run_at, last_error
            FROM discovery_sources ORDER BY platform ASC, id ASC`
       );
       return rows.map((r) => ({ ...r, enabled: Boolean(Number(r.enabled)) }));
@@ -790,17 +802,18 @@ function buildAdapter(kind, query, runDdl) {
     async upsertDiscoverySource(s) {
       await query(
         `INSERT INTO discovery_sources
-           (platform, handle, name, external_id, url, trust, enabled, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           (platform, handle, name, external_id, url, trust, enabled, category, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (platform, handle) DO UPDATE SET
            name = excluded.name, external_id = excluded.external_id,
-           url = excluded.url, trust = excluded.trust, enabled = excluded.enabled`,
+           url = excluded.url, trust = excluded.trust, enabled = excluded.enabled,
+           category = excluded.category`,
         [s.platform, s.handle, s.name, s.external_id, s.url, s.trust,
-         s.enabled === false ? 0 : 1, nowIso()]
+         s.enabled === false ? 0 : 1, s.category || null, nowIso()]
       );
       const rows = await query(
         `SELECT id, platform, handle, name, external_id, url, trust, enabled,
-                created_at, last_run_at, last_error
+                category, created_at, last_run_at, last_error
            FROM discovery_sources WHERE platform = ? AND handle = ?`,
         [s.platform, s.handle]
       );
@@ -837,6 +850,7 @@ function buildAdapter(kind, query, runDdl) {
         media_platform: item.platform,
         source: 'discovery',
         source_id: item.source_id || null,
+        category: item.category || null,
       });
       await query(
         `INSERT INTO discovery_items
@@ -847,6 +861,18 @@ function buildAdapter(kind, query, runDdl) {
          item.author_name, item.source_id || null, post.id, nowIso()]
       );
       return post;
+    },
+
+    async listDiscoveryPostsMissingCategory(limit = 500) {
+      return query(
+        `SELECT id, author_name, text, media_platform, source_id
+           FROM posts WHERE source = 'discovery' AND category IS NULL
+          ORDER BY id ASC LIMIT ?`,
+        [limit]
+      );
+    },
+    async updatePostCategory(id, category) {
+      await query(`UPDATE posts SET category = ? WHERE id = ?`, [category, id]);
     },
 
     // ---- Admin moderation ----

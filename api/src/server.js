@@ -2,7 +2,7 @@
 
 const { createDb } = require('./db');
 const { createApp } = require('./app');
-const { runDiscovery } = require('./discovery');
+const { runDiscovery, discoveryIntervalHours } = require('./discovery');
 
 async function main() {
   const db = createDb();
@@ -10,11 +10,12 @@ async function main() {
 
   const app = createApp(db);
 
-  // Discovery engine: run shortly after startup, then on an interval
-  // (default every 6 hours). Set DISCOVERY_ENABLED=0 to disable, or
+  // Discovery engine: run shortly after startup (so a redeploy shares
+  // fresh content the same day), then on an interval (default every
+  // 4 hours). Set DISCOVERY_ENABLED=0 to disable, or
   // DISCOVERY_INTERVAL_HOURS to change the cadence.
   if (process.env.DISCOVERY_ENABLED !== '0') {
-    const hours = Number(process.env.DISCOVERY_INTERVAL_HOURS) || 6;
+    const hours = discoveryIntervalHours();
     const run = () =>
       runDiscovery(db)
         .then((summary) =>

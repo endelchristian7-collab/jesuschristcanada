@@ -6,7 +6,7 @@ with **Railway Postgres** and is reachable at `api.jesuschristcanada.com`.
 It powers real messaging (groups, teams and DMs), publishing (words,
 pictures, reel/video links), member Christian portfolios, Like/Amen/Save
 reactions and comments, the community wall, prayer requests, the church
-directory, Christian content discovery (below), and Stripe donations (hosted Checkout — no card details ever
+directory, Christian content discovery with categories (below), a curated Christian books shelf, and Stripe donations (hosted Checkout — no card details ever
 touch this server).
 
 Identity is a **display name** (no accounts yet): visitors pick a name,
@@ -39,7 +39,8 @@ welcome message from "JESUS platform").
 | POST | `/api/conversations/:id/join` | Join a group/team `{ display_name, website }` |
 | GET | `/api/conversations/:id/messages` | Messages, oldest first; DMs require `?name=` of a participant |
 | POST | `/api/conversations/:id/messages` | Send `{ display_name, text, website }`; DM participant check; group/team send auto-joins |
-| GET | `/api/posts` | Published posts, newest first; `?media=1` for the Media gallery |
+| GET | `/api/posts` | Published posts, newest first; `?media=1` for the Media gallery; `?category=faith\|encouragement\|prophetic\|worship\|podcast\|movies\|documentaries` to filter (posts carry `category`) |
+| GET | `/api/books` | Curated Christian books: Endel's book first, then public-domain classics (Gutenberg/CCEL read links, typographic covers); featured order rotates every 4 hours; `?category=` filters |
 | POST | `/api/posts` | Publish `{ author_name?, text?, image_url?, image_data?, media_url?, website }` — at least one of text/picture/media; reel platform auto-detected |
 | GET | `/api/posts/:id/image` | Uploaded picture for a post |
 | GET | `/api/portfolios` | Member Christian portfolios, newest first |
@@ -52,7 +53,7 @@ welcome message from "JESUS platform").
 | POST | `/api/support-requests` | Receive-help request `{ name, contact, need?, message?, website }` — private, never listed publicly |
 | GET | `/api/discovery/sources` | Discovery source registry (platform, handle, trust, last run) |
 | POST | `/api/discovery/run` | Run discovery now (admin `x-admin-key`; 503 until `ADMIN_KEY` set) |
-| POST | `/api/discovery/queue` | Queue an approved reel/video link `{ url, author_name?, text? }` (admin); validated via oEmbed where available, shared as a post |
+| POST | `/api/discovery/queue` | Queue an approved link `{ url, author_name?, text?, category? }` (admin): Instagram/Facebook/TikTok/YouTube reels, Spotify playlist/track/album/episode/show (oEmbed-validated, `embed_url` returned), Amazon Music (pattern-validated link card — no public oEmbed exists); shared as a categorized post |
 | POST | `/api/discovery/sources` | Add/update a source `{ platform, handle, display_name?, channel_id?, url?, trust? }` (admin) |
 | DELETE | `/api/admin/:resource/:id` | Moderation delete (`community`, `prayers`, `churches`, `posts`, `portfolios`, `comments`, `conversations`, `messages`, `support-requests`, `discovery-sources`); requires header `x-admin-key` |
 
@@ -86,14 +87,43 @@ Lawful sources only — no scraping. **YouTube**: public channel RSS feeds
 (`youtube.com/feeds/videos.xml?channel_id=...`, no API key) for a curated
 registry of ministry/worship channels (seeded in `src/discovery.js`, each
 verified live; Endel's own channel first). Runs on startup (30 s delay) and
-every 6 hours (`DISCOVERY_INTERVAL_HOURS`, `DISCOVERY_ENABLED=0` to disable).
+every 4 hours (`DISCOVERY_INTERVAL_HOURS`, `DISCOVERY_ENABLED=0` to disable), so a redeploy shares fresh content the same day.
 New videos pass a Christian keyword filter (EN/FR/ES/PT; owner/trusted
 channels pass by source), a blocklist (horoscope/tarot/casino/etc.) always
 rejects, dedupe is by video id, caps are 3 per source / 12 per run newest
 first, and each video becomes a platform post (`source='discovery'`,
 author = channel, text = title, thumbnail as image) shown in Feed/Media
-with the autoplay embed. Discovery posts are platform content — never
+with the autoplay embed. Every discovered/queued post is classified
+into a category — `faith`, `encouragement`, `prophetic`, `worship`,
+`podcast`, `movies` or `documentaries` — by EN/FR/ES/PT keywords
+(accent-insensitive) with a per-source default (worship channels →
+worship, Vision Video/EncourageTV → movies, Answers in Genesis/Living
+Waters → documentaries, Bible Recap/Craig Groeschel → podcast);
+pre-category discovery posts are backfilled on startup. Sources
+include encouragement/faith/prophetic ministries (Joyce Meyer, Joel
+Osteen, The Potter's House, BibleProject, Desiring God, GotQuestions,
+Sid Roth), Christian movie rights holders/distributors (Vision Video,
+EncourageTV/Bridgestone), documentary ministries and podcast channels,
+each RSS-verified live. Discovery posts are platform content — never
 deleted by syncs; remove one only via admin moderation.
+
+**Spotify** intake uses the official oEmbed endpoint for validation
+and `open.spotify.com/embed/{type}/{id}` embeds; verified Christian
+worship playlists (WorshipNow, Praise and Worship, This Is Elevation
+Worship, Hillsong Worship – Best Of Everything, Top Christian &
+Gospel) and a Bible Recap podcast episode are seeded once, deduped.
+**Amazon Music** has no public oEmbed endpoint (probed 2026-12-16), so
+`music.amazon.*` album/track/playlist links are pattern-validated and
+shared as link cards, reported honestly as `validation: "pattern"`.
+
+**Books** (`GET /api/books`): Endel's *Jésus, révélation de la
+connaissance de Dieu* always first, then public-domain classics
+(Pilgrim's Progress, Imitation of Christ EN/FR, Morning and Evening,
+Practice of the Presence of God, Confessions, Foxe's Book of Martyrs,
+Calvin's Institutes, Murray on intercession) with lawful Gutenberg/CCEL
+read links verified live and typographic cover data (no copyrighted
+covers). The classics' featured order rotates deterministically on the
+same 4-hour cycle; nothing is ever removed.
 
 **Instagram/Facebook/TikTok** have no open search API, so intake is
 curated: approved accounts live in the same registry (Endel's seeded), and
@@ -117,7 +147,7 @@ See `.env.example`. Summary:
 | `CORS_ORIGINS` | Comma-separated allowed browser origins |
 | `PORT` | Listen port (Railway sets this) |
 | `DISCOVERY_ENABLED` | `0` disables the discovery interval (default on) |
-| `DISCOVERY_INTERVAL_HOURS` | Discovery cadence in hours (default 6) |
+| `DISCOVERY_INTERVAL_HOURS` | Discovery cadence in hours (default 4) |
 | `META_OEMBED_TOKEN` | Optional Meta token enabling Instagram/Facebook oEmbed validation |
 
 No secrets live in code. Tables are created automatically on startup.

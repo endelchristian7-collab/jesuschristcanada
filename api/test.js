@@ -15,6 +15,7 @@ delete process.env.STRIPE_WEBHOOK_SECRET;
 const { createDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const discovery = require('./src/discovery');
+const books = require('./src/books');
 
 let failures = 0;
 function check(label, condition, extra) {
@@ -303,8 +304,11 @@ async function main() {
     summary = await discovery.runDiscovery(db, { fetchImpl: fakeFetch });
     check('discovery dedupe: second run adds 0', summary.added === 0 && summary.skipped >= 2, JSON.stringify(summary));
     r = await call('GET', '/api/posts?media=1');
-    const discovered = r.json.posts.filter((x) => x.source === 'discovery');
+    const discovered = r.json.posts.filter((x) => x.source === 'discovery' && x.media_platform === 'youtube');
     check('discovered posts in media list, newest first', discovered.length === 2 && discovered[0].media_url.includes('vidNewest01') && discovered[0].author_name === 'Test Worship');
+    check('discovered worship post categorized worship', discovered[0].category === 'worship', JSON.stringify(discovered[0]));
+    const spotifySeeds = r.json.posts.filter((x) => x.media_platform === 'spotify');
+    check('spotify seeds shared once (playlists + podcast)', spotifySeeds.length === discovery.SEED_SPOTIFY_ITEMS.length && spotifySeeds.some((x) => x.category === 'podcast') && spotifySeeds.some((x) => x.category === 'worship'), JSON.stringify(spotifySeeds.map((x) => x.text)));
 
     r = await call('POST', '/api/discovery/run', {});
     check('discovery run without admin key -> 401', r.status === 401);
@@ -318,6 +322,72 @@ async function main() {
     check('queue non-social link -> 400', r.status === 400);
     check('detect TikTok video link', discovery.detectSocialLink('https://www.tiktok.com/@endel.christian.a/video/123456').platform === 'tiktok');
     check('detect Facebook reel link', discovery.detectSocialLink('https://www.facebook.com/reel/123456').platform === 'facebook');
+
+    console.log('Discovery categories, cadence, Spotify/Amazon, books');
+    check('discovery interval default is 4h', discovery.DEFAULT_INTERVAL_HOURS === 4 && discovery.discoveryIntervalHours({}) === 4);
+    check('discovery interval env override', discovery.discoveryIntervalHours({ DISCOVERY_INTERVAL_HOURS: '6' }) === 6 && discovery.discoveryIntervalHours({ DISCOVERY_INTERVAL_HOURS: 'junk' }) === 4);
+    check('classify worship (FR louange)', discovery.classifyCategory({ title: 'Louange et adoration en direct' }) === 'worship');
+    check('classify worship (ES alabanza)', discovery.classifyCategory({ title: 'Alabanza y adoración' }) === 'worship');
+    check('classify prophetic (ES)', discovery.classifyCategory({ title: 'Palabra profética para ti' }) === 'prophetic');
+    check('classify prophetic (EN word of the Lord)', discovery.classifyCategory({ title: 'A Word of the Lord for 2027' }) === 'prophetic');
+    check('classify encouragement (PT)', discovery.classifyCategory({ title: 'Ânimo e esperança em Deus' }) === 'encouragement');
+    check('classify encouragement (FR prière, accent-insensitive)', discovery.classifyCategory({ title: 'Priere du matin' }) === 'encouragement');
+    check('classify faith (PT fé token, not substring)', discovery.classifyCategory({ title: 'A fé que move montanhas' }) === 'faith');
+    check('classify faith default', discovery.classifyCategory({ title: 'Something untitled' }) === 'faith');
+    check('classify worship-channel default', discovery.classifyCategory({ title: 'Goodness', defaultCategory: 'worship' }) === 'worship');
+    check('classify podcast (ES episodio/entrevista)', discovery.classifyCategory({ title: 'Podcast episodio 12: entrevista' }) === 'podcast');
+    check('classify movies (full Christian movie)', discovery.classifyCategory({ title: 'The Best Thing About Christmas | Full Christian Movie' }) === 'movies');
+    check('classify movies (FR film complet)', discovery.classifyCategory({ title: 'Film chrétien complet' }) === 'movies');
+    check('classify documentaries beats film', discovery.classifyCategory({ title: 'In Pursuit of Jesus | Christian Documentary Film' }) === 'documentaries');
+    check('classify documentaries (PT)', discovery.classifyCategory({ title: 'Documentário cristão' }) === 'documentaries');
+
+    r = await call('GET', '/api/discovery/sources');
+    const byHandle = Object.fromEntries(r.json.sources.map((x) => [x.handle, x]));
+    check('new encouragement/faith/prophetic sources seeded', byHandle['@joycemeyer'].category === 'encouragement' && byHandle['@JoelOsteen'].category === 'encouragement' && byHandle['@bibleproject'].category === 'faith' && byHandle['@SidRoth'].category === 'prophetic');
+    check('movie/documentary/podcast sources seeded', byHandle['@visionvideo'].category === 'movies' && byHandle['@EncourageTV'].category === 'movies' && byHandle['@answersingenesis'].category === 'documentaries' && byHandle['@TheBibleRecap'].category === 'podcast');
+
+    r = await call('GET', '/api/posts?category=worship');
+    check('posts ?category=worship filters', r.status === 200 && r.json.posts.length >= 1 && r.json.posts.every((x) => x.category === 'worship'));
+    r = await call('GET', '/api/posts?category=podcast');
+    check('posts ?category=podcast includes Spotify podcast seed', r.status === 200 && r.json.posts.some((x) => x.media_platform === 'spotify'));
+    r = await call('GET', '/api/posts?category=nope');
+    check('posts ?category=invalid -> 400', r.status === 400);
+
+    const spotifyLink = discovery.detectSocialLink('https://open.spotify.com/intl-fr/playlist/37i9dQZF1DWVYgpMbMPJMz?si=abc');
+    check('detect Spotify playlist + embed URL', spotifyLink.platform === 'spotify' && spotifyLink.embed_url === 'https://open.spotify.com/embed/playlist/37i9dQZF1DWVYgpMbMPJMz' && spotifyLink.external_id === 'playlist:37i9dQZF1DWVYgpMbMPJMz');
+    check('detect Spotify bad id -> null', discovery.detectSocialLink('https://open.spotify.com/playlist/short') === null);
+    const fakeOembed = async () => ({ ok: true, json: async () => ({ title: 'WorshipNow', thumbnail_url: 'https://i.scdn.co/image/x' }) });
+    const spotifyValidated = await discovery.validateSocialLink(spotifyLink, { fetchImpl: fakeOembed });
+    check('Spotify oEmbed validation', spotifyValidated.ok && spotifyValidated.validation === 'oembed' && spotifyValidated.title === 'WorshipNow');
+    const amazonLink = discovery.detectSocialLink('https://music.amazon.ca/albums/B0ABC12345?ref=1');
+    check('detect Amazon Music album link card', amazonLink.platform === 'amazon-music' && amazonLink.url === 'https://music.amazon.ca/albums/B0ABC12345' && amazonLink.embed_url === null);
+    const amazonValidated = await discovery.validateSocialLink(amazonLink);
+    check('Amazon Music pattern validation (no oEmbed)', amazonValidated.ok && amazonValidated.validation === 'pattern');
+    r = await call('POST', '/api/discovery/queue', { url: 'https://music.amazon.com/albums/B0ABC12345', text: 'Worship album on Amazon Music', author_name: 'Test' }, { 'x-admin-key': 'test-admin-key' });
+    check('queue Amazon Music -> 201 link card, categorized', r.status === 201 && r.json.post.media_platform === 'amazon-music' && r.json.category === 'worship' && r.json.validation === 'pattern', JSON.stringify(r.json));
+    r = await call('POST', '/api/discovery/queue', { url: 'https://music.amazon.com/albums/B0ABC12345' }, { 'x-admin-key': 'test-admin-key' });
+    check('queue Amazon duplicate -> 409', r.status === 409);
+
+    // Backfill: a pre-category discovery post gets classified.
+    const legacy = await db.createDiscoveryPost({ platform: 'youtube', external_id: 'legacyVid01', url: 'https://www.youtube.com/watch?v=legacyVid01', title: 'Prophetic Word for Canada', author_name: 'Legacy', image_url: null, source_id: null });
+    check('legacy discovery post starts uncategorized', legacy.category === null || legacy.category === undefined);
+    const backfilled = await discovery.backfillCategories(db);
+    r = await call('GET', '/api/posts?category=prophetic');
+    check('backfill categorizes legacy discovery posts', backfilled >= 1 && r.json.posts.some((x) => x.id === legacy.id && x.category === 'prophetic'));
+
+    console.log('Books');
+    r = await call('GET', '/api/books');
+    check('books: Endel first, classics follow', r.status === 200 && r.json.books[0].author === 'Endel E Christian Achelus' && r.json.books[0].read_url === 'https://share.google/WkhPDD7YIzfEFUOED' && r.json.books.length >= 8, JSON.stringify(r.json.books && r.json.books.length));
+    check('books: deduped ids + typographic covers', new Set(r.json.books.map((b) => b.id)).size === r.json.books.length && r.json.books.every((b) => b.cover && b.cover.title === b.title && b.cover.color && b.read_url.startsWith('https://')));
+    check('books: rotation hours 4', r.json.rotation_hours === 4);
+    const bucketMs = 4 * 60 * 60 * 1000;
+    const orderA = books.listBooks({ now: bucketMs * 1000 }).map((b) => b.id);
+    const orderB = books.listBooks({ now: bucketMs * 1001 }).map((b) => b.id);
+    check('books: rotation changes order, Endel stays first', orderA[0] === orderB[0] && orderA.join() !== orderB.join() && [...orderA].sort().join() === [...orderB].sort().join());
+    check('books: same bucket same order', books.listBooks({ now: bucketMs * 1000 + 123 }).map((b) => b.id).join() === orderA.join());
+    r = await call('GET', '/api/books?category=encouragement');
+    check('books ?category filter', r.status === 200 && r.json.books.length >= 1 && r.json.books.every((b) => b.category === 'encouragement'));
+
 
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {

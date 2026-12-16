@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const discovery = require('./discovery');
+const books = require('./books');
 
 const TIERS = {
   bronze: { label: 'Bronze', amountCents: 195 },
@@ -75,6 +76,8 @@ function detectMediaPlatform(url) {
   if (host.includes('instagram.com')) return 'instagram';
   if (host.includes('facebook.com') || host.includes('fb.watch')) return 'facebook';
   if (host.includes('tiktok.com')) return 'tiktok';
+  if (host.includes('open.spotify.com')) return 'spotify';
+  if (/^music\.amazon\./.test(host)) return 'amazon-music';
   return 'link';
 }
 
@@ -577,7 +580,33 @@ function createApp(db) {
     '/api/posts',
     wrap(async (req, res) => {
       const mediaOnly = ['1', 'true'].includes(cleanText(req.query.media).toLowerCase());
-      res.json({ posts: await db.listPosts(100, mediaOnly) });
+      const category = cleanText(req.query.category).toLowerCase() || null;
+      if (category && !discovery.CATEGORIES.includes(category)) {
+        return res.status(400).json({
+          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+        });
+      }
+      res.json({ posts: await db.listPosts(100, mediaOnly, category) });
+    })
+  );
+
+  // Curated Christian books: Endel's book first, then public-domain
+  // classics whose featured order rotates every 4 hours.
+  app.get(
+    '/api/books',
+    wrap(async (req, res) => {
+      const category = cleanText(req.query.category).toLowerCase() || null;
+      if (category && !discovery.CATEGORIES.includes(category)) {
+        return res.status(400).json({
+          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+        });
+      }
+      res.json({
+        books: books.listBooks({ category }),
+        categories: discovery.CATEGORIES,
+        rotation_hours: books.ROTATION_HOURS,
+        rotation_bucket: books.rotationBucket(),
+      });
     })
   );
 
@@ -607,13 +636,23 @@ function createApp(db) {
           error: 'Share at least one of: text, image_url/image_data, media_url (reel/video link).',
         });
       }
+      const requestedCategory = cleanText(body.category).toLowerCase() || null;
+      if (requestedCategory && !discovery.CATEGORIES.includes(requestedCategory)) {
+        return res.status(400).json({
+          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+        });
+      }
+      const mediaPlatform = detectMediaPlatform(mediaUrl);
       const post = await db.createPost({
         author_name: optionalText(body.author_name || body.name, 60),
         text,
         image_url: imageUrl,
         image_data: imageData,
         media_url: mediaUrl,
-        media_platform: detectMediaPlatform(mediaUrl),
+        media_platform: mediaPlatform,
+        category:
+          requestedCategory ||
+          discovery.classifyCategory({ title: text, platform: mediaPlatform }),
       });
       res.status(201).json({ post });
     })
@@ -925,8 +964,14 @@ function createApp(db) {
       const body = req.body || {};
       const platform = cleanText(body.platform).toLowerCase();
       const handle = cleanText(body.handle);
-      if (!['youtube', 'instagram', 'facebook', 'tiktok'].includes(platform) || !handle || handle.length > 80) {
-        return res.status(400).json({ error: 'platform (youtube|instagram|facebook|tiktok) and handle are required.' });
+      if (!['youtube', 'instagram', 'facebook', 'tiktok', 'spotify', 'amazon-music'].includes(platform) || !handle || handle.length > 80) {
+        return res.status(400).json({ error: 'platform (youtube|instagram|facebook|tiktok|spotify|amazon-music) and handle are required.' });
+      }
+      const sourceCategory = cleanText(body.category).toLowerCase() || null;
+      if (sourceCategory && !discovery.CATEGORIES.includes(sourceCategory)) {
+        return res.status(400).json({
+          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+        });
       }
       const url = body.url ? cleanUrl(body.url) : null;
       if (url === undefined) return res.status(400).json({ error: 'url must be a valid http(s) URL.' });
@@ -939,6 +984,7 @@ function createApp(db) {
         external_id: optionalText(body.external_id, 80),
         url,
         trust,
+        category: sourceCategory,
         enabled: body.enabled !== false,
       });
       res.status(201).json({ source });
@@ -974,7 +1020,13 @@ function createApp(db) {
       const link = discovery.detectSocialLink(cleanText(body.url));
       if (!link) {
         return res.status(400).json({
-          error: 'url must be an Instagram, Facebook, TikTok or YouTube post/reel/video link.',
+          error: 'url must be an Instagram, Facebook, TikTok, YouTube, Spotify or Amazon Music link.',
+        });
+      }
+      const requestedCategory = cleanText(body.category).toLowerCase() || null;
+      if (requestedCategory && !discovery.CATEGORIES.includes(requestedCategory)) {
+        return res.status(400).json({
+          error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
         });
       }
       if (await db.findDiscoveryItem(link.platform, link.external_id)) {
@@ -984,16 +1036,38 @@ function createApp(db) {
       if (!validated.ok) {
         return res.status(422).json({ error: validated.error || 'The platform could not validate this link.' });
       }
+      const title = optionalText(body.text, 500) || validated.title || null;
+      const authorName = optionalText(body.author_name, 60) || validated.author_name || null;
+      const category =
+        requestedCategory ||
+        discovery.classifyCategory({
+          title,
+          author_name: authorName,
+          platform: link.platform,
+          // Spotify shows/episodes are podcasts; other Spotify audio
+          // defaults to worship unless keywords say otherwise.
+          defaultCategory:
+            link.platform === 'spotify' &&
+            (link.spotify_type === 'show' || link.spotify_type === 'episode')
+              ? 'podcast'
+              : null,
+        });
       const post = await db.createDiscoveryPost({
         platform: link.platform,
         external_id: link.external_id,
         url: link.url,
-        title: optionalText(body.text, 500) || validated.title || null,
-        author_name: optionalText(body.author_name, 60) || validated.author_name || null,
+        title,
+        author_name: authorName,
         image_url: validated.thumbnail || null,
         source_id: null,
+        category,
       });
-      res.status(201).json({ post, validation: validated.validation });
+      res.status(201).json({
+        post,
+        validation: validated.validation,
+        category,
+        embed_url: link.embed_url || validated.embed_url || null,
+      });
     })
   );
 

@@ -4,34 +4,95 @@
  * Christian content discovery engine.
  *
  * Lawful sources only:
- * - YouTube: public channel RSS feeds (no API key, no scraping).
- * - Instagram/Facebook/TikTok: no open search API exists, so discovery works
- *   from a curated registry of approved accounts plus an admin queue of
- *   approved reel links, validated through official oEmbed endpoints where
- *   available (TikTok oEmbed is public; Meta oEmbed needs a token, supplied
- *   via META_OEMBED_TOKEN when available; otherwise the link pattern is
- *   validated and the embed itself is the display mechanism).
+ * - YouTube: public channel RSS feeds (no API key, no scraping) for
+ *   verified ministry / worship / rights-holder channels.
+ * - Spotify: official oEmbed validation + embed intake, plus seeded
+ *   verified Christian playlists and a podcast episode.
+ * - Amazon Music: no public oEmbed endpoint exists (probed 2026-12-16,
+ *   404), so links are pattern-validated and shared as link cards.
+ * - Instagram/Facebook/TikTok: no open search API exists, so discovery
+ *   works from a curated registry of approved accounts plus an admin
+ *   queue of approved reel links, validated through official oEmbed
+ *   endpoints where available.
  *
- * Discovered items become normal platform posts (source = 'discovery'), so
- * they appear in the Feed and Christian Media gallery with the existing
- * autoplay embed rendering. Dedupe is by (platform, external_id) and by
- * media_url, so a video is never shared twice.
+ * Discovered items become normal platform posts (source = 'discovery')
+ * with a category (faith, encouragement, prophetic, worship, podcast,
+ * movies, documentaries), so they appear in the Feed and Christian
+ * Media with the existing autoplay embed rendering and can be filtered
+ * with GET /api/posts?category=. Dedupe is by (platform, external_id)
+ * and by media_url, so content is never shared twice.
+ *
+ * Cadence: a run shortly after startup, then every 4 hours by default
+ * (DISCOVERY_INTERVAL_HOURS overrides; DISCOVERY_ENABLED=0 disables).
  */
 
-// Verified live 2026-12-16: each YouTube channel_id below returned HTTP 200
-// RSS with entries. Maverick City Music's feed returned no entries and is
-// therefore not seeded.
+const DEFAULT_INTERVAL_HOURS = 4;
+
+function discoveryIntervalHours(env = process.env) {
+  const hours = Number(env.DISCOVERY_INTERVAL_HOURS);
+  return Number.isFinite(hours) && hours > 0 ? hours : DEFAULT_INTERVAL_HOURS;
+}
+
+const CATEGORIES = [
+  'faith',
+  'encouragement',
+  'prophetic',
+  'worship',
+  'podcast',
+  'movies',
+  'documentaries',
+];
+
+// Verified live 2026-12-16: each YouTube channel_id below returned
+// HTTP 200 RSS with entries, and the channel identity was confirmed
+// from the channel page canonical URL. `category` is the source's
+// default category when a title carries no stronger keyword signal.
+// Rejected after verification (not seeded): CBN and The 700 Club
+// (RSS is news/politics-led), ElijahStreams (political prophetic
+// titles), Lakewood Church (duplicates Joel Osteen sermons), Pure Flix
+// (@pureflix 404; trailers only), "Christian Movies" (rights holder
+// unverified), @AngelStudios (an unrelated person), life.church
+// (RSS returned no entries), Maverick City Music (RSS empty).
 const SEED_SOURCES = [
-  { platform: 'youtube', handle: '@endel_christian', name: 'Endel Christian', external_id: 'UCbO8XtGLWwOrsy8yc5Hb1Rg', url: 'https://www.youtube.com/@endel_christian', trust: 'owner' },
-  { platform: 'youtube', handle: '@hillsongworship', name: 'Hillsong Worship', external_id: 'UC4q12NoPNySbVqwpw4iO5Vg', url: 'https://www.youtube.com/@hillsongworship', trust: 'trusted' },
-  { platform: 'youtube', handle: '@elevationworship', name: 'Elevation Worship', external_id: 'UCSf-NCzjwcnXErUBW_qeFvA', url: 'https://www.youtube.com/@elevationworship', trust: 'trusted' },
-  { platform: 'youtube', handle: '@bethelmusic', name: 'Bethel Music', external_id: 'UCbertc-gMbkkHuSmg0qwnxw', url: 'https://www.youtube.com/@bethelmusic', trust: 'trusted' },
-  { platform: 'youtube', handle: '@tbn', name: 'TBN', external_id: 'UCq1BLq3MpYj0-77WKQPu5Cg', url: 'https://www.youtube.com/@tbn', trust: 'trusted' },
-  { platform: 'youtube', handle: '@ElevationChurch', name: 'Elevation Church', external_id: 'UCIQqvZbHSwX0yKNVK1MyYjQ', url: 'https://www.youtube.com/@ElevationChurch', trust: 'trusted' },
-  { platform: 'youtube', handle: '@StevenFurtick', name: 'Steven Furtick', external_id: 'UCDDSmXjv5vXqXo6OYuu83CA', url: 'https://www.youtube.com/@StevenFurtick', trust: 'trusted' },
-  { platform: 'instagram', handle: '@endelchris', name: 'Endel (Instagram)', external_id: null, url: 'https://www.instagram.com/endelchris', trust: 'owner' },
-  { platform: 'tiktok', handle: '@endel.christian.a', name: 'Endel Chris (TikTok)', external_id: null, url: 'https://www.tiktok.com/@endel.christian.a', trust: 'owner' },
-  { platform: 'facebook', handle: 'Endel Achelus', name: 'Endel Achelus (Facebook)', external_id: null, url: null, trust: 'owner' },
+  { platform: 'youtube', handle: '@endel_christian', name: 'Endel Christian', external_id: 'UCbO8XtGLWwOrsy8yc5Hb1Rg', url: 'https://www.youtube.com/@endel_christian', trust: 'owner', category: 'faith' },
+  { platform: 'youtube', handle: '@hillsongworship', name: 'Hillsong Worship', external_id: 'UC4q12NoPNySbVqwpw4iO5Vg', url: 'https://www.youtube.com/@hillsongworship', trust: 'trusted', category: 'worship' },
+  { platform: 'youtube', handle: '@elevationworship', name: 'Elevation Worship', external_id: 'UCSf-NCzjwcnXErUBW_qeFvA', url: 'https://www.youtube.com/@elevationworship', trust: 'trusted', category: 'worship' },
+  { platform: 'youtube', handle: '@bethelmusic', name: 'Bethel Music', external_id: 'UCbertc-gMbkkHuSmg0qwnxw', url: 'https://www.youtube.com/@bethelmusic', trust: 'trusted', category: 'worship' },
+  { platform: 'youtube', handle: '@tbn', name: 'TBN', external_id: 'UCq1BLq3MpYj0-77WKQPu5Cg', url: 'https://www.youtube.com/@tbn', trust: 'trusted', category: 'faith' },
+  { platform: 'youtube', handle: '@ElevationChurch', name: 'Elevation Church', external_id: 'UCIQqvZbHSwX0yKNVK1MyYjQ', url: 'https://www.youtube.com/@ElevationChurch', trust: 'trusted', category: 'faith' },
+  { platform: 'youtube', handle: '@StevenFurtick', name: 'Steven Furtick', external_id: 'UCDDSmXjv5vXqXo6OYuu83CA', url: 'https://www.youtube.com/@StevenFurtick', trust: 'trusted', category: 'encouragement' },
+  // Encouragement / faith / prophetic ministries (added 2026-12-16).
+  { platform: 'youtube', handle: '@joycemeyer', name: 'Joyce Meyer Ministries', external_id: 'UCER2LBsm4hB_Kxte63RoftQ', url: 'https://www.youtube.com/@joycemeyer', trust: 'trusted', category: 'encouragement' },
+  { platform: 'youtube', handle: '@JoelOsteen', name: 'Joel Osteen', external_id: 'UCvxWyn4rfcI2H9APhfUIB1Q', url: 'https://www.youtube.com/@JoelOsteen', trust: 'trusted', category: 'encouragement' },
+  { platform: 'youtube', handle: '@tphdallas', name: "The Potter's House of Dallas", external_id: 'UCjQbTcszB-gRhDByY9WhySw', url: 'https://www.youtube.com/@tphdallas', trust: 'trusted', category: 'encouragement' },
+  { platform: 'youtube', handle: '@bibleproject', name: 'BibleProject', external_id: 'UCVfwlh9XpX2Y_tQfjeln9QA', url: 'https://www.youtube.com/@bibleproject', trust: 'trusted', category: 'faith' },
+  { platform: 'youtube', handle: '@desiringGod', name: 'Desiring God', external_id: 'UCnrFlpro0xfYjz6s5Xa8WWw', url: 'https://www.youtube.com/@desiringGod', trust: 'trusted', category: 'faith' },
+  { platform: 'youtube', handle: '@gotquestions', name: 'Got Questions Ministries', external_id: 'UCrHADU8H0P2Q_79sAhYjlGA', url: 'https://www.youtube.com/@gotquestions', trust: 'trusted', category: 'faith' },
+  { platform: 'youtube', handle: '@SidRoth', name: "Sid Roth's It's Supernatural!", external_id: 'UCczq0lf4nd5GHG-2Pjoz4Vw', url: 'https://www.youtube.com/@SidRoth', trust: 'trusted', category: 'prophetic' },
+  // Christian movies from rights holders / distributors (2026-12-16).
+  { platform: 'youtube', handle: '@visionvideo', name: 'Vision Video', external_id: 'UCAq4l4wxdM-9NfUfJ9b3RiA', url: 'https://www.youtube.com/@visionvideo', trust: 'trusted', category: 'movies' },
+  { platform: 'youtube', handle: '@EncourageTV', name: 'EncourageTV', external_id: 'UCZEQZQ8HhFbyFjXUT46XH8g', url: 'https://www.youtube.com/@EncourageTV', trust: 'trusted', category: 'movies' },
+  // Christian documentaries / apologetics ministries (2026-12-16).
+  { platform: 'youtube', handle: '@answersingenesis', name: 'Answers in Genesis', external_id: 'UCicvc24eAbFp-thRrBnSP2A', url: 'https://www.youtube.com/@answersingenesis', trust: 'trusted', category: 'documentaries' },
+  { platform: 'youtube', handle: '@LivingWaters', name: 'Living Waters', external_id: 'UCmrVJGUS1u5-Hsm_BFS_1YA', url: 'https://www.youtube.com/@LivingWaters', trust: 'trusted', category: 'documentaries' },
+  // Christian podcasts (2026-12-16).
+  { platform: 'youtube', handle: '@TheBibleRecap', name: 'The Bible Recap', external_id: 'UCtCEoFMIllD5aOYneLrP4Vw', url: 'https://www.youtube.com/@TheBibleRecap', trust: 'trusted', category: 'podcast' },
+  { platform: 'youtube', handle: '@CraigGroeschel', name: 'Craig Groeschel', external_id: 'UCIIdiIO-Y20hRW9niR0CA8A', url: 'https://www.youtube.com/@CraigGroeschel', trust: 'trusted', category: 'podcast' },
+  { platform: 'instagram', handle: '@endelchris', name: 'Endel (Instagram)', external_id: null, url: 'https://www.instagram.com/endelchris', trust: 'owner', category: 'faith' },
+  { platform: 'tiktok', handle: '@endel.christian.a', name: 'Endel Chris (TikTok)', external_id: null, url: 'https://www.tiktok.com/@endel.christian.a', trust: 'owner', category: 'faith' },
+  { platform: 'facebook', handle: 'Endel Achelus', name: 'Endel Achelus (Facebook)', external_id: null, url: null, trust: 'owner', category: 'faith' },
+];
+
+// Spotify seeds, each verified live via the official oEmbed endpoint
+// on 2026-12-16 (title below is the oEmbed title). Seeded once as
+// discovery posts, deduped like everything else; never re-shared.
+const SEED_SPOTIFY_ITEMS = [
+  { type: 'playlist', id: '37i9dQZF1DWVYgpMbMPJMz', title: 'WorshipNow', author_name: 'Spotify', category: 'worship', image_url: 'https://i.scdn.co/image/ab67706f000000024a48993fb0a0d708f4e7cb73' },
+  { type: 'playlist', id: '37i9dQZF1DX8091X7wyurB', title: 'Praise and Worship', author_name: 'Spotify', category: 'worship', image_url: 'https://i.scdn.co/image/ab67706f0000000202795aa9ef3e7a05105b7ee0' },
+  { type: 'playlist', id: '37i9dQZF1DZ06evO2jUWJ2', title: 'This Is Elevation Worship', author_name: 'Spotify', category: 'worship', image_url: null },
+  { type: 'playlist', id: '5jY2omMq3HahObUDeuR4N0', title: 'Hillsong Worship - Best Of Everything', author_name: 'Spotify Worship', category: 'worship', image_url: null },
+  { type: 'playlist', id: '37i9dQZF1DXcb6CQIjdqKy', title: 'Top Christian & Gospel', author_name: 'Spotify', category: 'worship', image_url: 'https://i.scdn.co/image/ab67706f00000002226226d00015c1e14a25b081' },
+  { type: 'episode', id: '7wSLC4fLbXzULwiIPikaq2', title: 'The Bible Recap — Day 349 (Colossians 1-4, Philemon 1)', author_name: 'The Bible Recap', category: 'podcast', image_url: 'https://image-cdn-fa.spotifycdn.com/image/ab67656300005f1f0dd23ff0a3e304cf357f7563' },
 ];
 
 // Christian relevance keywords (EN/FR/ES/PT). Matched case-insensitively
@@ -45,24 +106,100 @@ const KEYWORDS = [
   'blessing', 'blessed', 'heaven', 'kingdom', 'revival', 'anoint',
   'glory', 'almighty', 'redeemer', 'emmanuel', 'hosanna', 'prophet',
   'evangel', 'disciple', 'communion', 'baptis', 'resurrection', 'cross',
+  'christian', 'christmas', 'full movie', 'documentary', 'podcast',
   // French
   'dieu', 'seigneur', 'eglise', 'priere', 'louange', 'adoration',
   'evangile', 'saint-esprit', 'temoignage', 'gloire', 'benediction',
   'sauveur', 'foi', 'grace', 'parole de dieu', 'cantique', 'alleluia',
+  'chretien', 'noel', 'documentaire',
   // Spanish
   'dios', 'senor', 'iglesia', 'oracion', 'alabanza', 'adoracion',
   'evangelio', 'espiritu santo', 'testimonio', 'gloria', 'bendicion',
-  'salvador', 'fe', 'gracia', 'biblia', 'cristo',
+  'salvador', 'fe', 'gracia', 'biblia', 'cristo', 'cristiano', 'navidad',
+  'documental',
   // Portuguese
   'deus', 'senhor', 'igreja', 'oracao', 'louvor', 'adoracao',
   'evangelho', 'espirito santo', 'testemunho', 'gloria', 'bencao',
-  'salvador', 'fe', 'graca', 'biblia', 'cristo',
+  'salvador', 'fe', 'graca', 'biblia', 'cristo', 'cristao', 'natal',
+  'documentario',
 ];
 
-// Content that never belongs on the platform, even from a trusted source.
+// Content that never belongs on the platform, even from a trusted
+// source: occult/gambling, plus partisan-politics news framing (the
+// platform shares ministry content, not campaign coverage).
 const BLOCKLIST = [
   'horoscope', 'astrology', 'tarot', 'psychic', 'casino', 'betting',
   'lottery', 'explicit', 'nsfw',
+  'trump', 'biden', 'election results', 'campaign rally',
+];
+
+// Category keywords (EN/FR/ES/PT), accent-insensitive. Checked in
+// CATEGORY_PRIORITY order; the first category with a match wins, so a
+// "documentary film" is a documentary and a "full movie" with worship
+// in the title is a movie. No match falls back to the source default
+// (worship channels -> worship, movie channels -> movies, ...), then
+// to 'faith'.
+const CATEGORY_KEYWORDS = {
+  documentaries: [
+    'documentary', 'documentaries', 'documentaire', 'documental',
+    'documentario', 'docuseries', 'serie documentaire',
+    'serie documental', 'documentary series',
+  ],
+  movies: [
+    'full movie', 'christian movie', 'full film', 'feature film',
+    'movie', 'film complet', 'pelicula completa', 'filme completo',
+    'pelicula', 'filme', 'film', 'cinema',
+  ],
+  podcast: [
+    'podcast', 'balado', 'episode', 'episodio', 'interview',
+    'entretien', 'entrevista', 'conversation with',
+  ],
+  worship: [
+    'worship', 'praise', 'louange', 'adoration', 'alabanza', 'louvor',
+    'adoracao', 'hymn', 'cantique', 'himno', 'hino', 'cantico',
+    'gospel music', 'chorus', 'choir', 'coro', 'song', 'chant',
+    'hallelujah', 'alleluia', 'hosanna', 'adorer', 'alabar', 'louvar',
+  ],
+  prophetic: [
+    'prophetic', 'prophecy', 'prophet', 'prophetie', 'profecia',
+    'profeta', 'profetico', 'prophesying', 'word of the lord',
+    'thus saith', 'parole du seigneur', 'palabra del senor',
+    'palavra do senhor', 'prophetic word', 'parole prophetique',
+    'palabra profetica', 'palavra profetica',
+  ],
+  encouragement: [
+    'encouragement', 'encourage', 'hope', 'esperance', 'esperanza',
+    'esperanca', 'strength', 'force', 'fuerza', 'forca', 'comfort',
+    'reconfort', 'consuelo', 'consolo', 'animo', 'exhortation',
+    'uplift', 'devotion', 'devotional', 'daily devotion', 'healing',
+    'guerison', 'sanidad', 'cura', 'breakthrough', 'do not fear',
+    'ne crains pas', 'no temas', 'nao temas', 'peace', 'paix', 'paz',
+    'joy', 'joie', 'alegria', 'contentment', 'prayer', 'priere',
+    'oracion', 'oracao',
+  ],
+  faith: [
+    'faith', 'foi', 'fe', 'believe', 'croire', 'creer', 'crer',
+    'trust', 'confiance', 'confianza', 'confianca', 'bible', 'biblia',
+    'sermon', 'preaching', 'predication', 'predicacion', 'pregacao',
+    'teaching', 'enseignement', 'ensenanza', 'ensino', 'gospel',
+    'evangile', 'evangelio', 'evangelho', 'jesus', 'christ', 'cristo',
+    'scripture', 'ecriture', 'escritura', 'church', 'eglise',
+    'iglesia', 'igreja', 'holy spirit', 'saint-esprit',
+    'espiritu santo', 'espirito santo', 'testimony', 'temoignage',
+    'testimonio', 'testemunho', 'salvation', 'salut', 'salvacion',
+    'salvacao', 'grace', 'gracia', 'graca', 'god', 'dieu', 'dios',
+    'deus', 'prayer', 'priere', 'oracion', 'oracao',
+  ],
+};
+
+const CATEGORY_PRIORITY = [
+  'documentaries',
+  'movies',
+  'podcast',
+  'worship',
+  'prophetic',
+  'encouragement',
+  'faith',
 ];
 
 function normalize(text) {
@@ -72,14 +209,57 @@ function normalize(text) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+// Accent-insensitive keyword match. Short/single words match on word
+// boundaries (so 'fe' does not match "life"); phrases match as
+// substrings.
+function matchesKeyword(haystack, keyword) {
+  const needle = normalize(keyword);
+  if (!needle.includes(' ') && needle.length <= 12) {
+    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(haystack);
+  }
+  return haystack.includes(needle);
+}
+
 function isChristianContent({ title, description, trust } = {}) {
   const haystack = normalize(`${title || ''} ${description || ''}`);
   if (BLOCKLIST.some((word) => haystack.includes(word))) return false;
-  if (KEYWORDS.some((word) => haystack.includes(normalize(word)))) return true;
+  if (KEYWORDS.some((word) => matchesKeyword(haystack, word))) return true;
   // Owner/trusted ministry channels: their uploads are Christian content by
   // source (e.g. a worship song title with no keyword). Untrusted sources
   // must match a keyword.
   return trust === 'owner' || trust === 'trusted';
+}
+
+/**
+ * Classify a discovered/queued post into one of CATEGORIES.
+ * `defaultCategory` is the source's default (e.g. worship channels);
+ * `platform` gives a sensible fallback (Spotify audio -> worship,
+ * Spotify show/episode -> podcast). Final fallback is 'faith'.
+ */
+function classifyCategory({ title, description, author_name, defaultCategory, platform } = {}) {
+  // Title + author first: descriptions are often boilerplate (podcast
+  // links, channel promos) that would misclassify the actual content.
+  // 'faith' keywords are generic, so a source default (podcast/movie/
+  // worship channel) wins over a bare faith match in the title.
+  const titleHaystack = normalize(`${title || ''} ${author_name || ''}`);
+  let titleFaith = false;
+  for (const category of CATEGORY_PRIORITY) {
+    if (CATEGORY_KEYWORDS[category].some((word) => matchesKeyword(titleHaystack, word))) {
+      if (category === 'faith') { titleFaith = true; break; }
+      return category;
+    }
+  }
+  if (defaultCategory && CATEGORIES.includes(defaultCategory)) return defaultCategory;
+  if (titleFaith) return 'faith';
+  const descHaystack = normalize(description || '');
+  for (const category of CATEGORY_PRIORITY) {
+    if (CATEGORY_KEYWORDS[category].some((word) => matchesKeyword(descHaystack, word))) {
+      return category;
+    }
+  }
+  if (platform === 'spotify') return 'worship';
+  return 'faith';
 }
 
 function decodeXml(text) {
@@ -129,6 +309,52 @@ async function fetchText(fetchImpl, url) {
   return res.text();
 }
 
+// Backfill categories for discovery posts created before categories
+// existed (category IS NULL). Runs on startup (via the first discovery
+// run) and is idempotent — classified posts are never touched again.
+async function backfillCategories(db) {
+  if (!db.listDiscoveryPostsMissingCategory) return 0;
+  const sources = await db.listDiscoverySources().catch(() => []);
+  const byId = new Map(sources.map((s) => [s.id, s]));
+  const posts = await db.listDiscoveryPostsMissingCategory(500);
+  let updated = 0;
+  for (const post of posts) {
+    const source = post.source_id ? byId.get(post.source_id) : null;
+    const category = classifyCategory({
+      title: post.text,
+      author_name: post.author_name,
+      defaultCategory: source ? source.category : null,
+      platform: post.media_platform,
+    });
+    await db.updatePostCategory(post.id, category);
+    updated += 1;
+  }
+  return updated;
+}
+
+// Seed the verified Spotify playlists/podcast once (deduped).
+async function seedSpotifyItems(db) {
+  let added = 0;
+  for (const item of SEED_SPOTIFY_ITEMS) {
+    const externalId = `${item.type}:${item.id}`;
+    const url = `https://open.spotify.com/${item.type}/${item.id}`;
+    if (await db.findDiscoveryItem('spotify', externalId)) continue;
+    if (await db.findPostByMediaUrl(url)) continue;
+    await db.createDiscoveryPost({
+      platform: 'spotify',
+      external_id: externalId,
+      url,
+      title: item.title,
+      author_name: item.author_name,
+      image_url: item.image_url,
+      source_id: null,
+      category: item.category,
+    });
+    added += 1;
+  }
+  return added;
+}
+
 /**
  * One discovery run over enabled YouTube sources.
  * Caps: per source and total, so the Feed grows gently, newest first.
@@ -138,10 +364,12 @@ async function runDiscovery(db, options = {}) {
   const capPerSource = options.capPerSource ?? 3;
   const capTotal = options.capTotal ?? 12;
   await db.seedDiscoverySources(SEED_SOURCES);
+  await backfillCategories(db).catch(() => 0);
+  const spotifySeeded = await seedSpotifyItems(db).catch(() => 0);
   const sources = (await db.listDiscoverySources()).filter(
     (s) => s.platform === 'youtube' && s.enabled && s.external_id
   );
-  const summary = { sources: sources.length, checked: 0, added: 0, skipped: 0, errors: [] };
+  const summary = { sources: sources.length, checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded, errors: [] };
 
   const candidates = [];
   for (const source of sources) {
@@ -190,13 +418,22 @@ async function runDiscovery(db, options = {}) {
       author_name: entry.author || source.name,
       image_url: entry.thumbnail,
       source_id: source.id,
+      category: classifyCategory({
+        title: entry.title,
+        description: entry.description,
+        author_name: entry.author || source.name,
+        defaultCategory: source.category,
+        platform: 'youtube',
+      }),
     });
     summary.added += 1;
   }
   return summary;
 }
 
-// ---- Instagram / Facebook / TikTok curated intake ----
+// ---- Curated intake: social reels, Spotify, Amazon Music ----
+
+const SPOTIFY_TYPES = ['playlist', 'track', 'album', 'episode', 'show', 'artist'];
 
 function detectSocialLink(rawUrl) {
   let url;
@@ -209,6 +446,35 @@ function detectSocialLink(rawUrl) {
   const host = url.hostname.toLowerCase().replace(/^(www\.|m\.)/, '');
   const path = url.pathname;
   let match;
+  if (host === 'open.spotify.com' || host === 'spotify.com') {
+    match = new RegExp(
+      `^/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(?:embed/)?(${SPOTIFY_TYPES.join('|')})/([A-Za-z0-9]{22})(?:/|$)`
+    ).exec(path);
+    if (match) {
+      const type = match[1];
+      const id = match[2];
+      return {
+        platform: 'spotify',
+        external_id: `${type}:${id}`,
+        url: `https://open.spotify.com/${type}/${id}`,
+        embed_url: `https://open.spotify.com/embed/${type}/${id}`,
+        spotify_type: type,
+      };
+    }
+    return null;
+  }
+  if (/^music\.amazon\.(com|ca|co\.uk|de|fr|es|it|com\.br|com\.mx|in|co\.jp|com\.au)$/.test(host)) {
+    match = /^\/(albums|tracks|playlists|artists|podcasts|episodes)\/([A-Za-z0-9_-]+)/.exec(path);
+    if (match) {
+      return {
+        platform: 'amazon-music',
+        external_id: `${match[1]}:${match[2]}`,
+        url: `https://${host}/${match[1]}/${match[2]}`,
+        embed_url: null,
+      };
+    }
+    return null;
+  }
   if (host === 'instagram.com' || host === 'instagr.am') {
     match = /^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/.exec(path);
     if (match) return { platform: 'instagram', external_id: match[1], url: url.toString() };
@@ -238,16 +504,38 @@ function detectSocialLink(rawUrl) {
 }
 
 /**
- * Validate an approved social link through the official oEmbed endpoint
- * where one is publicly available. Returns { ok, validation, title,
- * author_name, thumbnail } — validation is 'oembed' when the platform
- * confirmed the post, 'pattern' when only the link shape could be checked
- * (Meta oEmbed requires a token; set META_OEMBED_TOKEN to enable it).
+ * Validate an approved link through the official oEmbed endpoint where
+ * one is publicly available (YouTube, TikTok, Spotify). Returns
+ * { ok, validation, title, author_name, thumbnail } — validation is
+ * 'oembed' when the platform confirmed the content, 'pattern' when
+ * only the link shape could be checked (Meta oEmbed needs a token;
+ * Amazon Music has no public oEmbed endpoint, probed 2026-12-16).
  */
 async function validateSocialLink(link, options = {}) {
   const fetchImpl = options.fetchImpl || fetch;
   const base = { ok: false, validation: 'pattern', title: null, author_name: null, thumbnail: null };
   try {
+    if (link.platform === 'spotify') {
+      const res = await fetchImpl(
+        `https://open.spotify.com/oembed?url=${encodeURIComponent(link.url)}`,
+        { signal: AbortSignal.timeout(15000) }
+      );
+      if (!res.ok) return { ...base, error: `Spotify oEmbed HTTP ${res.status}` };
+      const data = await res.json();
+      return {
+        ok: true,
+        validation: 'oembed',
+        title: data.title || null,
+        author_name: null,
+        thumbnail: data.thumbnail_url || null,
+        embed_url: link.embed_url,
+      };
+    }
+    if (link.platform === 'amazon-music') {
+      // No public Amazon Music oEmbed endpoint exists; the link is
+      // pattern-validated and shared as a link card, reported honestly.
+      return { ...base, ok: true };
+    }
     if (link.platform === 'tiktok') {
       const res = await fetchImpl(
         `https://www.tiktok.com/oembed?url=${encodeURIComponent(link.url)}`,
@@ -266,9 +554,6 @@ async function validateSocialLink(link, options = {}) {
     if (link.platform === 'instagram' || link.platform === 'facebook') {
       const token = process.env.META_OEMBED_TOKEN;
       if (!token) {
-        // Meta oEmbed requires an app token; the public embed script is the
-        // display mechanism, so a well-formed public post link is accepted
-        // and honestly reported as pattern-validated.
         return { ...base, ok: true };
       }
       const kind = link.platform === 'instagram' ? 'instagram_oembed' : 'oembed';
@@ -308,11 +593,19 @@ async function validateSocialLink(link, options = {}) {
 }
 
 module.exports = {
+  DEFAULT_INTERVAL_HOURS,
+  discoveryIntervalHours,
+  CATEGORIES,
+  CATEGORY_KEYWORDS,
   SEED_SOURCES,
+  SEED_SPOTIFY_ITEMS,
   KEYWORDS,
   isChristianContent,
+  classifyCategory,
   parseYouTubeRss,
   runDiscovery,
+  backfillCategories,
+  seedSpotifyItems,
   detectSocialLink,
   validateSocialLink,
 };
