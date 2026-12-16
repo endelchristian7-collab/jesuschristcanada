@@ -346,6 +346,39 @@ async function main() {
     console.log('Discovery categories, cadence, Spotify/Amazon, books');
     check('discovery interval default is 4h', discovery.DEFAULT_INTERVAL_HOURS === 4 && discovery.discoveryIntervalHours({}) === 4);
     check('discovery interval env override', discovery.discoveryIntervalHours({ DISCOVERY_INTERVAL_HOURS: '6' }) === 6 && discovery.discoveryIntervalHours({ DISCOVERY_INTERVAL_HOURS: 'junk' }) === 4);
+    check('cadence: feed 1h / media 4h defaults', discovery.discoveryScheduleHours({}).feed === 1 && discovery.discoveryScheduleHours({}).media === 4);
+    check('cadence: env overrides + legacy media override', discovery.discoveryScheduleHours({ DISCOVERY_FEED_INTERVAL_HOURS: '2', DISCOVERY_MEDIA_INTERVAL_HOURS: '8' }).feed === 2 && discovery.discoveryScheduleHours({ DISCOVERY_INTERVAL_HOURS: '6' }).media === 6 && discovery.discoveryScheduleHours({ DISCOVERY_FEED_INTERVAL_HOURS: 'junk' }).feed === 1);
+    check('cadence: feed cap 4, media cap 12', discovery.RUN_MODES.feed.capTotal === 4 && discovery.RUN_MODES.feed.capPerSource === 1 && discovery.RUN_MODES.media.capTotal === 12 && discovery.RUN_MODES.media.capPerSource === 3);
+    check('cadence: feed categories exclude long-form', !discovery.FEED_CATEGORIES.includes('movies') && !discovery.FEED_CATEGORIES.includes('podcast') && !discovery.FEED_CATEGORIES.includes('documentaries') && discovery.FEED_CATEGORIES.includes('worship'));
+    {
+      const delays = [];
+      const modes = [];
+      const sched = discovery.startDiscoveryScheduler(db, {
+        env: {},
+        run: async (mode) => { modes.push(mode); return { added: 0, skipped: 0, errors: [] }; },
+        log: () => {}, logError: () => {},
+        setTimeoutImpl: (fn, ms) => { delays.push(ms); return { unref() {} }; },
+        setIntervalImpl: (fn, ms) => { delays.push(ms); return { unref() {} }; },
+      });
+      check('scheduler: startup media + feed 1h + media 4h timers', sched.feedHours === 1 && sched.mediaHours === 4 && delays[0] === 30000 && delays[1] === 3600000 && delays[2] === 14400000, JSON.stringify(delays));
+      await sched.tick('feed');
+      check('scheduler: tick runs requested mode', modes[0] === 'feed');
+    }
+    {
+      const feedFixture = rssFixture
+        .replaceAll('vidNewest01', 'vidMovie001').replace('Praise &amp; Worship Live', 'Jesus Full Christian Movie')
+        .replaceAll('vidOlder002', 'vidFeed0001').replace('Morning Prayer', 'Hope and Faith in Jesus');
+      summary = await discovery.runDiscovery(db, { mode: 'feed', fetchImpl: async () => ({ ok: true, text: async () => feedFixture }) });
+      check('feed run: adds inspiring post, skips movie (media cadence)', summary.mode === 'feed' && summary.added === 1, JSON.stringify(summary));
+      const feedPosts = await db.listPosts(100);
+      check('feed run: movie not shared hourly, faith post shared', !feedPosts.some((x) => (x.media_url || '').includes('vidMovie001')) && feedPosts.some((x) => (x.media_url || '').includes('vidFeed0001')));
+      summary = await discovery.runDiscovery(db, { mode: 'feed', fetchImpl: async () => ({ ok: true, text: async () => feedFixture }) });
+      check('feed run: dedupe, second hourly run adds 0', summary.added === 0, JSON.stringify(summary));
+    }
+    r = await call('GET', '/api/discovery/sources');
+    check('sources response carries feed/media schedule', r.json.schedule && r.json.schedule.feed_hours === 1 && r.json.schedule.media_hours === 4, JSON.stringify(r.json.schedule));
+    r = await call('POST', '/api/discovery/run', { mode: 'bogus' }, { 'x-admin-key': 'test-admin-key' });
+    check('discovery run bad mode -> 400', r.status === 400);
     check('classify worship (FR louange)', discovery.classifyCategory({ title: 'Louange et adoration en direct' }) === 'worship');
     check('classify worship (ES alabanza)', discovery.classifyCategory({ title: 'Alabanza y adoración' }) === 'worship');
     check('classify prophetic (ES)', discovery.classifyCategory({ title: 'Palabra profética para ti' }) === 'prophetic');

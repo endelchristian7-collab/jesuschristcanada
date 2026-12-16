@@ -22,15 +22,46 @@
  * with GET /api/posts?category=. Dedupe is by (platform, external_id)
  * and by media_url, so content is never shared twice.
  *
- * Cadence: a run shortly after startup, then every 4 hours by default
- * (DISCOVERY_INTERVAL_HOURS overrides; DISCOVERY_ENABLED=0 disables).
+ * Cadence (Endel, 2026-12-16): the Feed (first page) is fed every
+ * 1 hour with a small run (up to 4 new inspiring posts), and Media
+ * every 4 hours with the full run (up to 12, all categories incl.
+ * podcast/movies/documentaries, Spotify seeds; books rotate on the
+ * same 4-hour bucket in books.js). A full media run also happens
+ * shortly after startup. DISCOVERY_FEED_INTERVAL_HOURS /
+ * DISCOVERY_MEDIA_INTERVAL_HOURS override (legacy
+ * DISCOVERY_INTERVAL_HOURS overrides the media cadence);
+ * DISCOVERY_ENABLED=0 disables.
  */
 
-const DEFAULT_INTERVAL_HOURS = 4;
+const DEFAULT_INTERVAL_HOURS = 4; // media cadence (legacy name)
+const DEFAULT_FEED_INTERVAL_HOURS = 1;
+const DEFAULT_MEDIA_INTERVAL_HOURS = 4;
+
+// Hourly Feed run: newest inspiring content only (no long-form
+// podcast/movies/documentaries — those feed Media every 4 hours).
+const FEED_CATEGORIES = ['faith', 'encouragement', 'prophetic', 'worship'];
+const RUN_MODES = {
+  feed: { capPerSource: 1, capTotal: 4, categories: FEED_CATEGORIES, seedSpotify: false },
+  media: { capPerSource: 3, capTotal: 12, categories: null, seedSpotify: true },
+};
+
+function positiveHours(value, fallback) {
+  const hours = Number(value);
+  return Number.isFinite(hours) && hours > 0 ? hours : fallback;
+}
 
 function discoveryIntervalHours(env = process.env) {
-  const hours = Number(env.DISCOVERY_INTERVAL_HOURS);
-  return Number.isFinite(hours) && hours > 0 ? hours : DEFAULT_INTERVAL_HOURS;
+  return positiveHours(env.DISCOVERY_INTERVAL_HOURS, DEFAULT_INTERVAL_HOURS);
+}
+
+function discoveryScheduleHours(env = process.env) {
+  return {
+    feed: positiveHours(env.DISCOVERY_FEED_INTERVAL_HOURS, DEFAULT_FEED_INTERVAL_HOURS),
+    media: positiveHours(
+      env.DISCOVERY_MEDIA_INTERVAL_HOURS,
+      discoveryIntervalHours(env)
+    ),
+  };
 }
 
 const CATEGORIES = [
@@ -482,20 +513,23 @@ async function seedSpotifyItems(db) {
  * Caps: per source and total, so the Feed grows gently, newest first.
  */
 async function runDiscovery(db, options = {}) {
+  const mode = RUN_MODES[options.mode] ? options.mode : 'media';
+  const preset = RUN_MODES[mode];
   const fetchImpl = options.fetchImpl || fetch;
-  const capPerSource = options.capPerSource ?? 3;
-  const capTotal = options.capTotal ?? 12;
+  const capPerSource = options.capPerSource ?? preset.capPerSource;
+  const capTotal = options.capTotal ?? preset.capTotal;
+  const allowedCategories = options.categories ?? preset.categories;
   await db.seedDiscoverySources(SEED_SOURCES);
   if (db.disableDiscoverySourcesByHandle) {
     await db.disableDiscoverySourcesByHandle(DISABLED_SOURCE_HANDLES).catch(() => {});
   }
   const purge = await purgeBlockedDiscoveryPosts(db).catch(() => ({ purged: 0, titles: [] }));
   await backfillCategories(db).catch(() => 0);
-  const spotifySeeded = await seedSpotifyItems(db).catch(() => 0);
+  const spotifySeeded = preset.seedSpotify ? await seedSpotifyItems(db).catch(() => 0) : 0;
   const sources = (await db.listDiscoverySources()).filter(
     (s) => s.platform === 'youtube' && s.enabled && s.external_id
   );
-  const summary = { sources: sources.length, checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded, purged: purge.purged, purged_titles: purge.titles, errors: [] };
+  const summary = { mode, cap_total: capTotal, sources: sources.length, checked: 0, added: 0, skipped: 0, spotify_seeded: spotifySeeded, purged: purge.purged, purged_titles: purge.titles, errors: [] };
 
   const candidates = [];
   for (const source of sources) {
@@ -512,6 +546,17 @@ async function runDiscovery(db, options = {}) {
           summary.skipped += 1;
           continue;
         }
+        const entryCategory = classifyCategory({
+          title: entry.title,
+          description: entry.description,
+          author_name: entry.author || source.name,
+          defaultCategory: source.category,
+          platform: 'youtube',
+        });
+        if (allowedCategories && !allowedCategories.includes(entryCategory)) {
+          summary.skipped += 1;
+          continue;
+        }
         if (await db.findDiscoveryItem('youtube', entry.external_id)) {
           summary.skipped += 1;
           continue;
@@ -520,7 +565,7 @@ async function runDiscovery(db, options = {}) {
           summary.skipped += 1;
           continue;
         }
-        candidates.push({ entry, source });
+        candidates.push({ entry, source, category: entryCategory });
         taken += 1;
         if (taken >= capPerSource) break;
       }
@@ -535,7 +580,7 @@ async function runDiscovery(db, options = {}) {
   candidates.sort((a, b) =>
     String(b.entry.published_at || '').localeCompare(String(a.entry.published_at || ''))
   );
-  for (const { entry, source } of candidates.slice(0, capTotal).reverse()) {
+  for (const { entry, source, category } of candidates.slice(0, capTotal).reverse()) {
     await db.createDiscoveryPost({
       platform: 'youtube',
       external_id: entry.external_id,
@@ -544,17 +589,63 @@ async function runDiscovery(db, options = {}) {
       author_name: entry.author || source.name,
       image_url: entry.thumbnail,
       source_id: source.id,
-      category: classifyCategory({
-        title: entry.title,
-        description: entry.description,
-        author_name: entry.author || source.name,
-        defaultCategory: source.category,
-        platform: 'youtube',
-      }),
+      category,
     });
     summary.added += 1;
   }
   return summary;
+}
+
+/**
+ * Two-cadence scheduler (Endel, 2026-12-16): Feed every 1 hour
+ * (small run), Media every 4 hours (full run). A full media run runs
+ * shortly after startup so a redeploy shares fresh content same day.
+ * Runs never overlap: if a run is in progress the other cadence is
+ * skipped that tick (the media run covers the feed content anyway).
+ * Timers are injectable for tests. Returns { feedHours, mediaHours,
+ * timers }.
+ */
+function startDiscoveryScheduler(db, options = {}) {
+  const env = options.env || process.env;
+  const { feed: feedHours, media: mediaHours } = discoveryScheduleHours(env);
+  const run = options.run || ((mode) => runDiscovery(db, { mode }));
+  const log = options.log || ((msg) => console.log(msg));
+  const logError = options.logError || ((msg) => console.error(msg));
+  const setTimeoutImpl = options.setTimeoutImpl || setTimeout;
+  const setIntervalImpl = options.setIntervalImpl || setInterval;
+  const startupDelayMs = options.startupDelayMs ?? 30 * 1000;
+  let running = false;
+  const tick = (mode) => {
+    if (running) return Promise.resolve(null);
+    running = true;
+    return Promise.resolve()
+      .then(() => run(mode))
+      .then((summary) => {
+        if (summary) {
+          log(
+            `Discovery ${mode} run: ${summary.added} added, ${summary.skipped} skipped, ` +
+              `${summary.errors.length} source errors`
+          );
+        }
+        return summary;
+      })
+      .catch((err) => {
+        logError(`Discovery ${mode} run failed: ${err.message}`);
+        return null;
+      })
+      .finally(() => {
+        running = false;
+      });
+  };
+  const timers = [
+    setTimeoutImpl(() => tick('media'), startupDelayMs),
+    setIntervalImpl(() => tick('feed'), feedHours * 60 * 60 * 1000),
+    setIntervalImpl(() => tick('media'), mediaHours * 60 * 60 * 1000),
+  ];
+  for (const timer of timers) {
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+  return { feedHours, mediaHours, timers, tick };
 }
 
 // ---- Curated intake: social reels, Spotify, Amazon Music ----
@@ -720,7 +811,13 @@ async function validateSocialLink(link, options = {}) {
 
 module.exports = {
   DEFAULT_INTERVAL_HOURS,
+  DEFAULT_FEED_INTERVAL_HOURS,
+  DEFAULT_MEDIA_INTERVAL_HOURS,
+  FEED_CATEGORIES,
+  RUN_MODES,
   discoveryIntervalHours,
+  discoveryScheduleHours,
+  startDiscoveryScheduler,
   CATEGORIES,
   CATEGORY_KEYWORDS,
   SEED_SOURCES,

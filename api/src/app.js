@@ -961,7 +961,11 @@ function createApp(db) {
   app.get(
     '/api/discovery/sources',
     wrap(async (req, res) => {
-      res.json({ sources: await db.listDiscoverySources() });
+      const schedule = discovery.discoveryScheduleHours();
+      res.json({
+        sources: await db.listDiscoverySources(),
+        schedule: { feed_hours: schedule.feed, media_hours: schedule.media },
+      });
     })
   );
 
@@ -1007,9 +1011,13 @@ function createApp(db) {
       if (discoveryRunning) {
         return res.status(409).json({ error: 'A discovery run is already in progress.' });
       }
+      const mode = cleanText((req.body || {}).mode).toLowerCase() || 'media';
+      if (!discovery.RUN_MODES[mode]) {
+        return res.status(400).json({ error: 'mode must be feed or media.' });
+      }
       discoveryRunning = true;
       try {
-        const summary = await discovery.runDiscovery(db);
+        const summary = await discovery.runDiscovery(db, { mode });
         res.json({ ok: true, ...summary });
       } finally {
         discoveryRunning = false;
