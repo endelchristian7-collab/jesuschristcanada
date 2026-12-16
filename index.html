@@ -910,7 +910,7 @@
 
       /* Hero: themed, no red background */
       .hero { background: var(--bg); min-height: 0; display: block; }
-      .hero .hero-content { padding-top: 3.6rem; padding-bottom: 2.6rem; text-align: center; }
+      .hero .hero-content { padding-top: 3.4rem; padding-bottom: 1.6rem; text-align: center; }
       .hero .kicker { color: var(--dim); border-color: var(--border); background: var(--surface); }
       .hero h1 {
         font-family: var(--font-serif); font-weight: 700; color: var(--red);
@@ -1157,15 +1157,39 @@
         .brand { font-size: 1.55rem; margin-right: .3rem; }
       }
       .mode-toggle {
-        display: flex; gap: 4px; margin-top: 1.6rem; padding: 4px;
-        border: 1px solid var(--border); border-radius: 999px; background: var(--surface-alt);
+        display: flex; gap: 6px; margin-top: 1.7rem; padding: 6px;
+        border: 1px solid var(--border); border-radius: 26px; background: var(--surface-alt);
+        box-shadow: var(--shadow-sm);
       }
       .mode-btn {
-        flex: 1; border: 0; border-radius: 999px; background: transparent; cursor: pointer;
-        padding: .65rem .8rem; font: 800 .98rem var(--font-body); color: var(--dim);
-        min-height: 2.9rem; transition: background .18s ease, color .18s ease;
+        flex: 1; border: 0; border-radius: 20px; background: transparent; cursor: pointer;
+        padding: 1rem .8rem; color: var(--dim); min-height: 4.6rem;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .22rem;
+        transition: background .18s ease, color .18s ease;
       }
-      .mode-btn[aria-pressed="true"] { background: var(--surface); color: var(--red); box-shadow: var(--shadow-sm); }
+      .mode-btn .mode-name { font: 800 1.14rem/1.2 var(--font-body); letter-spacing: .01em; }
+      .mode-btn .mode-desc { font: 600 .86rem/1.35 var(--font-body); opacity: .85; }
+      .mode-btn:hover { color: var(--text); }
+      .mode-btn[aria-pressed="true"] { background: var(--text); color: var(--bg); box-shadow: var(--shadow-md); }
+      .mode-btn[aria-pressed="true"]:hover { color: var(--bg); }
+      @media (max-width: 430px) {
+        .mode-btn { padding: .85rem .5rem; min-height: 4.2rem; }
+        .mode-btn .mode-name { font-size: 1.02rem; }
+        .mode-btn .mode-desc { font-size: .78rem; }
+      }
+      /* Comfortable Bible reading: calm spacing, generous line-height */
+      .bible-shell { max-width: 38rem; }
+      #bible .section-lede { margin-top: 1.2rem; font-size: 1.02rem; line-height: 1.75; }
+      #bible .post { margin: 2.6rem auto 0; }
+      #bible .legend { padding: .6rem 1.35rem 1.5rem; }
+      #bible .legend blockquote { font-size: 1.14rem; line-height: 1.85; }
+      #bible .legend .stand-ref { margin-top: .8rem; }
+      #bible .post-overlay { line-height: 1.38; }
+      #bible .post-overlay.long { line-height: 1.42; }
+      #bible .post-overlay.xlong { line-height: 1.45; }
+      #bible .action-bar { padding: .7rem .8rem .45rem; }
+      #bible .picker-card, #bible .reader-toolbar { padding: 1.45rem; }
+      #bible select.field { min-height: 3.1rem; font-size: 1.02rem; }
       .version-suggest {
         display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
         margin-top: 1rem; padding: .85rem 1.05rem; border-radius: 18px;
@@ -1189,16 +1213,17 @@
       }
       .font-btn:hover { border-color: var(--text); }
       .reader-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-left: auto; }
-      .reader-card { margin-top: 1.1rem; padding: clamp(1.4rem, 5vw, 2.4rem); }
+      .reader-card { margin-top: 1.3rem; padding: clamp(1.7rem, 6vw, 2.9rem); }
+      .reader-card > * { max-width: 40rem; margin-left: auto; margin-right: auto; }
       .reader-title {
         margin: 0; font-family: var(--font-serif); font-weight: 700;
         font-size: clamp(2rem, 7vw, 2.7rem); line-height: 1.15; color: var(--text);
       }
       .reader-version { margin: .45rem 0 0; color: var(--red); font-weight: 800; font-size: .92rem; letter-spacing: .04em; }
-      .reader-rule { width: 3rem; height: 2px; background: var(--red); border-radius: 2px; margin: 1.2rem 0 1.4rem; }
+      .reader-card > .reader-rule { width: 3rem; height: 2px; background: var(--red); border-radius: 2px; margin: 1.35rem auto 1.7rem 0; }
       .reader-text {
         font-family: var(--font-serif); font-weight: 500; color: var(--text);
-        font-size: var(--reader-font, 1.25rem); line-height: 1.85; margin: 0;
+        font-size: var(--reader-font, 1.32rem); line-height: 1.98; letter-spacing: .008em; margin: 0 auto;
       }
       .reader-text .rv sup {
         color: var(--red); font-family: var(--font-body); font-weight: 800;
@@ -1206,7 +1231,7 @@
       }
       .reader-status { text-align: center; color: var(--dim); padding: 1.6rem 1rem; font-weight: 600; }
       .reader-status[hidden] { display: none; }
-      .reader-bottom-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1.4rem; }
+      .reader-bottom-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 2rem; }
       .reader-bottom-nav .btn { flex: 1 1 10rem; }
 
     </style>
@@ -1267,18 +1292,10 @@
       <div class="hero">
         <div class="hero-inner">
           <div class="wrap hero-content">
-            <p class="kicker">Welcome to the house of</p>
+            <p class="kicker" data-i18n="welcomeHouse">Welcome to the House of</p>
             <h1>JESUS</h1>
             <div class="ornament" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M11 2h2v7h7v2h-7v11h-2V11H4V9h7z"/></svg>
-            </div>
-            <p class="mission">JESUS is a Christian social media platform with Bible reading at its heart — a community gathering to be edified and perfected in faith, in the knowledge of God, and in love for one another. We are reaching the world with the Good News of Jesus Christ, with the love of God.</p>
-            <p class="verse">&ldquo;For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.&rdquo;</p>
-            <p class="verse-ref">John 3:16 (KJV)</p>
-            <div class="ctas">
-              <a class="btn btn-gold" href="#bible">Read the Bible</a>
-              <a class="btn btn-outline-light" href="#about">Meet the founder</a>
-              <a class="btn btn-outline-light" href="#support">Partner &amp; support</a>
             </div>
           </div>
         </div>
@@ -1491,12 +1508,17 @@
           <div class="bible-shell">
             <p class="kicker">The Word of God</p>
             <h2 class="section-title">Bible Reading</h2>
-            <p class="section-lede">Scroll the Bible like a feed, or read it simply, chapter by chapter — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.</p>
-
             <div class="mode-toggle" role="group" aria-label="Bible reading mode">
-              <button type="button" class="mode-btn" id="mode-scroll" aria-pressed="true" data-i18n="modeScroll">Scroll Feed</button>
-              <button type="button" class="mode-btn" id="mode-reader" aria-pressed="false" data-i18n="modeReader">Simple Reader</button>
+              <button type="button" class="mode-btn" id="mode-scroll" aria-pressed="true">
+                <span class="mode-name" data-i18n="modeScroll">Scroll Bible</span>
+                <span class="mode-desc" data-i18n="modeScrollDesc">Verse after verse, like a feed</span>
+              </button>
+              <button type="button" class="mode-btn" id="mode-reader" aria-pressed="false">
+                <span class="mode-name" data-i18n="modeReader">Simple Reading</span>
+                <span class="mode-desc" data-i18n="modeReaderDesc">Clean chapters, like a Bible app</span>
+              </button>
             </div>
+            <p class="section-lede">Scroll the Bible like a feed, or read it simply, chapter by chapter — many versions, in many languages, all 66 books. Like, say Amen, share and save as you read.</p>
             <div class="version-suggest" id="version-suggest" hidden>
               <p id="version-suggest-text"></p>
               <button type="button" class="btn btn-gold" id="version-suggest-use" data-i18n="useVersion">Use this version</button>
@@ -2142,9 +2164,9 @@
         <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-1.6-1.4-3.8-2-6.5-2-.8 0-1.7.1-2.5.3v15.2c.8-.2 1.7-.3 2.5-.3 2.7 0 4.9.6 6.5 2 1.6-1.4 3.8-2 6.5-2 .8 0 1.7.1 2.5.3V4.3c-.8-.2-1.7-.3-2.5-.3-2.7 0-4.9.6-6.5 2z"/><path d="M12 6v15.2"/></svg>
         Bible
       </a>
-      <a href="#bible" id="bottom-search">
-        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/></svg>
-        Search
+      <a href="#media" data-nav="media">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="5" width="18.4" height="14" rx="4"/><path d="m10.2 9.3 5 2.7-5 2.7z" fill="currentColor" stroke="none"/></svg>
+        Media
       </a>
       <a href="#about" data-nav="about">
         <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/></svg>
@@ -2196,12 +2218,13 @@
           support: ["Support","Soutenir","Apoyar","Apoiar"],
           menu: ["Menu","Menu","Menú","Menu"],
           search: ["Search","Rechercher","Buscar","Buscar"],
+          mediaShort: ["Media","Médias","Medios","Mídia"],
           profile: ["Profile","Profil","Perfil","Perfil"],
           bibleShort: ["Bible","Bible","Biblia","Bíblia"],
           language: ["Language","Langue","Idioma","Idioma"],
           siteSections: ["Site sections","Sections du site","Secciones del sitio","Seções do site"],
           mainNav: ["Main","Principal","Principal","Principal"],
-          welcomeHouse: ["Welcome to the house of","Bienvenue dans la maison de","Bienvenido a la casa de","Bem-vindo à casa de"],
+          welcomeHouse: ["Welcome to the House of","Bienvenue dans la maison de","Bienvenido a la casa de","Bem-vindo à casa de"],
           mission: ["JESUS is a Christian social media platform with Bible reading at its heart — a community gathering to be edified and perfected in faith, in the knowledge of God, and in love for one another. We are reaching the world with the Good News of Jesus Christ, with the love of God.",
             "JESUS est une plateforme chrétienne de médias sociaux avec la lecture de la Bible au cœur — une communauté rassemblée pour être édifiée et perfectionnée dans la foi, dans la connaissance de Dieu et dans l’amour les uns pour les autres. Nous rejoignons le monde avec la Bonne Nouvelle de Jésus-Christ, avec l’amour de Dieu.",
             "JESUS es una plataforma cristiana de redes sociales con la lectura de la Biblia en su corazón: una comunidad reunida para ser edificada y perfeccionada en la fe, en el conocimiento de Dios y en el amor mutuo. Alcanzamos al mundo con las Buenas Nuevas de Jesucristo, con el amor de Dios.",
@@ -2241,8 +2264,10 @@
             "Faites défiler la Bible comme un fil, ou lisez-la simplement, chapitre par chapitre — plusieurs versions, en plusieurs langues, les 66 livres. Aimez, dites Amen, partagez et enregistrez pendant votre lecture.",
             "Desliza la Biblia como un feed, o léela de forma sencilla, capítulo por capítulo: muchas versiones, en muchos idiomas, los 66 libros. Da Me gusta, di Amén, comparte y guarda mientras lees.",
             "Deslize a Bíblia como um feed, ou leia-a de forma simples, capítulo por capítulo — muitas versões, em muitos idiomas, os 66 livros. Goste, diga Amém, partilhe e guarde enquanto lê."],
-          modeScroll: ["Scroll Feed","Fil défilant","Feed deslizante","Feed deslizante"],
-          modeReader: ["Simple Reader","Lecture simple","Lector sencillo","Leitor simples"],
+          modeScroll: ["Scroll Bible","Bible défilante","Biblia deslizable","Bíblia deslizante"],
+          modeScrollDesc: ["Verse after verse, like a feed","Verset après verset, comme un fil","Versículo tras versículo, como un feed","Versículo após versículo, como um feed"],
+          modeReader: ["Simple Reading","Lecture simple","Lectura sencilla","Leitura simples"],
+          modeReaderDesc: ["Clean chapters, like a Bible app","Chapitres épurés, comme une app Bible","Capítulos limpios, como una app de Biblia","Capítulos limpos, como uma app da Bíblia"],
           versionLabel: ["Version","Version","Versión","Versão"],
           bookLabel: ["Book","Livre","Libro","Livro"],
           chapterLabel: ["Chapter","Chapitre","Capítulo","Capítulo"],
@@ -3897,7 +3922,7 @@
             jumpTo(currentPos.book, currentPos.chapter, currentPos.verse || 1, false);
           }
         }
-        var FONT_STEPS = [1.05, 1.15, 1.25, 1.4, 1.55];
+        var FONT_STEPS = [1.1, 1.22, 1.35, 1.5, 1.65];
         var fontIndex = 2;
         try {
           var storedFont = parseInt(window.localStorage.getItem("jesus-bible-font"), 10);
@@ -4061,18 +4086,6 @@
           else if (suggestEl && !suggestEl.hidden) checkSuggestion(suggestEl.dataset.lang);
         });
 
-        /* Bottom navigation: Search opens the Bible book picker. */
-        var searchLink = document.getElementById("bottom-search");
-        if (searchLink) {
-          searchLink.addEventListener("click", function () {
-            window.setTimeout(function () {
-              var picker = document.getElementById(bibleMode === "reader" ? "reader-picker" : "bible-picker");
-              if (picker) picker.scrollIntoView({ behavior: "smooth", block: "start" });
-              var target = bibleMode === "reader" ? readerBookSel : bookSel;
-              if (target) target.focus({ preventScroll: true });
-            }, 380);
-          });
-        }
 
         /* ================= Support: partnership levels ================= */
         var TIERS = [
