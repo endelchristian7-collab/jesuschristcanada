@@ -25,6 +25,22 @@ const TABLES = {
   'discovery-sources': 'discovery_sources',
 };
 
+// Founder-editable fields per admin resource (Endel, 2026-12-16).
+// Anything not listed here can never be changed through the admin
+// edit endpoint (ids, timestamps, counts, seeds, dedupe keys...).
+const EDITABLE_FIELDS = {
+  posts: ['author_name', 'text', 'category', 'image_url', 'media_url', 'media_platform'],
+  community: ['name', 'message'],
+  prayers: ['name', 'request'],
+  churches: ['name', 'city', 'province', 'country', 'address', 'service_times', 'contact_email', 'website'],
+  portfolios: ['name', 'bio', 'picture_url', 'instagram', 'facebook', 'tiktok', 'youtube', 'website', 'blog'],
+  comments: ['author_name', 'text'],
+  conversations: ['name'],
+  messages: ['sender_name', 'text'],
+  'support-requests': ['name', 'contact', 'need', 'message'],
+  'discovery-sources': ['name', 'url', 'trust', 'category', 'enabled'],
+};
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -901,7 +917,26 @@ function buildAdapter(kind, query, runDdl) {
       }
     },
 
-    // ---- Admin moderation ----
+    // ---- Admin moderation (founder edit + delete) ----
+    async getResource(resource, id) {
+      const table = TABLES[resource];
+      if (!table) return null;
+      const rows = await query(`SELECT * FROM ${table} WHERE id = ?`, [id]);
+      return rows[0] || null;
+    },
+    async updateResource(resource, id, fields) {
+      const table = TABLES[resource];
+      const allowed = EDITABLE_FIELDS[resource] || [];
+      if (!table) return null;
+      const entries = Object.entries(fields || {}).filter(([k]) => allowed.includes(k));
+      if (!entries.length) return null;
+      const sets = entries.map(([k]) => `${k} = ?`).join(', ');
+      const rows = await query(
+        `UPDATE ${table} SET ${sets} WHERE id = ? RETURNING *`,
+        [...entries.map(([, v]) => v), id]
+      );
+      return rows[0] || null;
+    },
     async deleteResource(resource, id) {
       const table = TABLES[resource];
       if (!table) return false;
@@ -921,4 +956,4 @@ function buildAdapter(kind, query, runDdl) {
   };
 }
 
-module.exports = { createDb, TABLES };
+module.exports = { createDb, TABLES, EDITABLE_FIELDS };

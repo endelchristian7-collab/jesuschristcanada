@@ -184,7 +184,7 @@ function createApp(db) {
     if (origin && corsOrigins.includes(origin)) {
       res.set({
         'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, x-admin-key',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
@@ -1095,26 +1095,149 @@ function createApp(db) {
     })
   );
 
-  // ---- Admin moderation ----
+  // ---- Admin moderation (founder edit + delete) ----
+  // Endel as founder edits/deletes platform content himself. Every
+  // admin route requires the x-admin-key header matching ADMIN_KEY
+  // (set by Endel in Railway, never in code/chat). The frontend
+  // founder mode unlocks with that key entered on the site, stored
+  // only in the browser session/local storage, sent only as this
+  // header; edit/delete buttons appear only after unlock.
+  const ADMIN_RESOURCES = [
+    'community', 'prayers', 'churches', 'posts', 'portfolios',
+    'comments', 'conversations', 'messages', 'support-requests',
+    'discovery-sources',
+  ];
+  const ADMIN_FIELD_RULES = {
+    author_name: { max: 80 }, name: { max: 120 }, sender_name: { max: 80 },
+    text: { max: 4000 }, message: { max: 4000 }, request: { max: 2000 },
+    bio: { max: 2000 }, need: { max: 500 }, contact: { max: 200 },
+    city: { max: 120 }, province: { max: 80 }, country: { max: 80 },
+    address: { max: 300 }, service_times: { max: 300 },
+    contact_email: { max: 160, email: true },
+    website: { url: true }, blog: { url: true }, picture_url: { url: true },
+    image_url: { url: true }, media_url: { url: true }, url: { url: true },
+    instagram: { max: 300 }, facebook: { max: 300 },
+    tiktok: { max: 300 }, youtube: { max: 300 },
+    category: { category: true }, trust: { trust: true },
+    enabled: { boolean: true },
+  };
+  const ADMIN_REQUIRED_FIELDS = {
+    community: ['message'], prayers: ['request'],
+    churches: ['name', 'city'], portfolios: ['name'],
+    comments: ['text'], messages: ['sender_name', 'text'],
+    'support-requests': ['name', 'contact'],
+  };
+  function sanitizeAdminRow(row) {
+    if (!row) return null;
+    const out = { ...row };
+    delete out.image_data;
+    delete out.picture_data;
+    if (out.enabled !== undefined) out.enabled = Boolean(Number(out.enabled));
+    return out;
+  }
+
+  // Founder unlock check: 200 only with the correct admin key.
+  app.get(
+    '/api/admin/me',
+    wrap(async (req, res) => {
+      if (!requireAdmin(req, res)) return;
+      res.json({ ok: true, founder: true });
+    })
+  );
+
+  async function adminEdit(req, res) {
+    if (!requireAdmin(req, res)) return;
+    const { resource } = req.params;
+    if (!ADMIN_RESOURCES.includes(resource)) {
+      return res.status(400).json({ error: 'Unknown resource.' });
+    }
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid id.' });
+    const body = req.body || {};
+    const fields = {};
+    const { EDITABLE_FIELDS } = require('./db');
+    const editable = EDITABLE_FIELDS[resource] || [];
+    for (const [field, rule] of Object.entries(ADMIN_FIELD_RULES)) {
+      if (!(field in body) || !editable.includes(field)) continue;
+      const value = body[field];
+      if (rule.boolean) {
+        if (typeof value !== 'boolean') {
+          return res.status(400).json({ error: `${field} must be true or false.` });
+        }
+        fields[field] = value ? 1 : 0;
+      } else if (rule.category) {
+        const category = cleanText(value).toLowerCase() || null;
+        if (category && !discovery.CATEGORIES.includes(category)) {
+          return res.status(400).json({
+            error: `category must be one of: ${discovery.CATEGORIES.join(', ')}.`,
+          });
+        }
+        fields[field] = category;
+      } else if (rule.trust) {
+        const trust = cleanText(value).toLowerCase();
+        if (!['owner', 'trusted', 'curated'].includes(trust)) {
+          return res.status(400).json({ error: 'trust must be owner, trusted or curated.' });
+        }
+        fields[field] = trust;
+      } else if (rule.url) {
+        const url = cleanUrl(value);
+        if (url === undefined) {
+          return res.status(400).json({ error: `${field} must be a valid http(s) URL.` });
+        }
+        fields[field] = url;
+      } else {
+        const text = optionalText(value, rule.max || 500);
+        if (rule.email && text && !EMAIL_RE.test(text)) {
+          return res.status(400).json({ error: `${field} must be a valid email.` });
+        }
+        fields[field] = text;
+      }
+    }
+    // media_platform is derived, never set directly by the client.
+    if (resource === 'posts' && 'media_url' in fields) {
+      fields.media_platform = fields.media_url
+        ? detectMediaPlatform(fields.media_url)
+        : null;
+    }
+    if (!Object.keys(fields).length) {
+      return res.status(400).json({ error: 'No editable fields provided.' });
+    }
+    for (const required of ADMIN_REQUIRED_FIELDS[resource] || []) {
+      if (required in fields && !fields[required]) {
+        return res.status(400).json({ error: `${required} cannot be empty.` });
+      }
+    }
+    // Standing content rule also guards founder edits of shared media.
+    if (resource === 'posts' && ('text' in fields || 'media_url' in fields)) {
+      const current = await db.getResource(resource, id);
+      if (!current) return res.status(404).json({ error: 'Not found.' });
+      const nextText = 'text' in fields ? fields.text : current.text;
+      const nextMedia = 'media_url' in fields ? fields.media_url : current.media_url;
+      if (nextMedia && discovery.isBlockedContent({
+        title: `${nextText || ''} ${nextMedia}`,
+      })) {
+        return res.status(422).json({
+          error: 'This content does not meet the platform content rule.',
+        });
+      }
+    }
+    const updated = await db.updateResource(resource, id, fields);
+    if (!updated) return res.status(404).json({ error: 'Not found.' });
+    res.json({ ok: true, item: sanitizeAdminRow(updated) });
+  }
+  app.patch('/api/admin/:resource/:id', wrap(adminEdit));
+  app.put('/api/admin/:resource/:id', wrap(adminEdit));
+
   app.delete(
     '/api/admin/:resource/:id',
     wrap(async (req, res) => {
-      const adminKey = process.env.ADMIN_KEY;
-      if (!adminKey) {
-        return res.status(503).json({ error: 'Admin access is not configured.' });
-      }
-      const provided = req.headers['x-admin-key'];
-      if (!provided || !timingSafeEqual(provided, adminKey)) {
-        return res.status(401).json({ error: 'Unauthorized.' });
-      }
+      if (!requireAdmin(req, res)) return;
       const { resource } = req.params;
-      if (!['community', 'prayers', 'churches', 'posts', 'portfolios', 'comments', 'conversations', 'messages', 'support-requests', 'discovery-sources'].includes(resource)) {
+      if (!ADMIN_RESOURCES.includes(resource)) {
         return res.status(400).json({ error: 'Unknown resource.' });
       }
-      const id = Number.parseInt(req.params.id, 10);
-      if (!Number.isInteger(id) || id < 1) {
-        return res.status(400).json({ error: 'Invalid id.' });
-      }
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'Invalid id.' });
       const deleted = await db.deleteResource(resource, id);
       if (!deleted) return res.status(404).json({ error: 'Not found.' });
       res.json({ ok: true });
