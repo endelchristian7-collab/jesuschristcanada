@@ -12656,5 +12656,205 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 setTimeout(apply,600);setTimeout(apply,1800);
 })();
 </script>
+<!-- jesus-messages-design layer (Endel 2026-12-17): Messages more icon,
+     modern text-message social-media appearance, less text more icon.
+     Preserve/re-append after every export/mirror until baked natively into jesus + jesus-2.
+     API messaging, private DMs, account identity, starter groups, founder controls untouched. -->
+<style id="jesus-messages-design-style">
+/* Less text: explainers off in Messages */
+#messages .msg-notes,#messages .msg-name-card p[data-i18n="displayNameHelp"],
+#messages .msg-privacy p,#messages .faith-privacy,#messages .msg-welcome,
+#messages .msg-thread .live-meta,#messages .msg-thread-composer .field-label,
+#messages .faith-typing [data-i18n="faithTyping"]{display:none!important}
+#messages .msg-name-card{padding:.8rem 1rem!important}
+#messages .msg-name-card h3{margin:0 0 .5rem;font-size:.95rem}
+#messages .msg-privacy{padding:.7rem 1rem!important;align-items:center}
+#messages .msg-privacy h3{margin:0;font-size:.95rem}
+/* Icon tabs */
+#messages .msg-tabs{display:grid!important;grid-template-columns:repeat(4,1fr);gap:.4rem;background:var(--surface-alt);border:1px solid var(--border);border-radius:999px;padding:.35rem}
+#messages .msg-tab{display:flex!important;flex-direction:column;align-items:center;gap:.15rem;border-radius:999px!important;padding:.5rem .2rem!important;font-size:.72rem!important;font-weight:700;line-height:1.1}
+#messages .msg-tab svg{width:1.35rem;height:1.35rem}
+#messages .msg-tab[aria-selected="true"]{background:#9E0A1F!important;color:#fff!important}
+/* Search */
+.jmd-search{display:flex;align-items:center;gap:.5rem;background:var(--surface-alt);border:1px solid var(--border);border-radius:999px;padding:.55rem .9rem;margin:.8rem 0}
+.jmd-search svg{width:1.1rem;height:1.1rem;color:var(--dim);flex:0 0 auto}
+.jmd-search input{flex:1;border:0;background:transparent;color:var(--text);font:inherit;outline:none;min-width:0}
+/* Conversation rows */
+#messages .msg-grid{display:block!important;background:var(--surface);border:1px solid var(--border);border-radius:1.2rem;overflow:hidden}
+#messages .msg-card{display:flex!important;align-items:center;gap:.8rem;padding:.8rem 1rem!important;border:0!important;border-bottom:1px solid var(--border)!important;border-radius:0!important;box-shadow:none!important;cursor:pointer;background:transparent!important}
+#messages .msg-card:last-child{border-bottom:0!important}
+#messages .msg-card:hover{background:var(--surface-alt)!important}
+#messages .msg-card-head{display:flex;align-items:center;gap:.8rem;flex:1;min-width:0}
+#messages .msg-avatar{width:3rem!important;height:3rem!important;flex:0 0 auto;border-radius:999px!important;background:#9E0A1F!important;color:#fff!important;display:flex!important;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem}
+#messages .msg-card h3{margin:0;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#messages .msg-kind{margin:.15rem 0 0;color:var(--dim);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+#messages .msg-actions{display:flex;align-items:center;gap:.4rem;flex:0 0 auto}
+#messages .msg-actions .btn{border-radius:999px!important;padding:.45rem .7rem!important;font-size:.8rem}
+.jmd-meta{display:flex;flex-direction:column;align-items:flex-end;gap:.3rem;flex:0 0 auto;color:var(--dim);font-size:.72rem}
+.jmd-dot{width:.65rem;height:.65rem;border-radius:999px;background:#9E0A1F}
+.jmd-open{display:none!important}
+/* Create / DM start: rounded icon composer */
+#messages .msg-create-form{display:flex!important;gap:.5rem;align-items:center;margin-top:.8rem}
+#messages .msg-create-form .field{border-radius:999px!important;flex:1}
+#messages .msg-create-form .btn{border-radius:999px!important;flex:0 0 auto}
+/* Thread + bubbles */
+#messages .msg-thread{border-radius:1.2rem!important;padding:0!important;overflow:hidden;margin-top:1rem}
+#messages .msg-thread-head{display:flex;align-items:center;gap:.7rem;padding:.7rem 1rem;border-bottom:1px solid var(--border);background:var(--surface)}
+#messages .msg-thread-head h3{margin:0;flex:1;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#messages .msg-thread-actions{display:flex;gap:.35rem}
+#messages .msg-thread-actions .btn{border-radius:999px!important;padding:.4rem!important;width:2.3rem;height:2.3rem;display:inline-flex;align-items:center;justify-content:center}
+#messages .msg-thread-actions .btn svg{width:1.15rem;height:1.15rem}
+#messages .msg-messages{display:flex!important;flex-direction:column;gap:.45rem;padding:1rem;background:var(--bg);max-height:min(56vh,32rem);overflow-y:auto}
+.jmd-date{align-self:center;background:var(--surface-alt);color:var(--dim);border:1px solid var(--border);border-radius:999px;padding:.2rem .7rem;font-size:.72rem;font-weight:700;margin:.4rem 0}
+#messages .msg-bubble{max-width:80%;padding:.6rem .85rem;border-radius:20px;border-bottom-left-radius:6px;background:var(--surface);border:1px solid var(--border);align-self:flex-start}
+#messages .msg-bubble.mine{align-self:flex-end;background:#9E0A1F;color:#fff;border-color:#9E0A1F;border-bottom-left-radius:20px;border-bottom-right-radius:6px}
+#messages .msg-from{margin:0 0 .15rem;font-size:.75rem;font-weight:800;color:#9E0A1F}
+#messages .msg-bubble.mine .msg-from{display:none}
+#messages .msg-body{margin:0;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+#messages .msg-when{margin:.2rem 0 0;font-size:.68rem;opacity:.65;text-align:right}
+#messages .msg-thread-composer{display:flex!important;align-items:flex-end;gap:.45rem;padding:.65rem;border-top:1px solid var(--border);background:var(--surface)}
+#messages .msg-thread-composer textarea{flex:1;border-radius:999px!important;resize:none;padding:.7rem 1rem!important;max-height:7rem}
+#messages .msg-thread-composer .btn{border-radius:999px!important;width:2.8rem;height:2.8rem;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0!important}
+#messages .msg-thread-composer .btn svg{width:1.25rem;height:1.25rem}
+.jmd-attach{border:1px solid var(--border);background:var(--surface-alt);color:var(--text);cursor:pointer}
+/* Faith Chat: same chat look, icon clear */
+#messages .faith-shell{border-radius:1.2rem!important;overflow:hidden}
+#messages .faith-clear{border-radius:999px!important}
+#messages .faith-clear span{display:none}
+#messages .faith-form{display:flex;gap:.45rem;align-items:center;padding:.65rem}
+#messages .faith-form .field{border-radius:999px!important;flex:1}
+#messages .faith-send{border-radius:999px!important;width:2.8rem;height:2.8rem;flex:0 0 auto}
+#messages .faith-dots span{animation:jmdBlink 1.2s infinite}
+#messages .faith-dots span:nth-child(2){animation-delay:.2s}
+#messages .faith-dots span:nth-child(3){animation-delay:.4s}
+@keyframes jmdBlink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media(max-width:560px){#messages .msg-kind{max-width:38vw}#messages .msg-bubble{max-width:86%}}
+</style>
+<script id="jesus-messages-design">
+(function(){
+"use strict";
+var ICONS={
+ groups:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.3.2 3.9 1.6 4.4 4"/></svg>',
+ teams:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>',
+ dm:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.8"/></svg>',
+ "faith-chat":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M7 8.5h10"/></svg>',
+ search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>',
+ send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8 21 3z"/></svg>',
+ attach:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8L13 5a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.85 1.85 0 0 1-2.6-2.6L14.6 8.6"/></svg>',
+ refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/></svg>',
+ close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+var LABELS={en:{groups:"Groups",teams:"Teams",dm:"DM",faith:"Faith Chat",search:"Search",attach:"Share a link"},
+ fr:{groups:"Groupes",teams:"Équipes",dm:"Privé",faith:"Faith Chat",search:"Rechercher",attach:"Partager un lien"},
+ es:{groups:"Grupos",teams:"Equipos",dm:"Privado",faith:"Faith Chat",search:"Buscar",attach:"Compartir un enlace"},
+ pt:{groups:"Grupos",teams:"Equipes",dm:"Privado",faith:"Faith Chat",search:"Pesquisar",attach:"Partilhar um link"}};
+function lang(){var l=(document.documentElement.lang||localStorage.getItem("jesus-lang")||"en").slice(0,2);return LABELS[l]?l:"en";}
+function seenKey(n){return "jesus-msg-seen-"+n;}
+function enhanceTabs(){
+ document.querySelectorAll("#messages .msg-tab").forEach(function(tab){
+  var kind=tab.getAttribute("data-msg-tab");if(!ICONS[kind])return;
+  var L=LABELS[lang()],label=kind==="faith-chat"?L.faith:L[kind];
+  var sig=kind+lang();if(tab.dataset.jmd===sig)return;tab.dataset.jmd=sig;
+  tab.innerHTML=ICONS[kind]+"<span></span>";tab.querySelector("span").textContent=label;
+  tab.setAttribute("aria-label",label);tab.title=label;
+ });
+}
+function enhanceSearch(){
+ ["groups","teams","dm"].forEach(function(kind){
+  var panel=document.getElementById("msg-panel-"+kind);if(!panel||panel.querySelector(".jmd-search"))return;
+  var list=document.getElementById("msg-"+kind+"-list");if(!list)return;
+  var wrap=document.createElement("div");wrap.className="jmd-search";
+  wrap.innerHTML=ICONS.search+'<input type="search" autocomplete="off">';
+  var input=wrap.querySelector("input");input.placeholder=LABELS[lang()].search;input.setAttribute("aria-label",LABELS[lang()].search);
+  input.addEventListener("input",function(){
+   var q=input.value.trim().toLowerCase();
+   list.querySelectorAll(".msg-card").forEach(function(c){c.style.display=!q||c.textContent.toLowerCase().indexOf(q)>-1?"":"none";});
+  });
+  list.parentNode.insertBefore(wrap,list);
+ });
+}
+var convTimes={};
+function loadTimes(){
+ fetch("https://api.jesuschristcanada.com/api/conversations").then(function(r){return r.json();}).then(function(d){
+  ["groups","teams"].forEach(function(k){(d[k]||[]).forEach(function(c){convTimes[c.name]=c.last_message_at;});});
+  enhanceCards();
+ }).catch(function(){});
+}
+function fmtTime(v){var d=new Date(v);if(isNaN(d))return "";
+ var now=new Date(),same=d.toDateString()===now.toDateString();
+ try{return same?d.toLocaleTimeString(document.documentElement.lang||undefined,{hour:"numeric",minute:"2-digit"})
+  :d.toLocaleDateString(document.documentElement.lang||undefined,{month:"short",day:"numeric"});}catch(e){return "";}}
+function enhanceCards(){
+ document.querySelectorAll("#messages .msg-card").forEach(function(card){
+  if(card.dataset.jmd)return;card.dataset.jmd="1";
+  var title=(card.querySelector("h3")||{}).textContent||"";
+  var welcome=card.querySelector(".msg-welcome"),kind=card.querySelector(".msg-kind");
+  if(welcome&&kind)kind.textContent=welcome.textContent.trim();
+  var btns=card.querySelectorAll(".msg-actions .btn");
+  btns.forEach(function(b,i){
+   if(i===btns.length-1){b.classList.add("jmd-open");}
+   else{b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';}
+  });
+  var meta=document.createElement("div");meta.className="jmd-meta";
+  var t=convTimes[title];
+  if(t){var time=document.createElement("span");time.textContent=fmtTime(t);meta.appendChild(time);
+   var seen=localStorage.getItem(seenKey(title));
+   if(!seen||new Date(t)>new Date(seen)){var dot=document.createElement("span");dot.className="jmd-dot";meta.appendChild(dot);}}
+  card.appendChild(meta);
+  card.addEventListener("click",function(e){
+   if(e.target.closest("button,input,a"))return;
+   try{localStorage.setItem(seenKey(title),new Date().toISOString());}catch(err){}
+   var open=card.querySelector(".jmd-open");if(open)open.click();
+  });
+ });
+}
+function enhanceThread(){
+ document.querySelectorAll("#messages .msg-thread").forEach(function(box){
+  if(box.hidden)return;
+  var head=box.querySelector(".msg-thread-head");
+  if(head&&!head.dataset.jmd){head.dataset.jmd="1";
+   var h3=head.querySelector("h3"),title=h3?h3.textContent:"";
+   var av=document.createElement("span");av.className="msg-avatar";av.style.width="2.6rem";av.style.height="2.6rem";
+   av.textContent=(title||"?").trim().charAt(0).toUpperCase();av.setAttribute("aria-hidden","true");
+   head.insertBefore(av,head.firstChild);
+   var acts=head.querySelectorAll(".msg-thread-actions .btn");
+   acts.forEach(function(b,i){b.title=b.textContent.trim();b.setAttribute("aria-label",b.textContent.trim());
+    b.innerHTML=i===0?ICONS.refresh:ICONS.close;});
+  }
+  var msgs=box.querySelector(".msg-messages");
+  if(msgs&&!msgs.dataset.jmdDates){
+   var lastDay="";
+   msgs.querySelectorAll(".msg-bubble").forEach(function(b){
+    var when=b.querySelector(".msg-when");if(!when)return;
+    var day=when.textContent.split("·")[0].trim();
+    if(day&&day!==lastDay){lastDay=day;var sep=document.createElement("div");sep.className="jmd-date";sep.textContent=day;
+     msgs.insertBefore(sep,b);}
+    when.textContent=(when.textContent.split("·")[1]||when.textContent).trim();
+   });
+   if(msgs.querySelector(".msg-bubble"))msgs.dataset.jmdDates="1";
+  }
+  var form=box.querySelector(".msg-thread-composer");
+  if(form&&!form.dataset.jmd){form.dataset.jmd="1";
+   var input=form.querySelector("textarea");if(input)input.rows=1;
+   var send=form.querySelector('button[type="submit"]');
+   if(send){send.title=send.textContent.trim();send.setAttribute("aria-label",send.textContent.trim());send.innerHTML=ICONS.send;}
+   var attach=document.createElement("button");attach.type="button";attach.className="btn jmd-attach";
+   attach.innerHTML=ICONS.attach;attach.title=LABELS[lang()].attach;attach.setAttribute("aria-label",LABELS[lang()].attach);
+   attach.addEventListener("click",function(){
+    var link=window.prompt(LABELS[lang()].attach+" (https://…)","");
+    if(link&&input){input.value=(input.value?input.value+" ":"")+link.trim();input.focus();}
+   });
+   form.insertBefore(attach,form.firstChild);
+  }
+ });
+}
+function enhance(){enhanceTabs();enhanceSearch();enhanceCards();enhanceThread();}
+var root=document.getElementById("messages");
+if(root){new MutationObserver(function(){enhance();}).observe(root,{childList:true,subtree:true});}
+document.addEventListener("jesus-lang-changed",enhance);
+enhance();loadTimes();
+window.JesusMessagesDesign={refresh:enhance};
+})();
+</script>
+
 </body>
 </html>
