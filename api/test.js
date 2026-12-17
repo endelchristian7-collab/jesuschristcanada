@@ -989,6 +989,97 @@ async function main() {
     const upgradedRow = await db.getUserByEmail('endelchristian7@gmail.com');
     check('legacy upgrade persisted in DB', upgradedRow.role === 'founder');
 
+    console.log('Invites / referrals');
+    r = await call('GET', '/api/invites/me');
+    check('invites/me without login -> 401', r.status === 401);
+    r = await call('GET', '/api/invites/me', undefined, authH(aliceToken));
+    const aliceInvite = r.json;
+    check('invites/me creates slug+suffix code + link + zero counts',
+      r.status === 200 && /^alice-faith-[a-z2-9]{4}$/.test(aliceInvite.code) &&
+      aliceInvite.link === `https://jesuschristcanada.com/?ref=${aliceInvite.code}` &&
+      aliceInvite.clicks === 0 && aliceInvite.registrations === 0,
+      JSON.stringify(r.json));
+    check('invites/me exposes no email', !JSON.stringify(r.json).includes('@'));
+    r = await call('GET', '/api/invites/me', undefined, authH(aliceToken));
+    check('invites/me is create-or-get: same code again',
+      r.status === 200 && r.json.code === aliceInvite.code);
+    r = await call('GET', '/api/invites/me', undefined, authH(bobToken));
+    const bobInvite = r.json;
+    check('another account gets its own different code',
+      r.status === 200 && /^bob-hope-[a-z2-9]{4}$/.test(bobInvite.code) &&
+      bobInvite.code !== aliceInvite.code, JSON.stringify(r.json));
+    r = await call('POST', '/api/invites/click', { code: aliceInvite.code });
+    check('invite click -> generic ok', r.status === 200 && r.json.ok === true);
+    r = await call('POST', '/api/invites/click', { code: 'no-such-code-zz99' });
+    check('click on unknown code -> same generic ok (no probing)',
+      r.status === 200 && r.json.ok === true);
+    r = await call('POST', '/api/invites/click', { code: '<script>alert(1)</script>' });
+    check('click with malformed code -> generic ok', r.status === 200 && r.json.ok === true);
+    r = await call('GET', '/api/invites/me', undefined, authH(aliceToken));
+    check('only the real click counted', r.json.clicks === 1 && r.json.registrations === 0);
+    r = await call('POST', '/api/auth/register', {
+      email: 'referred@example.com', display_name: 'Referred Ruth',
+      password: 'referred password 1', ref: aliceInvite.code,
+    });
+    check('register with ref -> 201 + referred_by stored on user',
+      r.status === 201 && r.json.user.referred_by === aliceInvite.code,
+      JSON.stringify(r.json));
+    const referredRow = await db.getUserByEmail('referred@example.com');
+    check('referred_by persisted in DB', referredRow.referred_by === aliceInvite.code);
+    r = await call('GET', '/api/invites/me', undefined, authH(aliceToken));
+    check('registration counted on inviter', r.json.registrations === 1 && r.json.clicks === 1);
+    r = await call('POST', '/api/auth/register', {
+      email: 'referred2@example.com', display_name: 'Referred Sam',
+      password: 'referred password 2', invite_code: bobInvite.code,
+    });
+    check('register with invite_code alias -> attributed to Bob',
+      r.status === 201 && r.json.user.referred_by === bobInvite.code);
+    r = await call('POST', '/api/auth/register', {
+      email: 'bogusref@example.com', display_name: 'Bogus Ref',
+      password: 'bogus password 123', ref: 'no-such-code-zz99',
+    });
+    check('register with bogus ref still succeeds, no attribution',
+      r.status === 201 && r.json.user.referred_by === null);
+    r = await call('GET', '/api/invites/me', undefined, authH(aliceToken));
+    check('bogus ref did not inflate counts', r.json.registrations === 1);
+    r = await call('POST', '/api/auth/register', {
+      email: 'jose@example.com', display_name: 'José María',
+      password: 'jose password 123',
+    });
+    const joseToken = r.json.token;
+    r = await call('GET', '/api/invites/me', undefined, authH(joseToken));
+    check('accented display name -> safe ascii slug code',
+      r.status === 200 && /^jose-maria-[a-z2-9]{4}$/.test(r.json.code),
+      JSON.stringify(r.json));
+    r = await call('POST', '/api/auth/register', {
+      email: 'reservedslug@example.com', display_name: 'Jesus',
+      password: 'reserved password 1',
+    });
+    const reservedToken = r.json.token;
+    r = await call('GET', '/api/invites/me', undefined, authH(reservedToken));
+    check('reserved slug gets member- prefix, never a bare jesus code',
+      r.status === 200 && /^member-jesus-[a-z2-9]{4}$/.test(r.json.code),
+      JSON.stringify(r.json));
+    r = await call('GET', '/api/invites/stats');
+    check('invite stats without founder/key -> 401', r.status === 401);
+    r = await call('GET', '/api/invites/stats', undefined, authH(aliceToken));
+    check('invite stats for non-founder account -> 403',
+      r.status === 403 && r.json.code === 'founder_required');
+    r = await call('GET', '/api/invites/stats', undefined, authH(founderToken));
+    check('invite stats for founder session -> totals + top inviters',
+      r.status === 200 && r.json.totals.invites >= 4 &&
+      r.json.totals.clicks >= 1 && r.json.totals.registrations === 2 &&
+      r.json.top_inviters.some((t) => t.code === aliceInvite.code &&
+        t.inviter_name === 'Alice Faith' && t.registrations === 1 && t.clicks === 1),
+      JSON.stringify(r.json));
+    check('invite stats expose no emails/private data',
+      !JSON.stringify(r.json).includes('@') &&
+      !JSON.stringify(r.json).includes('password'));
+    r = await call('GET', '/api/invites/stats', undefined, { 'x-admin-key': 'test-admin-key' });
+    check('invite stats with x-admin-key -> 200', r.status === 200 && r.json.totals.registrations === 2);
+    r = await call('GET', '/api/invites/stats', undefined, { 'x-admin-key': 'wrong-key' });
+    check('invite stats with wrong key -> 401', r.status === 401);
+
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
       headers: { Origin: 'https://jesuschristcanada.com' },

@@ -30,7 +30,7 @@ welcome message from "JESUS platform"). See **Login accounts** below.
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/health` | `{ ok: true }` |
-| POST | `/api/auth/register` | Create account `{ email, display_name, password }` (display name 2–40 chars, unique case-insensitively; password ≥ 8) → `201 { user: { id, email, display_name, created_at, school_progress, reading_state }, token, expires_at }`; `409` duplicate email/display name (`code: email_taken \| display_name_taken`) |
+| POST | `/api/auth/register` | Create account `{ email, display_name, password, ref? \| invite_code? }` (optional invite code, see Invites below; unknown codes are ignored, never block registration) (display name 2–40 chars, unique case-insensitively; password ≥ 8) → `201 { user: { id, email, display_name, created_at, school_progress, reading_state }, token, expires_at }`; `409` duplicate email/display name (`code: email_taken \| display_name_taken`) |
 | POST | `/api/auth/login` | `{ email, password }` → `{ user, token, expires_at }`; generic `401` for wrong email/password; rate-limited to 10 attempts / 10 min / IP+email (`429`) |
 | POST | `/api/auth/logout` | Bearer token → revokes that session, `{ ok: true }` |
 | GET | `/api/auth/me` | Bearer token → `{ user, school_progress, reading_state }` (saved Jesus School progress + Bible reading state) |
@@ -38,6 +38,9 @@ welcome message from "JESUS platform"). See **Login accounts** below.
 | GET | `/api/auth/activity` | Bearer token → my `{ user, posts, reactions, prayers, portfolios, portfolio, comments, community_posts, conversations }`, private to the account |
 | POST | `/api/auth/password-reset/request` | `{ email }` → always the same generic `200` (no account enumeration, token never returned). **Email sending is not configured yet** (`email_sending_configured: false`), so until it is, the founder resets passwords (below) |
 | POST | `/api/auth/password-reset/confirm` | `{ token, new_password }` → sets the password, revokes all sessions; invalid/expired/reused token → `400` |
+| GET | `/api/invites/me` | Bearer auth → my invite `{ code, link: "https://jesuschristcanada.com/?ref=CODE", clicks, registrations, inviter_name, created_at }`, created on first call (one code per account, display-name slug + random suffix, e.g. `alice-faith-k7m2`); no email exposed |
+| POST | `/api/invites/click` | Public, rate-limited (30/min/IP): `{ code }` (aliases `ref`, `invite_code`) counts a click when the code exists; always the same generic `{ ok: true }`, so codes cannot be probed |
+| GET | `/api/invites/stats` | Founder only (founder session or `x-admin-key`): `{ totals: { invites, clicks, registrations }, top_inviters: [{ code, inviter_user_id, inviter_name, clicks, registrations, created_at }] }` — display names/codes only, never emails |
 | GET | `/api/admin/users` | Founder (`x-admin-key`): account list `{ id, email, display_name, created_at }` (never password hashes) |
 | POST | `/api/admin/users/:id/reset-password` | Founder (founder session or `x-admin-key`): `{ new_password }` → resets that member's password and revokes their sessions |
 | DELETE | `/api/admin/users/:id` | Founder (founder session or `x-admin-key`): deletes the account, its sessions/resets/reactions; published content stays, detached (`user_id` set to null) |
@@ -148,6 +151,24 @@ raw data.
 If `STRIPE_SECRET_KEY` is not set, the donation endpoints return **503**
 with a clear message and everything else works normally — so the API can go
 live before the Stripe account exists.
+
+## Invites / referrals
+
+Every account has one shareable invite code (`GET /api/invites/me`,
+create-or-get): a safe display-name slug plus a 4-character random
+suffix, so nobody can claim a bare or impersonating name (reserved
+slugs like `jesus`/`admin` get a `member-` prefix). The share link is
+`https://jesuschristcanada.com/?ref=CODE`. When a visitor opens it,
+the frontend posts the code to `POST /api/invites/click` (public,
+rate-limited, always a generic `{ ok: true }`) and carries it into
+registration as `ref` (or `invite_code`) on `POST /api/auth/register`;
+a valid code increments the inviter's `registrations` and is stored
+as the new account's `referred_by` (returned on the user object).
+Clicks/registrations live on the `invites` table (code unique, one
+row per account); deleting an account detaches its invite row but
+keeps the code and counts. Founder stats (`GET /api/invites/stats`)
+show totals and top inviters by display name only — no emails or
+other private data anywhere in the invite responses.
 
 ## Christian content discovery
 

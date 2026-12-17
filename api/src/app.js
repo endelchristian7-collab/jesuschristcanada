@@ -308,6 +308,11 @@ function createApp(db, options = {}) {
     max: 30,
     message: 'Too many conversations. Please wait a few minutes and try again.',
   });
+  const inviteClickLimit = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    message: 'Too many requests. Please try again later.',
+  });
 
   // Honeypot: real visitors never fill the hidden field. Default field is
   // "website"; the church form uses "company" because "website" there is the
@@ -382,6 +387,7 @@ function createApp(db, options = {}) {
       display_name: user.display_name,
       role: auth.isFounderUser(user) ? 'founder' : 'user',
       founder: auth.isFounderUser(user),
+      referred_by: user.referred_by || null,
       created_at: user.created_at,
       school_progress: parseSavedState(user.school_progress),
       reading_state: parseSavedState(user.reading_state),
@@ -444,6 +450,92 @@ function createApp(db, options = {}) {
   const RESERVED_NAME_KEYS = new Set([
     'jesus platform', 'admin', 'administrator', 'moderator', 'system',
   ]);
+
+  // ---- Invites / referrals (2026-12-17) ----
+  // Each account gets one shareable code: a display-name slug plus
+  // a short random suffix, e.g. alice-faith-k7m2. Codes are safe
+  // URL text only; reserved/impersonating slugs get a member-
+  // prefix, and the suffix keeps codes unique and unguessable
+  // enough that nobody can claim a bare name.
+  const INVITE_CODE_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+  const RESERVED_INVITE_SLUGS = new Set([
+    'jesus', 'jesus-platform', 'jesuschristcanada', 'admin',
+    'administrator', 'moderator', 'system', 'founder', 'official',
+    'support', 'platform', 'staff', 'team',
+  ]);
+  function normalizeInviteCode(value) {
+    const code = cleanText(value).toLowerCase();
+    return INVITE_CODE_RE.test(code) ? code : null;
+  }
+  function inviteSlug(displayName) {
+    let slug = String(displayName || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24)
+      .replace(/-+$/g, '');
+    if (slug.length < 3) slug = slug ? `friend-${slug}` : 'friend';
+    if (RESERVED_INVITE_SLUGS.has(slug)) slug = `member-${slug}`;
+    return slug;
+  }
+  function inviteSuffix() {
+    // Unambiguous alphabet (no 0/o, 1/l/i) for spoken/typed links.
+    const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const bytes = crypto.randomBytes(4);
+    return [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
+  }
+  function publicInvite(invite) {
+    return {
+      code: invite.code,
+      link: `${siteUrl}/?ref=${invite.code}`,
+      clicks: Number(invite.clicks || 0),
+      registrations: Number(invite.registrations || 0),
+      inviter_name: invite.inviter_name || null,
+      created_at: invite.created_at,
+    };
+  }
+  // Create-or-get the account's one invite code. A unique clash on
+  // the generated code retries with a new suffix; a clash on the
+  // account (concurrent first requests) returns the winner's row.
+  async function inviteForUser(user) {
+    const existing = await db.getInviteByUserId(user.id);
+    if (existing) {
+      if (existing.inviter_name !== user.display_name) {
+        return (
+          (await db.updateInviteName(existing.id, user.display_name)) ||
+          existing
+        );
+      }
+      return existing;
+    }
+    const slug = inviteSlug(user.display_name);
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      try {
+        return await db.createInvite({
+          code: `${slug}-${inviteSuffix()}`,
+          inviter_user_id: user.id,
+          inviter_name: user.display_name,
+        });
+      } catch (err) {
+        if (!/unique|duplicate/i.test(String(err && err.message))) throw err;
+        const winner = await db.getInviteByUserId(user.id);
+        if (winner) return winner;
+      }
+    }
+    throw new Error('Could not create an invite code. Please try again.');
+  }
+  // The invite code a registration arrived through, or null. An
+  // unknown/malformed code never blocks registration.
+  async function referredByFromBody(body) {
+    const code = normalizeInviteCode(
+      body && (body.ref || body.invite_code || body.inviteCode)
+    );
+    if (!code) return null;
+    const invite = await db.getInviteByCode(code).catch(() => null);
+    return invite ? invite.code : null;
+  }
 
   // Login attempts: 10 per 10 minutes per IP + email.
   const loginAttempts = new Map();
@@ -514,6 +606,9 @@ function createApp(db, options = {}) {
           code: 'display_name_taken',
         });
       }
+      // Invite attribution: ?ref=CODE carried into the register
+      // form as ref / invite_code. Unknown codes are ignored.
+      const referredBy = await referredByFromBody(body);
       let user;
       try {
         user = await db.createUser({
@@ -523,6 +618,7 @@ function createApp(db, options = {}) {
           password_hash: await auth.hashPassword(body.password),
           // Founder email account carries admin power (Endel).
           role: auth.roleForEmail(email),
+          referred_by: referredBy,
         });
       } catch (err) {
         if (/unique|duplicate/i.test(String(err && err.message))) {
@@ -532,6 +628,9 @@ function createApp(db, options = {}) {
           });
         }
         throw err;
+      }
+      if (referredBy) {
+        await db.incrementInviteRegistrations(referredBy).catch(() => {});
       }
       const session = await startSession(user);
       res.status(201).json({ user: publicUser(user), ...session });
@@ -669,6 +768,42 @@ function createApp(db, options = {}) {
           publicConversation(r, r.participant_details)
         ),
       });
+    })
+  );
+
+  // My invite link (create-or-get) + its counts. Bearer auth.
+  app.get(
+    '/api/invites/me',
+    wrap(async (req, res) => {
+      if (!requireAuth(req, res)) return;
+      res.json(publicInvite(await inviteForUser(req.user)));
+    })
+  );
+
+  // A visitor opened an invite link (?ref=CODE). Public and
+  // rate-limited; the answer is always the same generic ok, so
+  // nobody can probe which codes exist. Only a real code counts.
+  app.post(
+    '/api/invites/click',
+    inviteClickLimit,
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      const code = normalizeInviteCode(
+        body.code || body.ref || body.invite_code || body.inviteCode
+      );
+      if (code) await db.incrementInviteClicks(code).catch(() => {});
+      res.json({ ok: true });
+    })
+  );
+
+  // Founder invite stats: totals + top inviters. Founder session
+  // or x-admin-key (requireAdmin, defined with the admin routes
+  // below); display names and codes only, never emails.
+  app.get(
+    '/api/invites/stats',
+    wrap(async (req, res) => {
+      if (!requireAdmin(req, res)) return;
+      res.json(await db.inviteStats(20));
     })
   );
 

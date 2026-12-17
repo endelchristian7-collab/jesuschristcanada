@@ -255,6 +255,19 @@ const DDL = {
        role TEXT NOT NULL DEFAULT 'user',
        school_progress TEXT,
        reading_state TEXT,
+       referred_by TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    // Invite / referral tracking (2026-12-17): one code per account
+    // (inviter_user_id UNIQUE; NULL allowed for detached rows),
+    // clicks + registrations counted on the code. No emails here.
+    `CREATE TABLE IF NOT EXISTS invites (
+       id SERIAL PRIMARY KEY,
+       code TEXT NOT NULL UNIQUE,
+       inviter_user_id INTEGER UNIQUE,
+       inviter_name TEXT,
+       clicks INTEGER NOT NULL DEFAULT 0,
+       registrations INTEGER NOT NULL DEFAULT 0,
        created_at TEXT NOT NULL
      )`,
     `CREATE TABLE IF NOT EXISTS sessions (
@@ -433,6 +446,19 @@ const DDL = {
        role TEXT NOT NULL DEFAULT 'user',
        school_progress TEXT,
        reading_state TEXT,
+       referred_by TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    // Invite / referral tracking (2026-12-17): one code per account
+    // (inviter_user_id UNIQUE; NULL allowed for detached rows),
+    // clicks + registrations counted on the code. No emails here.
+    `CREATE TABLE IF NOT EXISTS invites (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       code TEXT NOT NULL UNIQUE,
+       inviter_user_id INTEGER UNIQUE,
+       inviter_name TEXT,
+       clicks INTEGER NOT NULL DEFAULT 0,
+       registrations INTEGER NOT NULL DEFAULT 0,
        created_at TEXT NOT NULL
      )`,
     `CREATE TABLE IF NOT EXISTS sessions (
@@ -489,6 +515,9 @@ function buildAdapter(kind, query, runDdl) {
         `ALTER TABLE faith_chat_messages ADD COLUMN user_id INTEGER`,
         // Founder account power (2026-12-16): users.role user/founder.
         `ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`,
+        // Invite attribution (2026-12-17): the invite code this
+        // account registered through, or NULL.
+        `ALTER TABLE users ADD COLUMN referred_by TEXT`,
       ]) {
         try { await query(stmt); } catch { /* already migrated */ }
       }
@@ -497,6 +526,7 @@ function buildAdapter(kind, query, runDdl) {
         `CREATE INDEX IF NOT EXISTS idx_password_resets_user_id ON password_resets (user_id)`,
         `CREATE INDEX IF NOT EXISTS idx_posts_user_id ON posts (user_id)`,
         `CREATE INDEX IF NOT EXISTS idx_user_reactions_user_id ON user_reactions (user_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_invites_inviter_user_id ON invites (inviter_user_id)`,
         // One participant row per account per conversation (guest
         // rows have user_id NULL and are exempt).
         `CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_conversation_user
@@ -1234,16 +1264,18 @@ function buildAdapter(kind, query, runDdl) {
     // ---- Login accounts, sessions, password resets ----
     // password_hash / token_hash never leave this layer except the
     // internal getUserByEmail/getUserById lookups used to verify.
-    async createUser({ email, display_name, display_name_key, password_hash, role }) {
+    async createUser({ email, display_name, display_name_key, password_hash, role, referred_by }) {
       const rows = await query(
         `INSERT INTO users
-           (email, display_name, display_name_key, password_hash, role, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+           (email, display_name, display_name_key, password_hash, role,
+            referred_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          RETURNING id, email, display_name, display_name_key, role,
-                   school_progress, reading_state, created_at`,
+                   referred_by, school_progress, reading_state, created_at`,
         [
           email, display_name, display_name_key, password_hash,
-          role === 'founder' ? 'founder' : 'user', nowIso(),
+          role === 'founder' ? 'founder' : 'user',
+          referred_by || null, nowIso(),
         ]
       );
       return rows[0];
@@ -1284,7 +1316,7 @@ function buildAdapter(kind, query, runDdl) {
       const rows = await query(
         `UPDATE users SET ${sets} WHERE id = ?
          RETURNING id, email, display_name, display_name_key, role,
-                   school_progress, reading_state, created_at`,
+                   referred_by, school_progress, reading_state, created_at`,
         [...entries.map(([, v]) => v), id]
       );
       const user = rows[0] || null;
@@ -1312,6 +1344,12 @@ function buildAdapter(kind, query, runDdl) {
       ]) {
         await query(`UPDATE ${table} SET user_id = NULL WHERE user_id = ?`, [id]);
       }
+      // Invite history (code + counts) stays; it detaches from the
+      // deleted account.
+      await query(
+        `UPDATE invites SET inviter_user_id = NULL WHERE inviter_user_id = ?`,
+        [id]
+      );
       const rows = await query(
         `DELETE FROM users WHERE id = ? RETURNING id`,
         [id]
@@ -1329,7 +1367,7 @@ function buildAdapter(kind, query, runDdl) {
     async getSessionUser(tokenHash) {
       const rows = await query(
         `SELECT u.id, u.email, u.display_name, u.display_name_key, u.role,
-                u.school_progress, u.reading_state, u.created_at,
+                u.referred_by, u.school_progress, u.reading_state, u.created_at,
                 s.id AS session_id, s.expires_at AS session_expires_at
            FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ?`,
@@ -1455,6 +1493,97 @@ function buildAdapter(kind, query, runDdl) {
            FROM post_comments WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
         [userId, limit]
       );
+    },
+
+    // ---- Invites / referrals (2026-12-17) ----
+    // One code per account; counts only, never emails.
+    async getInviteByUserId(userId) {
+      const rows = await query(
+        `SELECT id, code, inviter_user_id, inviter_name, clicks,
+                registrations, created_at
+           FROM invites WHERE inviter_user_id = ?`,
+        [userId]
+      );
+      return rows[0] || null;
+    },
+    async getInviteByCode(code) {
+      const rows = await query(
+        `SELECT id, code, inviter_user_id, inviter_name, clicks,
+                registrations, created_at
+           FROM invites WHERE code = ?`,
+        [code]
+      );
+      return rows[0] || null;
+    },
+    async createInvite({ code, inviter_user_id, inviter_name }) {
+      const rows = await query(
+        `INSERT INTO invites
+           (code, inviter_user_id, inviter_name, clicks, registrations, created_at)
+         VALUES (?, ?, ?, 0, 0, ?)
+         RETURNING id, code, inviter_user_id, inviter_name, clicks,
+                   registrations, created_at`,
+        [code, inviter_user_id || null, inviter_name || null, nowIso()]
+      );
+      return rows[0];
+    },
+    async updateInviteName(id, inviterName) {
+      const rows = await query(
+        `UPDATE invites SET inviter_name = ? WHERE id = ?
+         RETURNING id, code, inviter_user_id, inviter_name, clicks,
+                   registrations, created_at`,
+        [inviterName, id]
+      );
+      return rows[0] || null;
+    },
+    // Atomic increment; null when the code does not exist.
+    async incrementInviteClicks(code) {
+      const rows = await query(
+        `UPDATE invites SET clicks = clicks + 1 WHERE code = ?
+         RETURNING id, code, clicks, registrations`,
+        [code]
+      );
+      return rows[0] || null;
+    },
+    async incrementInviteRegistrations(code) {
+      const rows = await query(
+        `UPDATE invites SET registrations = registrations + 1 WHERE code = ?
+         RETURNING id, code, clicks, registrations`,
+        [code]
+      );
+      return rows[0] || null;
+    },
+    // Founder stats: totals + top inviters (display names + codes
+    // only, never emails or other private data).
+    async inviteStats(limit = 20) {
+      const totalsRows = await query(
+        `SELECT COUNT(*) AS invites,
+                COALESCE(SUM(clicks), 0) AS clicks,
+                COALESCE(SUM(registrations), 0) AS registrations
+           FROM invites`
+      );
+      const top = await query(
+        `SELECT code, inviter_user_id, inviter_name, clicks,
+                registrations, created_at
+           FROM invites
+          ORDER BY registrations DESC, clicks DESC, id ASC LIMIT ?`,
+        [limit]
+      );
+      const t = totalsRows[0] || {};
+      return {
+        totals: {
+          invites: Number(t.invites || 0),
+          clicks: Number(t.clicks || 0),
+          registrations: Number(t.registrations || 0),
+        },
+        top_inviters: top.map((r) => ({
+          code: r.code,
+          inviter_user_id: r.inviter_user_id || null,
+          inviter_name: r.inviter_name || null,
+          clicks: Number(r.clicks || 0),
+          registrations: Number(r.registrations || 0),
+          created_at: r.created_at,
+        })),
+      };
     },
 
     // ---- Admin moderation (founder edit + delete) ----

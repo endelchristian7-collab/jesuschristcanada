@@ -4,7 +4,7 @@
     "pg": "^8.13.1",
     "stripe": "^17.5.0"
   },
-  "description": "Backend API for jesuschristcanada.com \u2014 login accounts (register/login, saved school/reading state, my activity), messages (groups/teams/account-private DMs), publishing, portfolios, reactions/comments, community wall, prayer requests, church directory, categorized Christian discovery (YouTube/Spotify/Amazon Music), Christian books, Stripe donations",
+  "description": "Backend API for jesuschristcanada.com \u2014 login accounts (register/login, saved school/reading state, my activity), messages (groups/teams/account-private DMs), publishing, portfolios, reactions/comments, community wall, prayer requests, church directory, categorized Christian discovery (YouTube/Spotify/Amazon Music), Christian books, invite/referral tracking, Stripe donations",
   "engines": {
     "node": ">=20"
   },
@@ -15,5 +15,5 @@
     "test": "node test.js"
   },
   "type": "commonjs",
-  "version": "1.3.0"
+  "version": "1.4.0"
 }
