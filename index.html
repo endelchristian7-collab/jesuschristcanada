@@ -9834,6 +9834,18 @@
       .media-library-empty { margin: 1.5rem 0 0; color: var(--dim); font-size: 1rem; }
       #media [data-library-block][hidden],
       #media .media-library [hidden] { display: none !important; }
+      /* jesus-media-section-pages (Endel, 2026-12-17): a section icon
+         opens that section as its OWN PAGE — library grid/note/home
+         heading hidden, section title + contents at the top, back
+         button to the Media library. No scrolling past the library. */
+      #media.media-section-open .media-library-grid,
+      #media.media-section-open .media-library-note { display: none !important; }
+      #media.media-section-open .media-library { margin-top: .5rem; }
+      #media.media-section-open .media-library-bar { margin-top: 1rem; }
+      #media.media-section-open .media-library-bar h3 { font-size: 1.9rem; }
+      #media.media-section-open #media-library-back {
+        background: var(--text); border-color: var(--text); color: var(--bg);
+      }
     </style>
     <script>
       (function () {
@@ -9959,6 +9971,9 @@
         function tagBlock(nodes, name) {
           nodes.forEach(function (n) { if (n) n.setAttribute("data-library-block", name); });
         }
+        /* Library-home heading (kicker/title/lede) hides on section pages. */
+        tagBlock(Array.prototype.slice.call(
+          wrap.querySelectorAll(".kicker, .section-title, .section-lede")), "home-head");
         var booksGrid = document.getElementById("books-grid");
         var gallery = document.getElementById("media-shared-gallery");
         var children = Array.prototype.slice.call(wrap.children);
@@ -10202,6 +10217,8 @@
             (section && section !== "books") || (searching && !section);
           var showChannels = section === "all" || section === "videos" ||
             section === "music" || (searching && !section);
+          page.classList.toggle("media-section-open", !!section);
+          setBlock("home-head", !section);
           setBlock("books", showBooks);
           setBlock("shared", showShared);
           setBlock("channels", showChannels);
@@ -10261,21 +10278,18 @@
 
         function setHash(section) {
           var hash = section ? "#media/" + section : "#media";
-          if (window.location.hash !== hash) {
-            try { window.history.replaceState(null, "", hash); }
-            catch (e) { window.location.hash = hash; }
-          }
+          /* Real navigation (history entry) so the phone/browser
+             Back button returns to the Media library page. */
+          if (window.location.hash !== hash) window.location.hash = hash;
         }
         function openSection(section, scroll) {
           current = section;
           setHash(section);
           applyView();
           if (scroll) {
-            var bar = document.getElementById("media-library-bar");
-            if (bar && bar.scrollIntoView) {
-              try { bar.scrollIntoView({ block: "start", behavior: "smooth" }); }
-              catch (e) { bar.scrollIntoView(); }
-            }
+            /* Section page opens at the TOP, contents first. */
+            try { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); }
+            catch (e) { window.scrollTo(0, 0); }
           }
         }
         backBtn.addEventListener("click", function () { openSection(null, true); });
@@ -11578,10 +11592,10 @@
   var API="https://api.jesuschristcanada.com";
   var TOKEN_KEY="jesus-auth-token", USER_KEY="jesus-auth-user";
   var STR={
-    en:{founder:"Founder",founderPower:"You are signed in as Founder — Edit and Delete controls are on for you across the platform, no key needed.",login:"Login",register:"Create account",myAccount:"My Account",logout:"Logout",email:"Email",password:"Password",displayName:"Display name",welcome:"Welcome to the House of JESUS. Create a free account so your posts, messages, prayers, school progress and reading place stay with you.",haveAccount:"Already have an account? Login",noAccount:"New here? Create an account",forgot:"Forgot your password? Password reset by email is not set up yet. Please contact the founder and we will help you: endelchristian7@gmail.com",working:"Please wait…",unavailable:"Accounts are being activated on the server right now. Please try again a little later — you can keep reading and taking part as a guest meanwhile.",badCreds:"That email or password was not accepted. Please check and try again.",needFields:"Please fill in every field (password at least 8 characters).",signedInAs:"Signed in as",guest:"You are browsing as a guest. Login to keep your activity, school progress and reading place on your account.",activity:"My activity",posts:"My posts",likes:"Likes & Amens",saves:"Saved",prayers:"My prayer requests",portfolio:"My portfolio",comments:"My comments",noneYet:"Nothing here yet.",loadingActivity:"Loading your activity…",activityError:"Your activity could not be loaded right now.",syncNote:"Jesus School progress and your Bible reading place & streak sync to your account.",dmGuest:"You are messaging as a guest with a display name. For private direct messages that belong only to you, please login or create a free account.",dmAccount:"You are signed in — your messages use your account name.",close:"Close",listen:"Listen",play:"▶ Listen",pause:"Pause",resume:"Resume",stop:"Stop",speed:"Speed",listening:"Listening…",paused:"Paused",listenReady:"Hear this chapter read aloud with your device voice.",listenNone:"Open a chapter first, then press Listen.",listenUnsupported:"Listening is not supported on this browser.",listenDone:"Finished. God bless your reading."},
-    fr:{founder:"Fondateur",founderPower:"Vous êtes connecté comme Fondateur — les boutons Modifier et Supprimer sont activés pour vous sur toute la plateforme, sans clé.",login:"Se connecter",register:"Créer un compte",myAccount:"Mon compte",logout:"Se déconnecter",email:"Courriel",password:"Mot de passe",displayName:"Nom d'affichage",welcome:"Bienvenue dans la Maison de JÉSUS. Créez un compte gratuit pour garder vos publications, messages, prières, progrès à l'École de Jésus et votre place de lecture.",haveAccount:"Vous avez déjà un compte ? Se connecter",noAccount:"Nouveau ici ? Créer un compte",forgot:"Mot de passe oublié ? La réinitialisation par courriel n'est pas encore activée. Contactez le fondateur, nous vous aiderons : endelchristian7@gmail.com",working:"Un instant…",unavailable:"Les comptes sont en cours d'activation sur le serveur. Réessayez un peu plus tard — vous pouvez continuer à lire et participer comme invité.",badCreds:"Ce courriel ou ce mot de passe n'a pas été accepté. Vérifiez et réessayez.",needFields:"Remplissez tous les champs (mot de passe d'au moins 8 caractères).",signedInAs:"Connecté comme",guest:"Vous naviguez comme invité. Connectez-vous pour garder votre activité, vos progrès et votre place de lecture sur votre compte.",activity:"Mon activité",posts:"Mes publications",likes:"J'aime et Amen",saves:"Enregistrés",prayers:"Mes demandes de prière",portfolio:"Mon portfolio",comments:"Mes commentaires",noneYet:"Rien ici pour l'instant.",loadingActivity:"Chargement de votre activité…",activityError:"Votre activité n'a pas pu être chargée pour l'instant.",syncNote:"Les progrès à l'École de Jésus et votre place et série de lecture biblique se synchronisent avec votre compte.",dmGuest:"Vous écrivez comme invité avec un nom d'affichage. Pour des messages directs privés qui n'appartiennent qu'à vous, connectez-vous ou créez un compte gratuit.",dmAccount:"Vous êtes connecté — vos messages utilisent le nom de votre compte.",close:"Fermer",listen:"Écouter",play:"▶ Écouter",pause:"Pause",resume:"Reprendre",stop:"Arrêter",speed:"Vitesse",listening:"Écoute en cours…",paused:"En pause",listenReady:"Écoutez ce chapitre lu à voix haute par la voix de votre appareil.",listenNone:"Ouvrez d'abord un chapitre, puis appuyez sur Écouter.",listenUnsupported:"L'écoute n'est pas prise en charge sur ce navigateur.",listenDone:"Terminé. Que Dieu bénisse votre lecture."},
-    es:{founder:"Fundador",founderPower:"Has iniciado sesión como Fundador: los controles de Editar y Eliminar están activados para ti en toda la plataforma, sin clave.",login:"Iniciar sesión",register:"Crear cuenta",myAccount:"Mi cuenta",logout:"Cerrar sesión",email:"Correo electrónico",password:"Contraseña",displayName:"Nombre visible",welcome:"Bienvenido a la Casa de JESÚS. Crea una cuenta gratuita para guardar tus publicaciones, mensajes, oraciones, progreso en la Escuela de Jesús y tu lugar de lectura.",haveAccount:"¿Ya tienes cuenta? Iniciar sesión",noAccount:"¿Nuevo aquí? Crear una cuenta",forgot:"¿Olvidaste tu contraseña? El restablecimiento por correo aún no está activado. Contacta al fundador y te ayudaremos: endelchristian7@gmail.com",working:"Un momento…",unavailable:"Las cuentas se están activando en el servidor ahora mismo. Inténtalo un poco más tarde; mientras tanto puedes seguir leyendo y participando como invitado.",badCreds:"Ese correo o contraseña no fue aceptado. Revisa e inténtalo de nuevo.",needFields:"Completa todos los campos (contraseña de al menos 8 caracteres).",signedInAs:"Sesión iniciada como",guest:"Estás navegando como invitado. Inicia sesión para guardar tu actividad, progreso y lugar de lectura en tu cuenta.",activity:"Mi actividad",posts:"Mis publicaciones",likes:"Me gusta y Amén",saves:"Guardados",prayers:"Mis peticiones de oración",portfolio:"Mi portafolio",comments:"Mis comentarios",noneYet:"Nada aquí todavía.",loadingActivity:"Cargando tu actividad…",activityError:"Tu actividad no pudo cargarse ahora.",syncNote:"El progreso de la Escuela de Jesús y tu lugar y racha de lectura bíblica se sincronizan con tu cuenta.",dmGuest:"Estás escribiendo como invitado con un nombre visible. Para mensajes directos privados que sean solo tuyos, inicia sesión o crea una cuenta gratuita.",dmAccount:"Has iniciado sesión: tus mensajes usan el nombre de tu cuenta.",close:"Cerrar",listen:"Escuchar",play:"▶ Escuchar",pause:"Pausa",resume:"Continuar",stop:"Detener",speed:"Velocidad",listening:"Escuchando…",paused:"En pausa",listenReady:"Escucha este capítulo leído en voz alta con la voz de tu dispositivo.",listenNone:"Abre primero un capítulo y luego pulsa Escuchar.",listenUnsupported:"La escucha no es compatible con este navegador.",listenDone:"Terminado. Dios bendiga tu lectura."},
-    pt:{founder:"Fundador",founderPower:"Você está conectado como Fundador — os controles de Editar e Excluir estão ativados para você em toda a plataforma, sem chave.",login:"Entrar",register:"Criar conta",myAccount:"Minha conta",logout:"Sair",email:"E-mail",password:"Senha",displayName:"Nome de exibição",welcome:"Bem-vindo à Casa de JESUS. Crie uma conta gratuita para guardar suas publicações, mensagens, orações, progresso na Escola de Jesus e seu lugar de leitura.",haveAccount:"Já tem conta? Entrar",noAccount:"Novo aqui? Criar uma conta",forgot:"Esqueceu a senha? A redefinição por e-mail ainda não está ativa. Fale com o fundador e ajudaremos você: endelchristian7@gmail.com",working:"Um momento…",unavailable:"As contas estão sendo ativadas no servidor agora. Tente novamente daqui a pouco — enquanto isso você pode continuar lendo e participando como convidado.",badCreds:"Esse e-mail ou senha não foi aceito. Verifique e tente novamente.",needFields:"Preencha todos os campos (senha com pelo menos 8 caracteres).",signedInAs:"Conectado como",guest:"Você está navegando como convidado. Entre para guardar sua atividade, progresso e lugar de leitura na sua conta.",activity:"Minha atividade",posts:"Minhas publicações",likes:"Curtidas e Amém",saves:"Salvos",prayers:"Meus pedidos de oração",portfolio:"Meu portfólio",comments:"Meus comentários",noneYet:"Nada aqui ainda.",loadingActivity:"Carregando sua atividade…",activityError:"Sua atividade não pôde ser carregada agora.",syncNote:"O progresso da Escola de Jesus e seu lugar e sequência de leitura bíblica sincronizam com sua conta.",dmGuest:"Você está escrevendo como convidado com um nome de exibição. Para mensagens diretas privadas só suas, entre ou crie uma conta gratuita.",dmAccount:"Você está conectado — suas mensagens usam o nome da sua conta.",close:"Fechar",listen:"Ouvir",play:"▶ Ouvir",pause:"Pausar",resume:"Continuar",stop:"Parar",speed:"Velocidade",listening:"Ouvindo…",paused:"Pausado",listenReady:"Ouça este capítulo lido em voz alta pela voz do seu aparelho.",listenNone:"Abra primeiro um capítulo e depois toque em Ouvir.",listenUnsupported:"A escuta não é suportada neste navegador.",listenDone:"Terminou. Deus abençoe sua leitura."}
+    en:{founder:"Founder",founderPower:"You are signed in as Founder — Edit and Delete controls are on for you across the platform, no key needed.",login:"Login",register:"Create account",myAccount:"My Account",logout:"Logout",email:"Email",password:"Password",displayName:"Display name",welcome:"Welcome to the House of JESUS. Create a free account so your posts, messages, prayers, school progress and reading place stay with you.",haveAccount:"Already have an account? Login",noAccount:"New here? Create an account",forgot:"Forgot your password? Password reset by email is not set up yet. Please contact the founder and we will help you: endelchristian7@gmail.com",working:"Please wait…",unavailable:"Accounts are being activated on the server right now. Please try again a little later — you can keep reading and taking part as a guest meanwhile.",badCreds:"That email or password was not accepted. Please check and try again.",needFields:"Please fill in every field (password at least 8 characters).",signedInAs:"Signed in as",guest:"You are browsing as a guest. Login to keep your activity, school progress and reading place on your account.",activity:"My activity",posts:"My posts",likes:"Likes & Amens",saves:"Saved",prayers:"My prayer requests",portfolio:"My portfolio",comments:"My comments",noneYet:"Nothing here yet.",loadingActivity:"Loading your activity…",activityError:"Your activity could not be loaded right now.",syncNote:"Jesus School progress and your Bible reading place & streak sync to your account.",dmGuest:"You are messaging as a guest with a display name. For private direct messages that belong only to you, please login or create a free account.",dmAccount:"You are signed in — your messages use your account name.",close:"Close",listen:"Listen",play:"▶ Listen",pause:"Pause",resume:"Resume",stop:"Stop",speed:"Speed",listening:"Listening…",paused:"Paused",listenReady:"Hear this chapter read aloud in a man's voice, with the accent of the Bible language (best voice on your device).",listenNone:"Open a chapter first, then press Listen.",listenUnsupported:"Listening is not supported on this browser.",listenDone:"Finished. God bless your reading."},
+    fr:{founder:"Fondateur",founderPower:"Vous êtes connecté comme Fondateur — les boutons Modifier et Supprimer sont activés pour vous sur toute la plateforme, sans clé.",login:"Se connecter",register:"Créer un compte",myAccount:"Mon compte",logout:"Se déconnecter",email:"Courriel",password:"Mot de passe",displayName:"Nom d'affichage",welcome:"Bienvenue dans la Maison de JÉSUS. Créez un compte gratuit pour garder vos publications, messages, prières, progrès à l'École de Jésus et votre place de lecture.",haveAccount:"Vous avez déjà un compte ? Se connecter",noAccount:"Nouveau ici ? Créer un compte",forgot:"Mot de passe oublié ? La réinitialisation par courriel n'est pas encore activée. Contactez le fondateur, nous vous aiderons : endelchristian7@gmail.com",working:"Un instant…",unavailable:"Les comptes sont en cours d'activation sur le serveur. Réessayez un peu plus tard — vous pouvez continuer à lire et participer comme invité.",badCreds:"Ce courriel ou ce mot de passe n'a pas été accepté. Vérifiez et réessayez.",needFields:"Remplissez tous les champs (mot de passe d'au moins 8 caractères).",signedInAs:"Connecté comme",guest:"Vous naviguez comme invité. Connectez-vous pour garder votre activité, vos progrès et votre place de lecture sur votre compte.",activity:"Mon activité",posts:"Mes publications",likes:"J'aime et Amen",saves:"Enregistrés",prayers:"Mes demandes de prière",portfolio:"Mon portfolio",comments:"Mes commentaires",noneYet:"Rien ici pour l'instant.",loadingActivity:"Chargement de votre activité…",activityError:"Votre activité n'a pas pu être chargée pour l'instant.",syncNote:"Les progrès à l'École de Jésus et votre place et série de lecture biblique se synchronisent avec votre compte.",dmGuest:"Vous écrivez comme invité avec un nom d'affichage. Pour des messages directs privés qui n'appartiennent qu'à vous, connectez-vous ou créez un compte gratuit.",dmAccount:"Vous êtes connecté — vos messages utilisent le nom de votre compte.",close:"Fermer",listen:"Écouter",play:"▶ Écouter",pause:"Pause",resume:"Reprendre",stop:"Arrêter",speed:"Vitesse",listening:"Écoute en cours…",paused:"En pause",listenReady:"Écoutez ce chapitre lu par une voix d'homme, avec l'accent de la langue de la Bible (meilleure voix de votre appareil).",listenNone:"Ouvrez d'abord un chapitre, puis appuyez sur Écouter.",listenUnsupported:"L'écoute n'est pas prise en charge sur ce navigateur.",listenDone:"Terminé. Que Dieu bénisse votre lecture."},
+    es:{founder:"Fundador",founderPower:"Has iniciado sesión como Fundador: los controles de Editar y Eliminar están activados para ti en toda la plataforma, sin clave.",login:"Iniciar sesión",register:"Crear cuenta",myAccount:"Mi cuenta",logout:"Cerrar sesión",email:"Correo electrónico",password:"Contraseña",displayName:"Nombre visible",welcome:"Bienvenido a la Casa de JESÚS. Crea una cuenta gratuita para guardar tus publicaciones, mensajes, oraciones, progreso en la Escuela de Jesús y tu lugar de lectura.",haveAccount:"¿Ya tienes cuenta? Iniciar sesión",noAccount:"¿Nuevo aquí? Crear una cuenta",forgot:"¿Olvidaste tu contraseña? El restablecimiento por correo aún no está activado. Contacta al fundador y te ayudaremos: endelchristian7@gmail.com",working:"Un momento…",unavailable:"Las cuentas se están activando en el servidor ahora mismo. Inténtalo un poco más tarde; mientras tanto puedes seguir leyendo y participando como invitado.",badCreds:"Ese correo o contraseña no fue aceptado. Revisa e inténtalo de nuevo.",needFields:"Completa todos los campos (contraseña de al menos 8 caracteres).",signedInAs:"Sesión iniciada como",guest:"Estás navegando como invitado. Inicia sesión para guardar tu actividad, progreso y lugar de lectura en tu cuenta.",activity:"Mi actividad",posts:"Mis publicaciones",likes:"Me gusta y Amén",saves:"Guardados",prayers:"Mis peticiones de oración",portfolio:"Mi portafolio",comments:"Mis comentarios",noneYet:"Nada aquí todavía.",loadingActivity:"Cargando tu actividad…",activityError:"Tu actividad no pudo cargarse ahora.",syncNote:"El progreso de la Escuela de Jesús y tu lugar y racha de lectura bíblica se sincronizan con tu cuenta.",dmGuest:"Estás escribiendo como invitado con un nombre visible. Para mensajes directos privados que sean solo tuyos, inicia sesión o crea una cuenta gratuita.",dmAccount:"Has iniciado sesión: tus mensajes usan el nombre de tu cuenta.",close:"Cerrar",listen:"Escuchar",play:"▶ Escuchar",pause:"Pausa",resume:"Continuar",stop:"Detener",speed:"Velocidad",listening:"Escuchando…",paused:"En pausa",listenReady:"Escucha este capítulo leído por una voz de hombre, con el acento del idioma de la Biblia (la mejor voz de tu dispositivo).",listenNone:"Abre primero un capítulo y luego pulsa Escuchar.",listenUnsupported:"La escucha no es compatible con este navegador.",listenDone:"Terminado. Dios bendiga tu lectura."},
+    pt:{founder:"Fundador",founderPower:"Você está conectado como Fundador — os controles de Editar e Excluir estão ativados para você em toda a plataforma, sem chave.",login:"Entrar",register:"Criar conta",myAccount:"Minha conta",logout:"Sair",email:"E-mail",password:"Senha",displayName:"Nome de exibição",welcome:"Bem-vindo à Casa de JESUS. Crie uma conta gratuita para guardar suas publicações, mensagens, orações, progresso na Escola de Jesus e seu lugar de leitura.",haveAccount:"Já tem conta? Entrar",noAccount:"Novo aqui? Criar uma conta",forgot:"Esqueceu a senha? A redefinição por e-mail ainda não está ativa. Fale com o fundador e ajudaremos você: endelchristian7@gmail.com",working:"Um momento…",unavailable:"As contas estão sendo ativadas no servidor agora. Tente novamente daqui a pouco — enquanto isso você pode continuar lendo e participando como convidado.",badCreds:"Esse e-mail ou senha não foi aceito. Verifique e tente novamente.",needFields:"Preencha todos os campos (senha com pelo menos 8 caracteres).",signedInAs:"Conectado como",guest:"Você está navegando como convidado. Entre para guardar sua atividade, progresso e lugar de leitura na sua conta.",activity:"Minha atividade",posts:"Minhas publicações",likes:"Curtidas e Amém",saves:"Salvos",prayers:"Meus pedidos de oração",portfolio:"Meu portfólio",comments:"Meus comentários",noneYet:"Nada aqui ainda.",loadingActivity:"Carregando sua atividade…",activityError:"Sua atividade não pôde ser carregada agora.",syncNote:"O progresso da Escola de Jesus e seu lugar e sequência de leitura bíblica sincronizam com sua conta.",dmGuest:"Você está escrevendo como convidado com um nome de exibição. Para mensagens diretas privadas só suas, entre ou crie uma conta gratuita.",dmAccount:"Você está conectado — suas mensagens usam o nome da sua conta.",close:"Fechar",listen:"Ouvir",play:"▶ Ouvir",pause:"Pausar",resume:"Continuar",stop:"Parar",speed:"Velocidade",listening:"Ouvindo…",paused:"Pausado",listenReady:"Ouça este capítulo lido por uma voz de homem, com o sotaque do idioma da Bíblia (a melhor voz do seu aparelho).",listenNone:"Abra primeiro um capítulo e depois toque em Ouvir.",listenUnsupported:"A escuta não é suportada neste navegador.",listenDone:"Terminou. Deus abençoe sua leitura."}
   };
   function lang(){return (window.JesusI18n&&window.JesusI18n.lang())||"en";}
   function S(){return STR[lang()]||STR.en;}
@@ -11842,12 +11856,58 @@
     }
     return items;
   }
-  function pickVoice(code){
-    if(!window.speechSynthesis)return null;
-    var voices=speechSynthesis.getVoices()||[];
-    var exact=voices.filter(function(v){return v.lang&&v.lang.toLowerCase().indexOf(code)===0;});
-    return exact[0]||null;
+  /* jesus-male-voice: a man's voice, in the original accent of the
+     Bible version's language (Endel, 2026-12-17). Exact locale first,
+     male name hints next, female-named voices avoided; pitch lowered
+     when only a neutral (or female-only) device voice exists. */
+  var VERSION_LOCALES={kjv:["en-GB","en-US"],darby:["en-GB","en-US"],web:["en-US","en-GB"],asv:["en-US","en-GB"],bsb:["en-US","en-GB"],ls1910:["fr-FR","fr-CA","fr-BE","fr-CH"],rv1909:["es-ES","es-MX","es-US"],arc1911:["pt-PT","pt-BR"],luther1912:["de-DE","de-AT","de-CH"],riveduta:["it-IT","it-CH"]};
+  var LANG_LOCALES={en:["en-US","en-GB"],fr:["fr-FR","fr-CA"],es:["es-ES","es-MX"],pt:["pt-BR","pt-PT"],de:["de-DE"],it:["it-IT"]};
+  var MALE_HINTS={
+    en:["google uk english male","microsoft david","microsoft guy","microsoft christopher","microsoft eric","microsoft ryan","microsoft brian","microsoft andrew","microsoft steffan","david","daniel","george","james","christopher","eric","ryan","brian","matthew","andrew","alex","fred","aaron","arthur","gordon","tom","male"],
+    fr:["microsoft paul","microsoft Muse","thomas","henri","paul","Muse","jacques","nicolas","alain","remy","rémy","mathieu","antoine","guillaume","louis","male","homme"],
+    es:["microsoft pablo","microsoft raul","microsoft raúl","microsoft alvaro","microsoft álvaro","microsoft jorge","jorge","diego","pablo","raul","raúl","carlos","miguel","enrique","alvaro","álvaro","juan","andres","andrés","male","hombre"],
+    pt:["microsoft daniel","microsoft antonio","microsoft antônio","microsoft duarte","joaquim","antonio","antônio","daniel","felipe","ricardo","duarte","google português","male","homem"],
+    de:["microsoft stefan","microsoft conrad","microsoft klaus","stefan","conrad","klaus","hans","martin","yannick","male","mann"],
+    it:["microsoft cosimo","microsoft diego","cosimo","diego","luca","matteo","giuseppe","google italiano","male","uomo"]};
+  var FEMALE_HINTS={
+    en:["google uk english female","google us english","microsoft zira","microsoft aria","microsoft jenny","microsoft michelle","microsoft ana","zira","aria","jenny","samantha","karen","moira","fiona","tessa","veena","catherine","hazel","susan","linda","heather","michelle","emma","joanna","salli","kimberly","amy","nicole","eva","clara","female","woman"],
+    fr:["google français","microsoft denise","microsoft julie","microsoft sylvie","amelie","amélie","audrey","aurelie","aurélie","celine","céline","denise","eloise","éloïse","hortense","julie","marie","sylvie","chantal","female","femme"],
+    es:["google español","microsoft helena","microsoft laura","microsoft sabina","monica","mónica","paulina","helena","laura","sabina","elena","marisol","penelope","penélope","dalia","female","mujer"],
+    pt:["microsoft francisca","microsoft maria","francisca","maria","luciana","fernanda","vitoria","vitória","camila","helena","female","mulher"],
+    de:["google deutsch","microsoft katja","microsoft hedda","katja","hedda","anna","petra","marlene","female","frau"],
+    it:["microsoft elsa","microsoft isabella","elsa","isabella","carla","lucia","paloma","female","donna"]};
+  function voiceClass(name,code){
+    var n=" "+String(name||"").toLowerCase()+" ";
+    var male=MALE_HINTS[code]||[],female=FEMALE_HINTS[code]||[];
+    for(var i=0;i<female.length;i++){if(n.indexOf(female[i])>=0)return "female";}
+    for(var j=0;j<male.length;j++){if(n.indexOf(male[j])>=0)return "male";}
+    return "neutral";
   }
+  function pickVoiceInfo(code,version){
+    if(!window.speechSynthesis)return {voice:null,pitch:0.9,locale:(LANG_LOCALES[code]||["en-US"])[0]};
+    var locales=VERSION_LOCALES[version]||LANG_LOCALES[code]||["en-US"];
+    var voices=speechSynthesis.getVoices()||[];
+    var best=null,bestScore=-1e9;
+    voices.forEach(function(v){
+      var vl=String(v.lang||"").replace("_","-").toLowerCase();
+      if(!vl||vl.indexOf(code)!==0)return;
+      var score=0,exact=false;
+      for(var i=0;i<locales.length;i++){
+        if(vl===locales[i].toLowerCase()){score+=120-i*15;exact=true;break;}
+      }
+      if(!exact)score+=40;
+      var cls=voiceClass(v.name,code);
+      if(cls==="male")score+=80;else if(cls==="female")score-=160;
+      if(v.localService)score+=5;
+      if(v.default)score+=2;
+      if(score>bestScore){bestScore=score;best={voice:v,cls:cls,exact:exact};}
+    });
+    if(!best)return {voice:null,pitch:0.9,locale:locales[0]};
+    return {voice:best.voice,cls:best.cls,
+      pitch:best.cls==="male"?0.95:(best.cls==="female"?0.8:0.9),
+      locale:best.voice.lang||locales[0]};
+  }
+  function pickVoice(code,version){return pickVoiceInfo(code,version).voice;}
   function speakNext(){
     if(!playing)return;
     if(qi>=queue.length){stopListen(S().listenDone);return;}
@@ -11855,10 +11915,13 @@
     if(currentEl)currentEl.classList.remove("listen-now");
     currentEl=item.el;
     if(currentEl){currentEl.classList.add("listen-now");currentEl.scrollIntoView({block:"center",behavior:"smooth"});}
-    var code=VERSION_LANG[store("jesus-bible-version")||""]||lang();
+    var version=store("jesus-bible-version")||"";
+    var code=VERSION_LANG[version]||lang();
     var utter=new SpeechSynthesisUtterance(item.text);
-    utter.lang={en:"en-US",fr:"fr-FR",es:"es-ES",pt:"pt-BR",de:"de-DE",it:"it-IT"}[code]||"en-US";
-    var voice=pickVoice(code);if(voice)utter.voice=voice;
+    var picked=pickVoiceInfo(code,version);
+    utter.lang=picked.locale;
+    if(picked.voice)utter.voice=picked.voice;
+    utter.pitch=picked.pitch;
     utter.rate=rate;
     utter.onend=function(){qi++;speakNext();};
     utter.onerror=function(){if(playing){qi++;speakNext();}};
@@ -11877,7 +11940,13 @@
     queue=collectVerses();qi=0;
     if(!queue.length){listenStatus(s.listenNone);return;}
     speechSynthesis.cancel();playing=true;paused=false;
-    listenStatus(s.listening);paintListen();speakNext();
+    listenStatus(s.listening);paintListen();
+    if(!(speechSynthesis.getVoices()||[]).length){
+      var started=false,start=function(){if(started||!playing)return;started=true;speakNext();};
+      var prev=speechSynthesis.onvoiceschanged;
+      speechSynthesis.onvoiceschanged=function(){try{if(prev)prev();}catch(e){}start();};
+      setTimeout(start,900);
+    }else speakNext();
   });
   $("listen-pause").addEventListener("click",function(){
     if(!playing||!window.speechSynthesis)return;
@@ -11892,7 +11961,12 @@
   ["mode-reader","mode-scroll","reader-prev","reader-next","reader-prev-top","reader-next-top","prev-chapter","next-chapter"].forEach(function(id){
     var b=document.getElementById(id);if(b)b.addEventListener("click",function(){if(playing)stopListen();});
   });
-  if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=function(){};
+  if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined){
+    var prevVoicesChanged=speechSynthesis.onvoiceschanged;
+    speechSynthesis.onvoiceschanged=function(){try{if(prevVoicesChanged)prevVoicesChanged();}catch(e){}};
+    speechSynthesis.getVoices();
+  }
+  window.JesusListenVoice={pick:pickVoiceInfo,locales:VERSION_LOCALES};
 
   document.addEventListener("jesus-lang",paint);
   paint();
