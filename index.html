@@ -11901,5 +11901,615 @@
 })();
 </script>
 
-  </body>
+  <!-- jesus-invite: Invite Tools (Endel chose 2026-12-17). Personal invite
+     link + copy/native share/WhatsApp/Facebook/X/email/SMS, client-side QR
+     (own encoder, no CDN) + downloadable invite card, church invitation
+     generator, ?ref= welcome banner + click POST + register ref, invite
+     stats. API: GET /api/invites/me, POST /api/invites/click; degrades
+     gracefully (guest generic link, logged-in ?ref=username-slug) until
+     the API is redeployed. EN/FR/ES/PT, light/dark. Preserve/re-append
+     this layer in every mirror/export until baked natively into both
+     artifacts (main jesus + public jesus-2), then remove it. -->
+<style>
+  .inv-feed-btn{display:inline-flex;align-items:center;gap:.45rem;margin-top:1rem;padding:.5rem 1.05rem;border-radius:999px;border:1px solid var(--border-strong,#c6cbc7);background:transparent;color:inherit;font-weight:700;font-size:.9rem;text-decoration:none;cursor:pointer}
+  .inv-feed-btn:hover{border-color:#9e0a1f;color:#9e0a1f}
+  .inv-banner{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center;text-align:center;padding:.85rem 1rem;background:#9e0a1f;color:#fff;font-weight:700}
+  .inv-banner p{margin:0}
+  .inv-banner .inv-banner-sub{font-weight:500;opacity:.92;width:100%;font-size:.92rem}
+  .inv-banner button{border:1px solid #fff;background:#fff;color:#9e0a1f;border-radius:999px;padding:.42rem 1rem;font-weight:800;cursor:pointer}
+  .inv-banner .inv-dismiss{background:transparent;color:#fff;border-color:rgba(255,255,255,.6);padding:.42rem .7rem}
+  .inv-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:1.25rem;margin:1rem 0;box-shadow:var(--shadow-sm)}
+  .inv-card h3{margin:.1rem 0 .5rem}
+  .inv-card p{color:var(--dim);line-height:1.55}
+  .inv-cta{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between}
+  .inv-btn{display:inline-flex;align-items:center;gap:.4rem;padding:.6rem 1.15rem;border-radius:999px;border:1px solid #9e0a1f;background:#9e0a1f;color:#fff;font-weight:800;text-decoration:none;cursor:pointer;font-size:.95rem}
+  .inv-btn.ghost{background:transparent;color:var(--text);border-color:var(--border-strong,#c6cbc7)}
+  .inv-btn:hover{opacity:.92}
+  .inv-linkrow{display:flex;gap:.5rem;flex-wrap:wrap;margin:.8rem 0}
+  .inv-linkrow input{flex:1 1 16rem;min-width:0;padding:.65rem .8rem;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem}
+  .inv-shares{display:flex;flex-wrap:wrap;gap:.5rem;margin:.8rem 0}
+  .inv-share{padding:.55rem 1rem;border-radius:999px;border:1px solid var(--border-strong,#c6cbc7);background:var(--surface);color:var(--text);font-weight:700;text-decoration:none;cursor:pointer;font-size:.92rem}
+  .inv-share:hover{border-color:#9e0a1f;color:#9e0a1f}
+  .inv-qrwrap{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center;margin-top:1rem}
+  .inv-qr{background:#fff;padding:.6rem;border-radius:16px;border:1px solid var(--border);line-height:0}
+  .inv-stats{display:flex;gap:1rem;flex-wrap:wrap;margin:.8rem 0}
+  .inv-stat{background:var(--surface-alt,#eceeed);border-radius:14px;padding:.7rem 1.1rem;text-align:center;min-width:7rem}
+  .inv-stat b{display:block;font-size:1.5rem;line-height:1.1}
+  .inv-stat span{color:var(--dim);font-size:.85rem;font-weight:700}
+  .inv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem;margin:.8rem 0}
+  .inv-fields label{display:block;font-weight:700;font-size:.9rem}
+  .inv-fields input{width:100%;box-sizing:border-box;margin-top:.3rem;padding:.65rem .8rem;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem}
+  .inv-msg{width:100%;box-sizing:border-box;min-height:8.5rem;padding:.8rem;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;line-height:1.55}
+  .inv-status{min-height:1.4em;color:var(--dim);font-weight:600}
+  .inv-verse{font-style:italic}
+</style>
+<script>
+(function(){
+  "use strict";
+  var API="https://api.jesuschristcanada.com";
+  var SITE="https://jesuschristcanada.com/";
+  var STR={
+    en:{invite:"Invite",title:"Invite Friends & Churches",kicker:"Share the Good News",
+      lede:"JESUS is a Christian community with Bible reading at its heart. Invite your family, friends and church to read the Bible, receive a daily verse, pray and grow in faith together.",
+      yourLink:"Your personal invite link",guestNote:"You are visiting as a guest, so this is the general invitation link. Create a free account to get your personal link and see how many people joined through you.",
+      loginBtn:"Login / Create account",copy:"Copy link",copied:"Link copied. God bless you for sharing!",
+      share:"Share…",shareTitle:"You are invited to JESUS",
+      msg:"You are invited to JESUS — a Christian community with Bible reading at its heart. Read the Bible, receive a daily verse, join in prayer and grow in faith with us. Come and see: ",
+      qrTitle:"Invite card with QR code",qrText:"Show this QR code, or download the invite card and share it anywhere — print it, post it, send it.",
+      download:"Download invite card (PNG)",
+      statsTitle:"Your invitations",clicks:"Link visits",registrations:"Joined through you",
+      statsSoon:"Your invitation counts will appear here as soon as the invite service is fully activated.",
+      churchTitle:"Invite a church",churchText:"Invite a church to join the House of JESUS and be listed in the Churches directory, so people can find their church family.",
+      churchName:"Church name",city:"City",pastor:"Pastor name (optional)",
+      churchNamePh:"Name of the church…",cityPh:"City…",pastorPh:"Pastor…",
+      churchMsgLabel:"Invitation message",copyMsg:"Copy message",msgCopied:"Message copied. God bless you!",
+      churchGreet:"Hello",churchGreetPastor:"Hello Pastor {pastor}",
+      churchBody:"We warmly invite {church}{city} to join JESUS, a Christian community with Bible reading at its heart — daily verses, prayer, worship and fellowship. Register your church in our directory so people can find you and know your service times: ",
+      churchInCity:" in {city}",
+      profileTitle:"Invite friends",profileText:"Share your personal link and invite family and friends to the House of JESUS.",
+      openInvite:"Open Invite Tools",feedBtn:"Invite a friend",
+      churchesCtaTitle:"Invite your church",churchesCtaText:"Know a church that should be here? Send them a warm invitation to join and register.",
+      banner:"You were invited to the House of JESUS",
+      bannerSub:"Welcome! Read the Bible, receive a daily verse and grow in faith with us. Create a free account to keep your posts, prayers and reading place.",
+      bannerBtn:"Create free account",dismiss:"Dismiss",
+      verse:"“Go ye therefore, and teach all nations…” — Matthew 28:19 (KJV)",
+      cardMission:"A Christian community with Bible reading at its heart — daily verse, prayer, worship and fellowship.",
+      cardScan:"Scan to join us",emailSubject:"You are invited to JESUS"},
+    fr:{invite:"Inviter",title:"Invitez vos amis et votre église",kicker:"Partagez la Bonne Nouvelle",
+      lede:"JESUS est une communauté chrétienne avec la lecture de la Bible en son cœur. Invitez votre famille, vos amis et votre église à lire la Bible, recevoir un verset chaque jour, prier et grandir dans la foi ensemble.",
+      yourLink:"Votre lien d'invitation personnel",guestNote:"Vous visitez en invité : ceci est le lien d'invitation général. Créez un compte gratuit pour obtenir votre lien personnel et voir combien de personnes vous ont rejoint.",
+      loginBtn:"Se connecter / Créer un compte",copy:"Copier le lien",copied:"Lien copié. Que Dieu vous bénisse pour ce partage !",
+      share:"Partager…",shareTitle:"Vous êtes invité à JESUS",
+      msg:"Vous êtes invité à JESUS — une communauté chrétienne avec la lecture de la Bible en son cœur. Lisez la Bible, recevez un verset chaque jour, priez et grandissez dans la foi avec nous. Venez et voyez : ",
+      qrTitle:"Carte d'invitation avec code QR",qrText:"Montrez ce code QR, ou téléchargez la carte d'invitation et partagez-la partout — imprimez-la, affichez-la, envoyez-la.",
+      download:"Télécharger la carte d'invitation (PNG)",
+      statsTitle:"Vos invitations",clicks:"Visites du lien",registrations:"Inscrits grâce à vous",
+      statsSoon:"Vos chiffres d'invitation apparaîtront ici dès que le service d'invitation sera pleinement activé.",
+      churchTitle:"Inviter une église",churchText:"Invitez une église à rejoindre la Maison de JÉSUS et à figurer dans l'annuaire des églises, afin que les gens trouvent leur famille d'église.",
+      churchName:"Nom de l'église",city:"Ville",pastor:"Nom du pasteur (optionnel)",
+      churchNamePh:"Nom de l'église…",cityPh:"Ville…",pastorPh:"Pasteur…",
+      churchMsgLabel:"Message d'invitation",copyMsg:"Copier le message",msgCopied:"Message copié. Que Dieu vous bénisse !",
+      churchGreet:"Bonjour",churchGreetPastor:"Bonjour Pasteur {pastor}",
+      churchBody:"Nous invitons chaleureusement {church}{city} à rejoindre JESUS, une communauté chrétienne avec la lecture de la Bible en son cœur — verset du jour, prière, louange et communion. Inscrivez votre église dans notre annuaire afin que les gens vous trouvent et connaissent vos horaires de culte : ",
+      churchInCity:" à {city}",
+      profileTitle:"Invitez vos amis",profileText:"Partagez votre lien personnel et invitez famille et amis à la Maison de JÉSUS.",
+      openInvite:"Ouvrir les outils d'invitation",feedBtn:"Inviter un ami",
+      churchesCtaTitle:"Invitez votre église",churchesCtaText:"Vous connaissez une église qui devrait être ici ? Envoyez-lui une invitation chaleureuse à nous rejoindre et à s'inscrire.",
+      banner:"Vous avez été invité à la Maison de JÉSUS",
+      bannerSub:"Bienvenue ! Lisez la Bible, recevez un verset chaque jour et grandissez dans la foi avec nous. Créez un compte gratuit pour garder vos publications, vos prières et votre place de lecture.",
+      bannerBtn:"Créer un compte gratuit",dismiss:"Fermer",
+      verse:"« Allez, faites de toutes les nations des disciples… » — Matthieu 28:19",
+      cardMission:"Une communauté chrétienne avec la lecture de la Bible en son cœur — verset du jour, prière, louange et communion.",
+      cardScan:"Scannez pour nous rejoindre",emailSubject:"Vous êtes invité à JESUS"},
+    es:{invite:"Invitar",title:"Invita a amigos e iglesias",kicker:"Comparte la Buena Noticia",
+      lede:"JESUS es una comunidad cristiana con la lectura de la Biblia en su corazón. Invita a tu familia, amigos e iglesia a leer la Biblia, recibir un versículo diario, orar y crecer en la fe juntos.",
+      yourLink:"Tu enlace personal de invitación",guestNote:"Estás visitando como invitado, así que este es el enlace general de invitación. Crea una cuenta gratuita para obtener tu enlace personal y ver cuántas personas se unieron por ti.",
+      loginBtn:"Iniciar sesión / Crear cuenta",copy:"Copiar enlace",copied:"Enlace copiado. ¡Dios te bendiga por compartir!",
+      share:"Compartir…",shareTitle:"Estás invitado a JESUS",
+      msg:"Estás invitado a JESUS — una comunidad cristiana con la lectura de la Biblia en su corazón. Lee la Biblia, recibe un versículo diario, ora y crece en la fe con nosotros. Ven y ve: ",
+      qrTitle:"Tarjeta de invitación con código QR",qrText:"Muestra este código QR, o descarga la tarjeta de invitación y compártela en cualquier lugar: imprímela, publícala, envíala.",
+      download:"Descargar tarjeta de invitación (PNG)",
+      statsTitle:"Tus invitaciones",clicks:"Visitas al enlace",registrations:"Se unieron por ti",
+      statsSoon:"Tus cifras de invitación aparecerán aquí en cuanto el servicio de invitaciones esté totalmente activado.",
+      churchTitle:"Invitar a una iglesia",churchText:"Invita a una iglesia a unirse a la Casa de JESÚS y aparecer en el directorio de iglesias, para que las personas encuentren su familia de iglesia.",
+      churchName:"Nombre de la iglesia",city:"Ciudad",pastor:"Nombre del pastor (opcional)",
+      churchNamePh:"Nombre de la iglesia…",cityPh:"Ciudad…",pastorPh:"Pastor…",
+      churchMsgLabel:"Mensaje de invitación",copyMsg:"Copiar mensaje",msgCopied:"Mensaje copiado. ¡Dios te bendiga!",
+      churchGreet:"Hola",churchGreetPastor:"Hola Pastor {pastor}",
+      churchBody:"Invitamos cordialmente a {church}{city} a unirse a JESUS, una comunidad cristiana con la lectura de la Biblia en su corazón: versículo diario, oración, adoración y compañerismo. Registra tu iglesia en nuestro directorio para que las personas te encuentren y conozcan tus horarios de culto: ",
+      churchInCity:" en {city}",
+      profileTitle:"Invita a tus amigos",profileText:"Comparte tu enlace personal e invita a familia y amigos a la Casa de JESÚS.",
+      openInvite:"Abrir herramientas de invitación",feedBtn:"Invitar a un amigo",
+      churchesCtaTitle:"Invita a tu iglesia",churchesCtaText:"¿Conoces una iglesia que debería estar aquí? Envíale una cálida invitación a unirse y registrarse.",
+      banner:"Fuiste invitado a la Casa de JESÚS",
+      bannerSub:"¡Bienvenido! Lee la Biblia, recibe un versículo diario y crece en la fe con nosotros. Crea una cuenta gratuita para guardar tus publicaciones, oraciones y tu lugar de lectura.",
+      bannerBtn:"Crear cuenta gratuita",dismiss:"Cerrar",
+      verse:"«Id, y haced discípulos a todas las naciones…» — Mateo 28:19",
+      cardMission:"Una comunidad cristiana con la lectura de la Biblia en su corazón: versículo diario, oración, adoración y compañerismo.",
+      cardScan:"Escanea para unirte",emailSubject:"Estás invitado a JESUS"},
+    pt:{invite:"Convidar",title:"Convide amigos e igrejas",kicker:"Compartilhe as Boas Novas",
+      lede:"JESUS é uma comunidade cristã com a leitura da Bíblia no coração. Convide sua família, amigos e igreja para ler a Bíblia, receber um versículo diário, orar e crescer na fé juntos.",
+      yourLink:"Seu link pessoal de convite",guestNote:"Você está visitando como convidado, então este é o link geral de convite. Crie uma conta gratuita para obter seu link pessoal e ver quantas pessoas entraram por você.",
+      loginBtn:"Entrar / Criar conta",copy:"Copiar link",copied:"Link copiado. Deus te abençoe por compartilhar!",
+      share:"Compartilhar…",shareTitle:"Você é convidado para o JESUS",
+      msg:"Você é convidado para o JESUS — uma comunidade cristã com a leitura da Bíblia no coração. Leia a Bíblia, receba um versículo diário, ore e cresça na fé conosco. Venha e veja: ",
+      qrTitle:"Cartão de convite com código QR",qrText:"Mostre este código QR, ou baixe o cartão de convite e compartilhe em qualquer lugar — imprima, poste, envie.",
+      download:"Baixar cartão de convite (PNG)",
+      statsTitle:"Seus convites",clicks:"Visitas ao link",registrations:"Entraram por você",
+      statsSoon:"Seus números de convite aparecerão aqui assim que o serviço de convites estiver totalmente ativado.",
+      churchTitle:"Convidar uma igreja",churchText:"Convide uma igreja para entrar na Casa de JESUS e aparecer no diretório de igrejas, para que as pessoas encontrem sua família de igreja.",
+      churchName:"Nome da igreja",city:"Cidade",pastor:"Nome do pastor (opcional)",
+      churchNamePh:"Nome da igreja…",cityPh:"Cidade…",pastorPh:"Pastor…",
+      churchMsgLabel:"Mensagem de convite",copyMsg:"Copiar mensagem",msgCopied:"Mensagem copiada. Deus te abençoe!",
+      churchGreet:"Olá",churchGreetPastor:"Olá Pastor {pastor}",
+      churchBody:"Convidamos calorosamente {church}{city} para entrar no JESUS, uma comunidade cristã com a leitura da Bíblia no coração — versículo diário, oração, adoração e comunhão. Registre sua igreja em nosso diretório para que as pessoas encontrem você e saibam os horários dos cultos: ",
+      churchInCity:" em {city}",
+      profileTitle:"Convide seus amigos",profileText:"Compartilhe seu link pessoal e convide família e amigos para a Casa de JESUS.",
+      openInvite:"Abrir ferramentas de convite",feedBtn:"Convidar um amigo",
+      churchesCtaTitle:"Convide sua igreja",churchesCtaText:"Conhece uma igreja que deveria estar aqui? Envie um convite caloroso para entrar e se registrar.",
+      banner:"Você foi convidado para a Casa de JESUS",
+      bannerSub:"Bem-vindo! Leia a Bíblia, receba um versículo diário e cresça na fé conosco. Crie uma conta gratuita para guardar suas publicações, orações e seu lugar de leitura.",
+      bannerBtn:"Criar conta gratuita",dismiss:"Fechar",
+      verse:"«Ide, portanto, fazei discípulos de todas as nações…» — Mateus 28:19",
+      cardMission:"Uma comunidade cristã com a leitura da Bíblia no coração — versículo diário, oração, adoração e comunhão.",
+      cardScan:"Escaneie para entrar",emailSubject:"Você é convidado para o JESUS"}
+  };
+  function lang(){var l="en";try{l=localStorage.getItem("jesus-lang")||"en";}catch(e){}return STR[l]?l:"en";}
+  function S(){return STR[lang()];}
+  function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  function user(){try{return JSON.parse(localStorage.getItem("jesus-auth-user")||"null");}catch(e){return null;}}
+  function token(){try{return localStorage.getItem("jesus-auth-token")||"";}catch(e){return "";}}
+  function slug(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);}
+
+  /* ---------- QR encoder (byte mode, EC level M, versions 1-8, mask 0).
+     Written for this platform; no external library or CDN. ---------- */
+  var QR_M=[null,
+    {ec:10,blocks:[[1,16]],align:[],rem:0},
+    {ec:16,blocks:[[1,28]],align:[6,18],rem:7},
+    {ec:26,blocks:[[1,44]],align:[6,22],rem:7},
+    {ec:18,blocks:[[2,32]],align:[6,26],rem:7},
+    {ec:24,blocks:[[2,43]],align:[6,30],rem:7},
+    {ec:16,blocks:[[4,27]],align:[6,34],rem:7},
+    {ec:18,blocks:[[4,31]],align:[6,22,38],rem:0},
+    {ec:22,blocks:[[2,38],[2,39]],align:[6,24,42],rem:0}];
+  var GF_EXP=[],GF_LOG=[];
+  (function(){var x=1;for(var i=0;i<255;i++){GF_EXP[i]=x;GF_LOG[x]=i;x<<=1;if(x&0x100)x^=0x11d;}for(var j=255;j<512;j++)GF_EXP[j]=GF_EXP[j-255];})();
+  function gfMul(a,b){return (a&&b)?GF_EXP[GF_LOG[a]+GF_LOG[b]]:0;}
+  function rsDivisor(deg){var r=[];for(var i=0;i<deg-1;i++)r.push(0);r.push(1);
+    for(var i=0;i<deg;i++){for(var j=0;j<r.length;j++){r[j]=gfMul(r[j],GF_EXP[i]);if(j+1<r.length)r[j]^=r[j+1];}}return r;}
+  function rsRemainder(data,div){var r=div.map(function(){return 0;});
+    data.forEach(function(b){var f=b^r.shift();r.push(0);div.forEach(function(c,i){r[i]^=gfMul(c,f);});});return r;}
+  function qrMatrix(text){
+    var bytes=[];var utf=unescape(encodeURIComponent(text));
+    for(var i=0;i<utf.length;i++)bytes.push(utf.charCodeAt(i));
+    var ver=0,spec=null,dataCw=0;
+    for(var v=1;v<=8;v++){var s=QR_M[v];var dc=0;s.blocks.forEach(function(b){dc+=b[0]*b[1];});
+      if(4+8+bytes.length*8<=dc*8){ver=v;spec=s;dataCw=dc;break;}}
+    if(!ver)return null;
+    var bits=[];
+    function put(val,len){for(var i=len-1;i>=0;i--)bits.push((val>>>i)&1);}
+    put(4,4);put(bytes.length,8);bytes.forEach(function(b){put(b,8);});
+    var cap=dataCw*8;
+    put(0,Math.min(4,cap-bits.length));
+    while(bits.length%8)bits.push(0);
+    for(var pad=0xec;bits.length<cap;pad^=0xec^0x11)put(pad,8);
+    var data=[];for(var i=0;i<bits.length;i+=8){var b=0;for(var j=0;j<8;j++)b=(b<<1)|bits[i+j];data.push(b);}
+    var blocks=[],k=0,div=rsDivisor(spec.ec);
+    spec.blocks.forEach(function(g){for(var n=0;n<g[0];n++){var d=data.slice(k,k+g[1]);k+=g[1];
+      blocks.push({data:d,ec:rsRemainder(d,div)});}});
+    var out=[],maxD=0;blocks.forEach(function(b){maxD=Math.max(maxD,b.data.length);});
+    for(var i=0;i<maxD;i++)blocks.forEach(function(b){if(i<b.data.length)out.push(b.data[i]);});
+    for(var i=0;i<spec.ec;i++)blocks.forEach(function(b){out.push(b.ec[i]);});
+    var size=17+4*ver,mod=[],res=[];
+    for(var y=0;y<size;y++){mod.push(new Array(size).fill(0));res.push(new Array(size).fill(false));}
+    function set(x,y,v){if(x>=0&&x<size&&y>=0&&y<size){mod[y][x]=v?1:0;res[y][x]=true;}}
+    function finder(cx,cy){for(var dy=-4;dy<=4;dy++)for(var dx=-4;dx<=4;dx++){
+      var d=Math.max(Math.abs(dx),Math.abs(dy));
+      set(cx+dx,cy+dy,d!==2&&d!==4);}}
+    finder(3,3);finder(size-4,3);finder(3,size-4);
+    for(var i=0;i<size;i++){if(!res[6][i])set(i,6,i%2===0);if(!res[i][6])set(6,i,i%2===0);}
+    spec.align.forEach(function(cy,ai){spec.align.forEach(function(cx,aj){
+      var last=spec.align.length-1;
+      if((ai===0&&aj===0)||(ai===0&&aj===last)||(ai===last&&aj===0))return;
+      for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++)
+        set(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);});});
+    /* reserve format areas */
+    for(var i=0;i<9;i++){if(!res[8][i])set(i,8,0);if(!res[i][8])set(8,i,0);}
+    for(var i=0;i<8;i++){set(size-1-i,8,0);set(8,size-1-i,0);}
+    if(ver>=7){for(var i=0;i<6;i++)for(var j=0;j<3;j++){set(size-11+j,i,0);set(i,size-11+j,0);}}
+    /* data placement, mask 0: flip when (row+col) even */
+    var bitIdx=0,totalBits=out.length*8+spec.rem;
+    function nextBit(){if(bitIdx>=out.length*8)return 0;
+      var b=(out[bitIdx>>3]>>>(7-(bitIdx&7)))&1;bitIdx++;return b;}
+    for(var right=size-1;right>=1;right-=2){
+      if(right===6)right=5;
+      for(var vert=0;vert<size;vert++){
+        for(var j=0;j<2;j++){
+          var x=right-j;
+          var upward=((right+1)&2)===0;
+          var y=upward?size-1-vert:vert;
+          if(!res[y][x]&&bitIdx<totalBits){
+            var b=nextBit();if((x+y)%2===0)b^=1;mod[y][x]=b;res[y][x]=true;
+          }
+        }
+      }
+    }
+    function getBit(x,i){return (x>>>i)&1;}
+    /* format info: EC level M indicator 00, mask 0 */
+    var fdata=0,rem=fdata;
+    for(var i=0;i<10;i++)rem=(rem<<1)^(((rem>>>9)&1)*0x537);
+    var fbits=((fdata<<10)|(rem&0x3ff))^0x5412;
+    for(var i=0;i<=5;i++)set(8,i,getBit(fbits,i));
+    set(8,7,getBit(fbits,6));set(8,8,getBit(fbits,7));set(7,8,getBit(fbits,8));
+    for(var i=9;i<15;i++)set(14-i,8,getBit(fbits,i));
+    for(var i=0;i<8;i++)set(size-1-i,8,getBit(fbits,i));
+    for(var i=8;i<15;i++)set(8,size-15+i,getBit(fbits,i));
+    set(8,size-8,1); /* dark module */
+    if(ver>=7){var vrem=ver;for(var i=0;i<12;i++)vrem=(vrem<<1)^(((vrem>>>11)&1)*0x1f25);
+      var vbits=(ver<<12)|(vrem&0xfff);
+      for(var i=0;i<18;i++){var bit=getBit(vbits,i);set(size-11+(i%3),Math.floor(i/3),bit);set(Math.floor(i/3),size-11+(i%3),bit);}}
+    return {size:size,mod:mod};
+  }
+  function drawQr(canvas,text,px){
+    var qr=qrMatrix(text);if(!qr)return false;
+    var quiet=4,n=qr.size+quiet*2,scale=Math.max(1,Math.floor(px/n));
+    canvas.width=n*scale;canvas.height=n*scale;
+    var ctx=canvas.getContext("2d");if(!ctx)return false;
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#111111";
+    for(var y=0;y<qr.size;y++)for(var x=0;x<qr.size;x++)
+      if(qr.mod[y][x])ctx.fillRect((x+quiet)*scale,(y+quiet)*scale,scale,scale);
+    return true;
+  }
+
+  /* ---------- invite state ---------- */
+  var state={link:SITE,code:"",clicks:null,registrations:null,apiOk:false};
+  function fallbackLink(){
+    var u=user();
+    if(u&&token()){var s=slug(u.display_name||u.username||u.name||String(u.email||"").split("@")[0]);
+      if(s)return SITE+"?ref="+encodeURIComponent(s);}
+    return SITE;
+  }
+  function shareMsg(){return S().msg+state.link;}
+  function churchLink(){return state.code?SITE+"?ref="+encodeURIComponent(state.code)+"#churches":SITE+"#churches";}
+
+  /* ---------- DOM ---------- */
+  function el(html){var d=document.createElement("div");d.innerHTML=html;return d.firstElementChild;}
+  var section=el(
+    '<section class="block page" id="invite" data-page="invite" hidden><div class="wrap reveal">'+
+    '<p class="kicker" data-inv="kicker"></p>'+
+    '<h2 class="section-title" data-inv="title"></h2>'+
+    '<p class="section-lede" data-inv="lede"></p>'+
+    '<p class="inv-verse" data-inv="verse"></p>'+
+    '<div class="inv-card"><h3 data-inv="yourLink"></h3>'+
+    '<p id="inv-guest-note" data-inv="guestNote"></p>'+
+    '<div class="inv-linkrow"><input id="inv-link" type="text" readonly aria-label="Invite link">'+
+    '<button type="button" class="inv-btn" id="inv-copy" data-inv="copy"></button>'+
+    '<button type="button" class="inv-btn ghost" id="inv-native" data-inv="share"></button></div>'+
+    '<div class="inv-shares" id="inv-shares"></div>'+
+    '<button type="button" class="inv-btn ghost" id="inv-login" data-inv="loginBtn"></button>'+
+    '<p class="inv-status" id="inv-status" role="status"></p></div>'+
+    '<div class="inv-card"><h3 data-inv="statsTitle"></h3><div id="inv-stats"></div></div>'+
+    '<div class="inv-card"><h3 data-inv="qrTitle"></h3><p data-inv="qrText"></p>'+
+    '<div class="inv-qrwrap"><div class="inv-qr"><canvas id="inv-qr" width="232" height="232"></canvas></div>'+
+    '<button type="button" class="inv-btn" id="inv-download" data-inv="download"></button></div></div>'+
+    '<div class="inv-card" id="inv-church"><h3 data-inv="churchTitle"></h3><p data-inv="churchText"></p>'+
+    '<div class="inv-fields">'+
+    '<label><span data-inv="churchName"></span><input id="inv-church-name" type="text" maxlength="120"></label>'+
+    '<label><span data-inv="city"></span><input id="inv-church-city" type="text" maxlength="80"></label>'+
+    '<label><span data-inv="pastor"></span><input id="inv-church-pastor" type="text" maxlength="80"></label></div>'+
+    '<label style="font-weight:700;font-size:.9rem" data-inv="churchMsgLabel"></label>'+
+    '<textarea class="inv-msg" id="inv-church-msg" readonly></textarea>'+
+    '<div class="inv-shares" id="inv-church-shares"></div>'+
+    '<p class="inv-status" id="inv-church-status" role="status"></p></div>'+
+    '</div></section>');
+  var main=document.querySelector("main");
+  if(main)main.appendChild(section);
+
+  /* menu entry (after Churches) */
+  var menuGrid=document.querySelector("#menu-panel .menu-grid");
+  var menuLink=null;
+  if(menuGrid){
+    menuLink=el('<a href="#invite" data-nav="invite"></a>');
+    var ch=menuGrid.querySelector('a[href="#churches"]');
+    if(ch&&ch.nextSibling)menuGrid.insertBefore(menuLink,ch.nextSibling);else menuGrid.appendChild(menuLink);
+  }
+  /* discreet Feed welcome invite button */
+  var heroContent=document.querySelector(".hero-content");
+  var feedBtn=null;
+  if(heroContent){
+    feedBtn=el('<a class="inv-feed-btn" href="#invite"></a>');
+    heroContent.appendChild(feedBtn);
+  }
+  /* Profile (About) invite card */
+  var about=document.getElementById("about");
+  var profileCard=null;
+  if(about){
+    profileCard=el('<div class="inv-card inv-cta"><div><h3 data-inv="profileTitle"></h3>'+
+      '<p data-inv="profileText"></p><p class="inv-status" id="inv-profile-stats"></p></div>'+
+      '<a class="inv-btn" href="#invite" data-inv="openInvite"></a></div>');
+    var wrap=about.querySelector(".wrap");
+    var lede=about.querySelector(".section-lede");
+    if(wrap&&lede&&lede.nextSibling)wrap.insertBefore(profileCard,lede.nextSibling);
+    else if(wrap)wrap.appendChild(profileCard);
+  }
+  /* Churches section CTA */
+  var churches=document.getElementById("churches");
+  if(churches){
+    var cta=el('<div class="inv-card inv-cta"><div><h3 data-inv="churchesCtaTitle"></h3>'+
+      '<p data-inv="churchesCtaText"></p></div>'+
+      '<a class="inv-btn" href="#invite" id="inv-churches-cta" data-inv="churchTitle"></a></div>');
+    var cwrap=churches.querySelector(".wrap");
+    var clede=churches.querySelector(".section-lede");
+    if(cwrap&&clede&&clede.nextSibling)cwrap.insertBefore(cta,clede.nextSibling);
+    else if(cwrap)cwrap.appendChild(cta);
+    var ctaBtn=cta.querySelector("#inv-churches-cta");
+    if(ctaBtn)ctaBtn.addEventListener("click",function(){
+      setTimeout(function(){var t=document.getElementById("inv-church");
+        if(t)t.scrollIntoView({behavior:"smooth",block:"start"});},80);
+    });
+  }
+
+  function $(id){return document.getElementById(id);}
+  function copyText(text,statusEl,doneMsg){
+    function done(){if(statusEl)statusEl.textContent=doneMsg;}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,function(){fallback();});
+    }else fallback();
+    function fallback(){var ta=document.createElement("textarea");ta.value=text;
+      ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+      ta.select();try{document.execCommand("copy");}catch(e){}
+      document.body.removeChild(ta);done();}
+  }
+  function shareLinks(container,msgFn,linkFn,withCopy){
+    container.innerHTML="";
+    var s=S(),msg=msgFn(),link=linkFn();
+    var items=[
+      ["WhatsApp","https://wa.me/?text="+encodeURIComponent(msg)],
+      ["Facebook","https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(link)+"&quote="+encodeURIComponent(msg)],
+      ["X","https://twitter.com/intent/tweet?text="+encodeURIComponent(msg)],
+      ["Email","mailto:?subject="+encodeURIComponent(s.emailSubject)+"&body="+encodeURIComponent(msg)],
+      ["SMS","sms:?&body="+encodeURIComponent(msg)]
+    ];
+    items.forEach(function(it){
+      var a=document.createElement("a");a.className="inv-share";a.textContent=it[0];a.href=it[1];
+      if(it[0]!=="Email"&&it[0]!=="SMS"){a.target="_blank";a.rel="noopener";}
+      container.appendChild(a);
+    });
+    if(withCopy){
+      var b=document.createElement("button");b.type="button";b.className="inv-share";
+      b.textContent=s.copyMsg;
+      b.addEventListener("click",function(){copyText(msgFn(),$("inv-church-status"),S().msgCopied);});
+      container.appendChild(b);
+      var n=document.createElement("button");n.type="button";n.className="inv-share";
+      n.textContent=s.share;
+      n.addEventListener("click",function(){nativeShare(msgFn(),linkFn());});
+      container.appendChild(n);
+    }
+  }
+  function nativeShare(msg,link){
+    if(navigator.share){navigator.share({title:S().shareTitle,text:msg,url:link}).catch(function(){});}
+    else copyText(msg,$("inv-status"),S().copied);
+  }
+  function churchMsg(){
+    var s=S();
+    var name=($("inv-church-name").value||"").trim();
+    var city=($("inv-church-city").value||"").trim();
+    var pastor=($("inv-church-pastor").value||"").trim();
+    var greet=pastor?s.churchGreetPastor.replace("{pastor}",pastor):s.churchGreet;
+    var body=s.churchBody
+      .replace("{church}",name||"…")
+      .replace("{city}",city?s.churchInCity.replace("{city}",city):"");
+    return greet+",\n\n"+body+churchLink()+"\n\n— JESUS · jesuschristcanada.com";
+  }
+  function paintChurch(){
+    $("inv-church-msg").value=churchMsg();
+    shareLinks($("inv-church-shares"),churchMsg,churchLink,true);
+  }
+  function paintStats(){
+    var box=$("inv-stats"),s=S(),logged=!!(user()&&token());
+    if(logged&&state.apiOk&&state.clicks!==null){
+      box.innerHTML='<div class="inv-stats">'+
+        '<div class="inv-stat"><b>'+Number(state.clicks||0)+'</b><span></span></div>'+
+        '<div class="inv-stat"><b>'+Number(state.registrations||0)+'</b><span></span></div></div>';
+      var spans=box.querySelectorAll("span");spans[0].textContent=s.clicks;spans[1].textContent=s.registrations;
+    }else if(logged){
+      box.innerHTML='<div class="inv-stats">'+
+        '<div class="inv-stat"><b>—</b><span></span></div>'+
+        '<div class="inv-stat"><b>—</b><span></span></div></div><p></p>';
+      var sp=box.querySelectorAll("span");sp[0].textContent=s.clicks;sp[1].textContent=s.registrations;
+      box.querySelector("p").textContent=s.statsSoon;
+    }else{
+      box.innerHTML="<p></p>";box.querySelector("p").textContent=s.guestNote;
+    }
+    var ps=$("inv-profile-stats");
+    if(ps)ps.textContent=(logged&&state.apiOk&&state.clicks!==null)
+      ?(s.clicks+": "+Number(state.clicks||0)+" · "+s.registrations+": "+Number(state.registrations||0)):"";
+  }
+  function paint(){
+    var s=S();
+    document.querySelectorAll("[data-inv]").forEach(function(n){
+      var k=n.getAttribute("data-inv");if(s[k])n.textContent=s[k];});
+    if(menuLink)menuLink.textContent=s.invite;
+    if(feedBtn)feedBtn.textContent="✉ "+s.feedBtn;
+    $("inv-church-name").placeholder=s.churchNamePh;
+    $("inv-church-city").placeholder=s.cityPh;
+    $("inv-church-pastor").placeholder=s.pastorPh;
+    var logged=!!(user()&&token());
+    $("inv-guest-note").hidden=logged;
+    $("inv-login").hidden=logged;
+    $("inv-link").value=state.link;
+    shareLinks($("inv-shares"),shareMsg,function(){return state.link;},false);
+    drawQr($("inv-qr"),state.link,232);
+    paintStats();paintChurch();
+    if(banner)paintBanner();
+  }
+  function refresh(){
+    state.link=fallbackLink();state.code="";state.apiOk=false;
+    state.clicks=null;state.registrations=null;
+    var u=user();
+    if(u&&token()){
+      var s=slug(u.display_name||u.username||u.name||String(u.email||"").split("@")[0]);
+      if(s)state.code=s;
+      fetch(API+"/api/invites/me",{headers:{"Authorization":"Bearer "+token()}})
+        .then(function(r){if(!r.ok)throw new Error("not ready");return r.json();})
+        .then(function(d){
+          if(d){
+            if(d.code)state.code=String(d.code);
+            state.link=d.link?String(d.link):(state.code?SITE+"?ref="+encodeURIComponent(state.code):state.link);
+            state.clicks=(d.clicks===undefined?null:d.clicks);
+            state.registrations=(d.registrations===undefined?null:d.registrations);
+            state.apiOk=true;
+          }
+          paint();
+        })
+        .catch(function(){paint();});
+    }
+    paint();
+  }
+
+  /* invite card download */
+  function wrapText(ctx,text,x,y,maxW,lineH){
+    var words=text.split(/\s+/),line="";
+    words.forEach(function(w){
+      var test=line?line+" "+w:w;
+      if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,y);y+=lineH;line=w;}
+      else line=test;
+    });
+    if(line){ctx.fillText(line,x,y);y+=lineH;}
+    return y;
+  }
+  function downloadCard(){
+    var s=S(),W=1080,H=1350;
+    var c=document.createElement("canvas");c.width=W;c.height=H;
+    var ctx=c.getContext("2d");
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#9e0a1f";ctx.fillRect(0,0,W,300);
+    ctx.fillStyle="#ffffff";ctx.textAlign="center";
+    ctx.font="800 150px Outfit, Manrope, Arial, sans-serif";
+    ctx.fillText("JESUS",W/2,195);
+    ctx.fillRect(W/2-180,235,360,5);
+    ctx.fillStyle="#121413";
+    ctx.font="700 44px Manrope, Arial, sans-serif";
+    var y=wrapText(ctx,s.shareTitle,W/2,400,W-160,56);
+    ctx.font="400 38px Manrope, Arial, sans-serif";ctx.fillStyle="#3c423e";
+    y=wrapText(ctx,s.cardMission,W/2,y+16,W-180,50);
+    var qrC=document.createElement("canvas");
+    drawQr(qrC,state.link,560);
+    ctx.drawImage(qrC,(W-qrC.width)/2,y+30);
+    y=y+30+qrC.height+64;
+    ctx.fillStyle="#121413";ctx.font="700 36px Manrope, Arial, sans-serif";
+    ctx.fillText(s.cardScan,W/2,y);
+    ctx.font="600 32px Manrope, Arial, sans-serif";ctx.fillStyle="#9e0a1f";
+    wrapText(ctx,state.link.replace(/^https:\/\//,""),W/2,y+52,W-120,42);
+    function save(blob){
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);a.download="jesus-invite.png";
+      document.body.appendChild(a);a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},400);
+    }
+    if(c.toBlob)c.toBlob(save,"image/png");
+    else{var a=document.createElement("a");a.href=c.toDataURL("image/png");
+      a.download="jesus-invite.png";document.body.appendChild(a);a.click();a.remove();}
+  }
+
+  /* ---------- welcome flow: ?ref=CODE ---------- */
+  var banner=null;
+  function paintBanner(){
+    if(!banner)return;var s=S();
+    banner.querySelector(".inv-banner-title").textContent=s.banner;
+    banner.querySelector(".inv-banner-sub").textContent=s.bannerSub;
+    banner.querySelector(".inv-banner-join").textContent=s.bannerBtn;
+    banner.querySelector(".inv-dismiss").textContent="✕";
+    banner.querySelector(".inv-dismiss").setAttribute("aria-label",s.dismiss);
+  }
+  var refParam=null;
+  try{refParam=new URLSearchParams(location.search).get("ref");}catch(e){}
+  if(refParam&&/^[A-Za-z0-9_-]{1,64}$/.test(refParam)){
+    store("jesus-invite-ref",refParam);
+    if(store("jesus-invite-clicked")!==refParam){
+      store("jesus-invite-clicked",refParam);
+      try{
+        fetch(API+"/api/invites/click",{method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({code:refParam})}).catch(function(){});
+      }catch(e){}
+    }
+    if(!token()&&store("jesus-invite-banner-dismissed")!==refParam){
+      banner=el('<div class="inv-banner" role="region"><p class="inv-banner-title"></p>'+
+        '<button type="button" class="inv-banner-join"></button>'+
+        '<button type="button" class="inv-dismiss"></button>'+
+        '<p class="inv-banner-sub"></p></div>');
+      var header=document.querySelector("header.site");
+      if(header&&header.parentNode)header.parentNode.insertBefore(banner,header.nextSibling);
+      else document.body.insertBefore(banner,document.body.firstChild);
+      banner.querySelector(".inv-banner-join").addEventListener("click",function(){
+        if(window.JesusAuth&&window.JesusAuth.open)window.JesusAuth.open();
+      });
+      banner.querySelector(".inv-dismiss").addEventListener("click",function(){
+        store("jesus-invite-banner-dismissed",refParam);banner.remove();banner=null;
+      });
+    }
+  }
+  /* register carries the stored ref (patch fetch; preserves other wrappers) */
+  if(!window.__jesusInviteFetch){
+    window.__jesusInviteFetch=true;
+    var origFetch=window.fetch;
+    window.fetch=function(input,init){
+      try{
+        var url=typeof input==="string"?input:(input&&input.url)||"";
+        var ref=store("jesus-invite-ref");
+        if(ref&&url.indexOf("/api/auth/register")>=0&&init&&typeof init.body==="string"){
+          var body=JSON.parse(init.body);
+          if(body&&!body.ref){body.ref=ref;init=Object.assign({},init,{body:JSON.stringify(body)});}
+        }
+      }catch(e){}
+      return origFetch.call(this,input,init);
+    };
+  }
+
+  /* ---------- routing: #invite page ---------- */
+  function isInvite(){return (location.hash||"").replace(/^#/,"").split("?")[0]==="invite";}
+  function showInvite(){
+    document.querySelectorAll("[data-page]").forEach(function(p){p.hidden=p!==section;});
+    document.querySelectorAll("[data-nav]").forEach(function(l){
+      var active=l.getAttribute("data-nav")==="invite";
+      l.classList.toggle("active",active);
+      if(active)l.setAttribute("aria-current","page");else l.removeAttribute("aria-current");
+    });
+    window.scrollTo(0,0);
+  }
+  window.addEventListener("hashchange",function(){
+    if(isInvite()){showInvite();refresh();}
+    else section.hidden=true;
+  });
+  document.addEventListener("click",function(e){
+    var a=e.target.closest?e.target.closest('a[href="#invite"]'):null;
+    if(!a)return;
+    var panel=document.getElementById("menu-panel");
+    if(panel)panel.hidden=true;
+    var btn=document.getElementById("menu-btn");
+    if(btn)btn.setAttribute("aria-expanded","false");
+    if(isInvite()){showInvite();refresh();}
+  });
+
+  /* ---------- events ---------- */
+  $("inv-copy").addEventListener("click",function(){copyText(state.link,$("inv-status"),S().copied);});
+  $("inv-link").addEventListener("click",function(){this.select();});
+  $("inv-native").addEventListener("click",function(){nativeShare(shareMsg(),state.link);});
+  $("inv-login").addEventListener("click",function(){
+    if(window.JesusAuth&&window.JesusAuth.open)window.JesusAuth.open();});
+  $("inv-download").addEventListener("click",downloadCard);
+  ["inv-church-name","inv-church-city","inv-church-pastor"].forEach(function(id){
+    $(id).addEventListener("input",paintChurch);});
+  document.addEventListener("jesus-lang",paint);
+  document.addEventListener("jesus-auth-changed",refresh);
+  window.JesusInvite={link:function(){return state.link;},refresh:refresh,qrMatrix:qrMatrix};
+
+  refresh();
+  if(isInvite())showInvite();
+})();
+</script>
+
+</body>
 </html>
