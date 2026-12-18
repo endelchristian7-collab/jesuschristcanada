@@ -12856,5 +12856,226 @@ window.JesusMessagesDesign={refresh:enhance};
 })();
 </script>
 
+<!-- jesus-christmas-plan: Christmas Week Reading Plan (Endel approved
+     2026-12-17 evening). 8 days, Dec 18-25, 2026, in Devotional +
+     Jesus School, featured card in Feed. Each day: KJV Scripture,
+     teaching, reflection, prayer, check question, Listen (male voice,
+     accent of chosen Bible version via window.JesusListenVoice),
+     progress saved (jesus-christmas-plan-progress + merged into
+     jesus-school-progress so it syncs to the account). Icon-first,
+     less text. UI EN/FR/ES/PT; day content English as written.
+     Deep links #devotional/christmas and #devotional/christmas/N.
+     History kept after Christmas: plan stays, start anytime.
+     Preserve/re-append this layer in every mirror/export until baked
+     natively into both artifacts (main jesus + public jesus-2). -->
+<style>
+  .xmas-card{display:flex;gap:1rem;align-items:center;max-width:46rem;margin:1.4rem auto 0;padding:1rem 1.15rem;border:1px solid var(--border);border-radius:var(--radius,20px);background:var(--surface);box-shadow:var(--shadow-sm);text-align:left}
+  .xmas-card img{width:5.2rem;height:5.2rem;object-fit:cover;border-radius:14px;flex-shrink:0}
+  .xmas-card h3{margin:0;font-family:var(--font-display);font-size:1.15rem;line-height:1.3;display:flex;align-items:center;gap:.5rem}
+  .xmas-card h3 svg{color:#9e0a1f;flex-shrink:0}
+  .xmas-meta{margin:.25rem 0 0;color:var(--dim);font-size:.9rem;font-weight:700}
+  .xmas-track{margin-top:.55rem;height:.5rem;border-radius:999px;background:var(--surface-alt);overflow:hidden;max-width:16rem}
+  .xmas-fill{height:100%;background:#9e0a1f;border-radius:999px;transition:width .3s ease}
+  .xmas-open{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;gap:.4rem;padding:.6rem 1.15rem;border-radius:999px;border:1px solid #9e0a1f;background:#9e0a1f;color:#fff;font-weight:800;text-decoration:none;font-size:.95rem}
+  .xmas-open:hover{filter:brightness(1.08)}
+  @media(max-width:560px){.xmas-card{flex-wrap:wrap}.xmas-open{margin-left:0}}
+  .xmas-block{max-width:46rem;margin-top:1.6rem}
+  .xmas-block>h3{margin:0;font-family:var(--font-display);font-size:1.3rem;display:flex;align-items:center;gap:.55rem}
+  .xmas-block>h3 svg{color:#9e0a1f}
+  .xmas-days{display:grid;gap:.6rem;margin-top:1rem;grid-template-columns:1fr}
+  @media(min-width:640px){.xmas-days{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .xmas-day{display:flex;align-items:center;gap:.7rem;text-align:left;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:16px;padding:.7rem .9rem;font:inherit;cursor:pointer;box-shadow:var(--shadow-sm);min-height:3.2rem}
+  .xmas-day:hover{border-color:#9e0a1f}
+  .xmas-day[aria-current="true"]{border-color:#9e0a1f;background:var(--accent-soft)}
+  .xmas-num{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:2.2rem;height:2.2rem;border-radius:999px;background:var(--accent-soft);color:#9e0a1f;font-weight:800}
+  .xmas-day.complete .xmas-num{background:#9e0a1f;color:#fff}
+  .xmas-day b{display:block;font-size:.98rem;line-height:1.3}
+  .xmas-day small{color:var(--dim);font-weight:700}
+  .xmas-reader{max-width:46rem;margin-top:1.6rem}
+  .xmas-reader .reader-course{margin:0;color:#9e0a1f;font-weight:800;font-size:.9rem;letter-spacing:.04em;text-transform:uppercase}
+  .xmas-reader h3{margin:.4rem 0 0;font-family:var(--font-display);font-size:clamp(1.5rem,4vw,1.95rem);line-height:1.3}
+  .xmas-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.6rem}
+  .xmas-btn{display:inline-flex;align-items:center;gap:.45rem;border:1px solid #9e0a1f;background:#9e0a1f;color:#fff;border-radius:999px;padding:.6rem 1.25rem;font:inherit;font-size:.95rem;font-weight:700;cursor:pointer;min-height:2.75rem;text-decoration:none}
+  .xmas-btn.ghost{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
+  .xmas-btn.done{background:var(--surface);color:#9e0a1f}
+  .xmas-btn[disabled]{opacity:.45;cursor:default}
+</style>
+<script>
+(function(){
+"use strict";
+var STR={
+ en:{plan:"Christmas Week Reading Plan",day:"Day",of:"of",open:"Open",today:"Today",starts:"Starts December 18",dec:"December",listen:"Listen",stop:"Stop",complete:"Mark complete",completed:"Completed",reflect:"Reflect",pray:"Prayer",check:"Check",show:"Show answer",back:"All 8 days",prev:"Previous day",next:"Next day",doneAll:"Plan complete — Merry Christmas! Jesus is born."},
+ fr:{plan:"Plan de lecture de la semaine de Noël",day:"Jour",of:"sur",open:"Ouvrir",today:"Aujourd'hui",starts:"Commence le 18 décembre",dec:"décembre",listen:"Écouter",stop:"Arrêter",complete:"Marquer terminé",completed:"Terminé",reflect:"Réfléchir",pray:"Prière",check:"Question",show:"Voir la réponse",back:"Les 8 jours",prev:"Jour précédent",next:"Jour suivant",doneAll:"Plan terminé — Joyeux Noël ! Jésus est né."},
+ es:{plan:"Plan de lectura de la semana de Navidad",day:"Día",of:"de",open:"Abrir",today:"Hoy",starts:"Comienza el 18 de diciembre",dec:"diciembre",listen:"Escuchar",stop:"Detener",complete:"Marcar completado",completed:"Completado",reflect:"Reflexiona",pray:"Oración",check:"Pregunta",show:"Ver respuesta",back:"Los 8 días",prev:"Día anterior",next:"Día siguiente",doneAll:"Plan completo — ¡Feliz Navidad! Jesús ha nacido."},
+ pt:{plan:"Plano de leitura da semana de Natal",day:"Dia",of:"de",open:"Abrir",today:"Hoje",starts:"Começa a 18 de dezembro",dec:"dezembro",listen:"Ouvir",stop:"Parar",complete:"Marcar concluído",completed:"Concluído",reflect:"Reflete",pray:"Oração",check:"Pergunta",show:"Ver resposta",back:"Os 8 dias",prev:"Dia anterior",next:"Dia seguinte",doneAll:"Plano concluído — Feliz Natal! Jesus nasceu."}
+};
+var DAYS=[
+{date:18,title:"The Promise",ref:"Micah 5:2 · Isaiah 7:14",
+ scripture:["But thou, Bethlehem Ephratah, though thou be little among the thousands of Judah, yet out of thee shall he come forth unto me that is to be ruler in Israel; whose goings forth have been from of old, from everlasting.","Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel."],
+ teach:["Long before Bethlehem, God promised a Saviour. Through Micah He named the very town, small and overlooked, where the Ruler of Israel would be born. Through Isaiah He gave the sign: a virgin would bear a son called Immanuel, God with us.","Christmas begins with a promise kept. God does not forget His word. What He spoke centuries before, He fulfilled exactly, in His perfect time."],
+ reflect:"What promise of God are you waiting for? Bring it to Him today with fresh faith, because the God of Bethlehem keeps every word.",
+ pray:"Father, thank You for Your promise and for Jesus, Immanuel, God with us. Strengthen my faith to trust Your word until I see it fulfilled. In Jesus' name, Amen.",
+ q:"Which town did Micah name for the birth of the Ruler?",a:"Bethlehem Ephratah (Micah 5:2)."},
+{date:19,title:"The Announcement",ref:"Luke 1:26–38",
+ scripture:["For with God nothing shall be impossible.","And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word."],
+ teach:["In Nazareth, the angel Gabriel came to Mary with impossible news: she would bear the Son of God, and His kingdom would have no end. Mary believed, and answered with a surrendered heart: be it unto me according to thy word.","God still works through people who say yes to Him. One believing heart can carry the blessing of God to the whole world."],
+ reflect:"Where is God asking for your yes today? Answer Him like Mary, with trust, even before you see how He will do it.",
+ pray:"Lord, give me Mary's faith. With You nothing is impossible. Be it unto me according to Your word. In Jesus' name, Amen.",
+ q:"What did Mary answer the angel?",a:"“Behold the handmaid of the Lord; be it unto me according to thy word” (Luke 1:38)."},
+{date:20,title:"Joseph's Faith",ref:"Matthew 1:18–25",
+ scripture:["Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."],
+ teach:["Joseph faced a mystery he could not understand, but in a dream God spoke: do not fear, this child is of the Holy Ghost, and His name is Jesus, for He shall save His people from their sins. Joseph obeyed at once.","Faith often means obeying God before everything is clear. Joseph's quiet obedience protected Mary and the child, and welcomed Emmanuel into his home."],
+ reflect:"Is there a step of obedience God has shown you? Take it today, trusting that He is with you in it.",
+ pray:"God with us, thank You that You are near. Give me Joseph's obedient heart, quick to do Your will. In Jesus' name, Amen.",
+ q:"What does the name Emmanuel mean?",a:"God with us (Matthew 1:23)."},
+{date:21,title:"The Birth",ref:"Luke 2:1–7",
+ scripture:["And she brought forth her firstborn son, and wrapped him in swaddling clothes, and laid him in a manger; because there was no room for them in the inn."],
+ teach:["The King of kings was born in Bethlehem and laid in a manger, a feeding trough for animals. Heaven's greatest gift arrived in the humblest place, so that no one is too small, too poor, or too far for Him to reach.","There was no room in the inn, but Jesus still came. Today He asks for room in your heart, and He brings peace wherever He is welcomed."],
+ reflect:"Make room for Jesus today: in your time, your home, and your plans. What can you lay down to welcome Him in?",
+ pray:"Lord Jesus, thank You for coming so humbly for me. There is room in my heart for You. Reign in my life. Amen.",
+ q:"Where was the baby Jesus laid?",a:"In a manger, because there was no room in the inn (Luke 2:7)."},
+{date:22,title:"Good News to Shepherds",ref:"Luke 2:8–20",
+ scripture:["Fear not: for, behold, I bring you good tidings of great joy, which shall be to all people. For unto you is born this day in the city of David a Saviour, which is Christ the Lord."],
+ teach:["The first announcement of the birth went not to kings but to shepherds in the field at night. Heaven's message was for all people: a Saviour is born, Christ the Lord. The shepherds hurried to Bethlehem, saw the child, and spread the word with joy.","The good news is still for everyone, and those who receive it become messengers of it. Joy grows when it is shared."],
+ reflect:"Who needs to hear this good news from you this Christmas? Pray for them, and share the joy like the shepherds did.",
+ pray:"Father, thank You for good tidings of great joy. Fill me with Your joy and make me a witness of Jesus to those around me. Amen.",
+ q:"To whom did the angel first announce the birth?",a:"To shepherds watching their flock by night (Luke 2:8–11)."},
+{date:23,title:"The Wise Men Worship",ref:"Matthew 2:1–12",
+ scripture:["And when they were come into the house, they saw the young child with Mary his mother, and fell down, and worshipped him: and when they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh."],
+ teach:["Wise men from the east followed the star over a long journey, seeking the newborn King. When they found Him, they fell down and worshipped, opening their treasures before a small child. They recognized who He truly is.","True worship gives Jesus our best: our time, our treasures, our hearts. Those who seek Him with all their heart will find Him."],
+ reflect:"What treasure can you offer Jesus this Christmas: your worship, your giving, your service? Bring it to Him with joy.",
+ pray:"King Jesus, I worship You. I bring You my heart and my best, because You are worthy. Lead me always to You. Amen.",
+ q:"What gifts did the wise men present?",a:"Gold, frankincense, and myrrh (Matthew 2:11)."},
+{date:24,title:"The Word Became Flesh",ref:"John 1:1–5, 14",
+ scripture:["In the beginning was the Word, and the Word was with God, and the Word was God.","And the light shineth in darkness; and the darkness comprehended it not.","And the Word was made flesh, and dwelt among us, (and we beheld his glory, the glory as of the only begotten of the Father,) full of grace and truth."],
+ teach:["On Christmas Eve we look deeper: the baby in the manger is the eternal Word, God Himself, made flesh. The Light of the world entered our darkness, full of grace and truth, and the darkness could not overcome Him.","Jesus did not only come near us; He became one of us to save us. Tomorrow we celebrate His birth; tonight we worship who He is: God with us, the Light that never goes out."],
+ reflect:"Where do you need His light tonight? Invite the Light of the world into that place, and rest in His grace and truth.",
+ pray:"Lord Jesus, Word made flesh, shine Your light in my life and family. Thank You for grace and truth. I worship You. Amen.",
+ q:"Who is the Word who was made flesh?",a:"Jesus, who was with God and was God (John 1:1, 14)."},
+{date:25,title:"Christmas Day",ref:"Luke 2:10–11 · Titus 2:11",
+ scripture:["For unto you is born this day in the city of David a Saviour, which is Christ the Lord.","For the grace of God that bringeth salvation hath appeared to all men."],
+ teach:["Merry Christmas! Today we celebrate the greatest gift ever given: a Saviour is born, Christ the Lord. God's grace that brings salvation has appeared to all people, to you and to your family.","Receive Him today with thanksgiving. The child of Bethlehem is the risen Lord who saves, heals, and gives eternal life to everyone who believes in Him."],
+ reflect:"Thank God for Jesus today, and share His love: a call, a meal, a gift, a prayer for someone in need. Christmas joy is meant to be given away.",
+ pray:"Father, thank You for Jesus, my Saviour. Merry Christmas, Lord Jesus! Fill our home with Your peace, joy, and love. In Your name, Amen.",
+ q:"Who was born in the city of David?",a:"A Saviour, which is Christ the Lord (Luke 2:11)."}
+];
+var VERSION_LANG={kjv:"en",web:"en",asv:"en",bsb:"en",darby:"en",ls1910:"fr",rv1909:"es",arc1911:"pt",luther1912:"de",riveduta:"it"};
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang&&window.JesusI18n.lang())||"en";return STR[l]?l:"en";}
+function S(){return STR[lang()];}
+function store(k,v){try{if(v===undefined)return window.localStorage.getItem(k);if(v===null)window.localStorage.removeItem(k);else window.localStorage.setItem(k,v);}catch(e){}return null;}
+function progress(){var p={};try{p=JSON.parse(store("jesus-christmas-plan-progress")||"{}")||{};}catch(e){}
+ try{var s=JSON.parse(store("jesus-school-progress")||"{}")||{};for(var i=1;i<=8;i++)if(s["christmas-plan-"+i])p[i]=true;}catch(e){}
+ return p;}
+function saveProgress(p){store("jesus-christmas-plan-progress",JSON.stringify(p));
+ try{var s=JSON.parse(store("jesus-school-progress")||"{}")||{};for(var i=1;i<=8;i++){if(p[i])s["christmas-plan-"+i]=true;else delete s["christmas-plan-"+i];}store("jesus-school-progress",JSON.stringify(s));}catch(e){}}
+function doneCount(){var p=progress(),n=0;for(var i=1;i<=8;i++)if(p[i])n++;return n;}
+function todayDay(){var n=new Date();if(n.getFullYear()===2026&&n.getMonth()===11&&n.getDate()>=18&&n.getDate()<=25)return n.getDate()-17;return 0;}
+function dateLabel(d){var s=S();if(lang()==="en")return s.dec+" "+d+", 2026";if(lang()==="fr")return d+" "+s.dec+" 2026";return d+" "+s.dec+" 2026";}
+var STAR='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg>';
+function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+var speaking=false;
+function stopSpeak(){if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;paintListenBtns();}
+function paintListenBtns(){document.querySelectorAll(".xmas-listen").forEach(function(b){b.textContent=(speaking?"■ ":"▶ ")+(speaking?S().stop:S().listen);});}
+function speakDay(i){if(!window.speechSynthesis)return;if(speaking){stopSpeak();return;}
+ var d=DAYS[i],version=store("jesus-bible-version")||"kjv",code=VERSION_LANG[version]||"en";
+ var picked=(window.JesusListenVoice&&window.JesusListenVoice.pick)?window.JesusListenVoice.pick(code,version):{voice:null,pitch:0.9,locale:"en-US"};
+ var text=d.title+". "+d.ref+". "+d.scripture.join(" ")+" "+d.teach.join(" ")+" "+S().pray+". "+d.pray;
+ var u=new SpeechSynthesisUtterance(text);u.lang=picked.locale||"en-US";if(picked.voice)u.voice=picked.voice;
+ u.pitch=picked.pitch||0.9;u.rate=parseFloat(store("jesus-listen-rate")||"1")||1;
+ u.onend=function(){speaking=false;paintListenBtns();};u.onerror=u.onend;
+ speechSynthesis.cancel();speaking=true;paintListenBtns();speechSynthesis.speak(u);}
+function dayCardsHTML(){var p=progress(),t=todayDay(),s=S(),h="";
+ DAYS.forEach(function(d,i){var n=i+1;
+  h+='<button type="button" class="xmas-day'+(p[n]?" complete":"")+'" data-xmas-day="'+n+'"'+(t===n?' aria-current="true"':"")+'>'
+   +'<span class="xmas-num">'+(p[n]?"✓":n)+'</span><span><b>'+esc(d.title)+'</b><small>'+dateLabel(d.date)+(t===n?" · "+s.today:"")+" · "+esc(d.ref)+'</small></span></button>';});
+ return h;}
+function readerHTML(i){var d=DAYS[i],n=i+1,p=progress(),s=S();
+ var h='<p class="reader-course">'+STAR.replace('width="20" height="20"','width="15" height="15"')+" "+s.plan+" · "+s.day+" "+n+" "+s.of+" 8 · "+dateLabel(d.date)+'</p>'
+  +'<h3>'+esc(d.title)+'</h3>'
+  +'<div class="scripture-box">'+d.scripture.map(function(v){return "<p>“"+esc(v)+"”</p>";}).join("")+'<p class="scripture-ref">'+esc(d.ref)+' (KJV)</p></div>'
+  +'<div class="reader-body">'+d.teach.map(function(t){return "<p>"+esc(t)+"</p>";}).join("")+'</div>'
+  +'<div class="reader-box"><h4>'+s.reflect+'</h4><p>'+esc(d.reflect)+'</p></div>'
+  +'<div class="reader-box"><h4>'+s.pray+'</h4><p>'+esc(d.pray)+'</p></div>'
+  +'<div class="reader-box"><h4>'+s.check+'</h4><p>'+esc(d.q)+'</p>'
+  +'<button type="button" class="xmas-btn ghost" data-xmas-show style="margin-top:.7rem">'+s.show+'</button>'
+  +'<p class="quiz-answer" hidden>'+esc(d.a)+'</p></div>'
+  +(doneCount()===8?'<div class="reader-box"><p><b>'+s.doneAll+'</b></p></div>':"")
+  +'<div class="xmas-actions">'
+  +'<button type="button" class="xmas-btn ghost xmas-listen" data-xmas-listen="'+i+'">▶ '+s.listen+'</button>'
+  +'<button type="button" class="xmas-btn'+(p[n]?" done":"")+'" data-xmas-complete="'+n+'">'+(p[n]?"✓ "+s.completed:s.complete)+'</button></div>'
+  +'<div class="xmas-actions">'
+  +(i>0?'<button type="button" class="xmas-btn ghost" data-xmas-day="'+(n-1)+'">← '+s.prev+'</button>':"")
+  +'<a class="xmas-btn ghost" href="#devotional/christmas">'+s.back+'</a>'
+  +(i<7?'<button type="button" class="xmas-btn ghost" data-xmas-day="'+(n+1)+'">'+s.next+' →</button>':"")
+  +'</div>';
+ return h;}
+var currentDay=null;
+function paintAll(){
+ var s=S(),done=doneCount(),t=todayDay();
+ document.querySelectorAll(".xmas-feed-card").forEach(function(card){
+  card.querySelector("h3").innerHTML=STAR+" "+s.plan;
+  card.querySelector(".xmas-meta").textContent=(t?s.day+" "+t+" "+s.of+" 8 · "+dateLabel(DAYS[t-1].date):s.starts+" · "+dateLabel(25))+" · "+done+"/8 ✓";
+  card.querySelector(".xmas-fill").style.width=(done/8*100)+"%";
+  var open=card.querySelector(".xmas-open");open.textContent=s.open+" →";
+  open.href="#devotional/christmas/"+(t||1);});
+ document.querySelectorAll(".xmas-block").forEach(function(block){
+  block.querySelector("h3").innerHTML=STAR+" "+s.plan+' <span class="xmas-meta">'+done+"/8 ✓</span>";
+  block.querySelector(".xmas-days").innerHTML=dayCardsHTML();});
+ var reader=document.getElementById("xmas-reader");
+ if(reader&&currentDay!==null)reader.innerHTML=readerHTML(currentDay);
+ paintListenBtns();
+}
+function openDay(n,scroll){currentDay=Math.max(0,Math.min(7,n-1));stopSpeak();
+ var reader=document.getElementById("xmas-reader");
+ if(reader){reader.hidden=false;reader.innerHTML=readerHTML(currentDay);}
+ paintAll();
+ if(scroll&&reader)reader.scrollIntoView({behavior:"smooth",block:"start"});}
+function build(){
+ var hero=document.querySelector("#feed .hero-content");
+ if(hero&&!hero.querySelector(".xmas-feed-card")){
+  var card=document.createElement("div");card.className="xmas-card xmas-feed-card";
+  card.innerHTML='<img src="https://jesuschristcanada.com/assets/blog-2026-12-16-emmanuel.svg" alt="" loading="lazy" decoding="async">'
+   +'<div><h3></h3><p class="xmas-meta"></p><div class="xmas-track"><div class="xmas-fill"></div></div></div>'
+   +'<a class="xmas-open" href="#devotional/christmas/1"></a>';
+  hero.appendChild(card);}
+ var devo=document.getElementById("devo-featured");
+ if(devo&&!document.getElementById("xmas-devo-block")){
+  var block=document.createElement("div");block.className="xmas-block";block.id="xmas-devo-block";
+  block.innerHTML='<h3></h3><div class="xmas-days"></div><div class="xmas-reader" id="xmas-reader" hidden></div>';
+  devo.parentNode.insertBefore(block,devo);}
+ var schoolHome=document.getElementById("school-home");
+ if(schoolHome&&!document.getElementById("xmas-school-block")){
+  var sb=document.createElement("div");sb.className="xmas-block";sb.id="xmas-school-block";
+  sb.innerHTML='<h3></h3><div class="xmas-days"></div>';
+  schoolHome.parentNode.insertBefore(sb,schoolHome);}
+ paintAll();
+}
+document.addEventListener("click",function(e){
+ var day=e.target.closest?e.target.closest("[data-xmas-day]"):null;
+ if(day){var n=parseInt(day.getAttribute("data-xmas-day"),10);
+  if(window.location.hash!=="#devotional/christmas/"+n)window.location.hash="#devotional/christmas/"+n;
+  else openDay(n,true);
+  return;}
+ var comp=e.target.closest?e.target.closest("[data-xmas-complete]"):null;
+ if(comp){var cn=parseInt(comp.getAttribute("data-xmas-complete"),10),p=progress();
+  if(p[cn])delete p[cn];else p[cn]=true;saveProgress(p);paintAll();return;}
+ var lis=e.target.closest?e.target.closest("[data-xmas-listen]"):null;
+ if(lis){speakDay(parseInt(lis.getAttribute("data-xmas-listen"),10));return;}
+ var show=e.target.closest?e.target.closest("[data-xmas-show]"):null;
+ if(show){var ans=show.parentNode.querySelector(".quiz-answer");if(ans)ans.hidden=false;show.hidden=true;}
+});
+function route(){var m=/^#devotional\/christmas(?:\/(\d+))?$/.exec(window.location.hash||"");
+ if(!m)return;build();
+ if(m[1])openDay(parseInt(m[1],10),true);
+ else{var b=document.getElementById("xmas-devo-block");if(b)b.scrollIntoView({behavior:"smooth",block:"start"});}}
+window.addEventListener("hashchange",route);
+document.addEventListener("jesus-lang-changed",paintAll);
+document.addEventListener("jesus-lang",paintAll);
+saveProgress(progress());
+build();route();
+window.JesusChristmasPlan={days:DAYS,openDay:openDay,refresh:function(){build();paintAll();}};
+})();
+</script>
+
 </body>
 </html>
