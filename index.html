@@ -13077,5 +13077,135 @@ window.JesusChristmasPlan={days:DAYS,openDay:openDay,refresh:function(){build();
 })();
 </script>
 
+<!-- jesus-jesus-menu layer (Endel 2026-12-17 screenshot): home page like the
+     screenshot with icons in the top; ALL section options from Feed until
+     Give and Receive moved into a menu named JESUS (hamburger drawer).
+     Top row = Give and Receive pill + JESUS menu + Search + light/dark +
+     Login + language, fitting mobile with no cutoff. Bottom nav unchanged
+     (Feed/Bible/Media/Messages/Profile). Preserve/re-append after every
+     export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-jesus-menu-style">
+/* ---- Top header: clean icon row, no scattered section links ---- */
+nav.site{flex-wrap:nowrap!important;overflow:visible!important;align-items:center;gap:.45rem;padding:.6rem .9rem}
+nav.site a.navlink{display:none!important}
+nav.site .brand{order:0;margin-right:auto}
+nav.site a.support-pill{order:1;display:inline-flex!important;align-items:center;gap:.4rem;margin-left:0;padding:.55rem 1rem;border-radius:999px;font-weight:700;white-space:nowrap}
+nav.site .menu-btn{order:2;display:inline-flex!important;align-items:center;justify-content:center;gap:.4rem;margin-left:0;min-width:2.6rem;height:2.6rem;padding:.45rem .8rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font:700 .9rem var(--font-body)}
+nav.site .menu-btn .menu-btn-text{letter-spacing:.08em}
+nav.site .search-btn{order:3;display:inline-flex;align-items:center;justify-content:center;width:2.6rem;height:2.6rem;flex:0 0 auto;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none}
+nav.site .theme-toggle{order:4;margin-left:0;flex:0 0 auto}
+nav.site .auth-btn{order:5;margin-left:0;flex:0 1 auto}
+nav.site .lang-select{order:6;margin-left:0;flex:0 0 auto}
+@media (max-width:860px){
+  nav.site .brand{display:none!important}
+  nav.site a.support-pill{margin-right:auto}
+}
+@media (max-width:640px){
+  nav.site{gap:.35rem;padding:.55rem .6rem}
+  nav.site a.support-pill{font-size:.78rem;padding:.5rem .65rem}
+  nav.site a.support-pill .jid-nav-icon{display:none}
+  nav.site .menu-btn{min-width:2.4rem;height:2.4rem;padding:.4rem .55rem}
+  nav.site .menu-btn .menu-btn-text{display:none}
+  nav.site .search-btn{width:2.4rem;height:2.4rem}
+  nav.site .theme-toggle .tt-icon{width:1.55rem;height:1.55rem}
+  nav.site .auth-btn{font-size:.78rem;padding:.42rem .55rem;max-width:5.4rem}
+  nav.site .lang-select{font-size:.8rem;padding:.38rem .2rem;min-height:2.4rem}
+}
+@media (max-width:370px){
+  nav.site{gap:.25rem;padding:.5rem .45rem}
+  nav.site a.support-pill{font-size:.72rem;padding:.48rem .55rem}
+  nav.site .auth-btn{max-width:4.6rem}
+}
+/* ---- JESUS menu drawer ---- */
+.jm-backdrop{position:fixed;inset:0;z-index:94;background:rgba(0,0,0,.45)}
+.jm-backdrop[hidden]{display:none!important}
+.menu-panel{position:fixed!important;top:0;left:0;bottom:0;width:min(21rem,88vw);z-index:95;background:var(--bg);border-top:0;border-right:1px solid var(--border);box-shadow:0 0 60px rgba(0,0,0,.28);overflow-y:auto;-webkit-overflow-scrolling:touch;animation:jm-in .22s ease}
+.menu-panel[hidden]{display:none!important}
+.menu-panel:not([hidden]){display:block!important}
+@keyframes jm-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.menu-panel{animation:none}}
+body.jm-open{overflow:hidden}
+.jm-head{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.1rem .5rem}
+.jm-title{font-family:var(--font-serif);font-size:1.7rem;font-weight:700;letter-spacing:.12em;color:var(--red);line-height:1}
+.jm-close{width:2.5rem;height:2.5rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.jm-close svg{width:1.1rem;height:1.1rem}
+.menu-panel .menu-grid{display:flex!important;flex-direction:column;gap:.15rem;max-width:none;margin:0;padding:.4rem .8rem 1.4rem}
+.menu-panel .menu-grid a{display:flex;align-items:center;gap:.75rem;padding:.62rem .8rem;border:0;border-radius:16px;background:transparent;color:var(--text);font-weight:650;font-size:1rem;text-decoration:none;min-height:3rem}
+.menu-panel .menu-grid a:hover{background:var(--surface-alt)}
+.menu-panel .menu-grid a.active{background:var(--accent-soft,rgba(158,10,31,.1));color:var(--red);border-color:transparent}
+.menu-panel .menu-grid a .jid-nav-icon,.menu-panel .menu-grid a .jm-icon{display:inline-flex;align-items:center;justify-content:center;width:2.35rem;height:2.35rem;flex:0 0 auto;border-radius:999px;background:var(--accent-soft,rgba(158,10,31,.1));color:var(--accent-strong,#9E0A1F)}
+.menu-panel .menu-grid a .jid-nav-icon svg,.menu-panel .menu-grid a .jm-icon svg{width:1.18rem;height:1.18rem}
+.menu-panel .menu-grid a.jm-divide{margin-top:.65rem;padding-top:.85rem;border-top:1px solid var(--border);border-radius:0 0 16px 16px}
+</style>
+<script id="jesus-jesus-menu">
+(function(){
+"use strict";
+var ORDER=["#feed","#bible","#jesus-school","#devotional","#about","#blog","#media","#messages","#faith-chat","#community","#prophetic","#prayers","#churches","#evangelist","#help-the-poor","#give-and-receive","#invite","#search","#profile"];
+var L={
+ en:{menu:"JESUS menu",close:"Close",profile:"Profile"},
+ fr:{menu:"Menu JESUS",close:"Fermer",profile:"Profil"},
+ es:{menu:"Menú JESUS",close:"Cerrar",profile:"Perfil"},
+ pt:{menu:"Menu JESUS",close:"Fechar",profile:"Perfil"}};
+function lang(){var s=null;try{s=window.localStorage.getItem("jesus-lang")}catch(e){}
+ if(L[s])return s;var d=(document.documentElement.getAttribute("lang")||"en").slice(0,2);return L[d]?d:"en"}
+var panel=document.getElementById("menu-panel");
+var btn=document.getElementById("menu-btn");
+if(!panel||!btn)return;
+var grid=panel.querySelector(".menu-grid");if(!grid)return;
+
+/* Drawer header: JESUS + close */
+var head=document.createElement("div");head.className="jm-head";
+head.innerHTML='<span class="jm-title">JESUS</span>';
+var closeBtn=document.createElement("button");closeBtn.type="button";closeBtn.className="jm-close";
+closeBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+head.appendChild(closeBtn);panel.insertBefore(head,grid);
+panel.setAttribute("role","dialog");panel.setAttribute("aria-label","JESUS");
+
+/* Backdrop */
+var backdrop=document.createElement("div");backdrop.className="jm-backdrop";backdrop.hidden=true;
+document.body.appendChild(backdrop);
+function close(){panel.hidden=true;btn.setAttribute("aria-expanded","false")}
+closeBtn.addEventListener("click",close);
+backdrop.addEventListener("click",close);
+function sync(){var open=!panel.hidden;backdrop.hidden=!open;document.body.classList.toggle("jm-open",open)}
+if(window.MutationObserver)new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
+btn.addEventListener("click",function(){setTimeout(sync,0)});
+document.addEventListener("keydown",function(){setTimeout(sync,0)});
+sync();
+
+/* Profile access link (About page) if absent */
+var profile=grid.querySelector('a[href="#profile"]');
+if(!profile){
+ profile=document.createElement("a");profile.href="#about";profile.setAttribute("data-jm-profile","1");
+ profile.innerHTML='<span class="jm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg></span><span class="jm-profile-label">Profile</span>';
+ profile.addEventListener("click",close);
+ grid.appendChild(profile);
+}
+
+/* Order: Feed ... Give and Receive, then Invite / Search / Profile */
+function linkFor(href){
+ if(href==="#profile")return profile;
+ return grid.querySelector('a[href="'+href+'"]');
+}
+ORDER.forEach(function(href){var a=linkFor(href);if(a)grid.appendChild(a)});
+var invite=grid.querySelector('a[href="#invite"]');
+if(invite)invite.classList.add("jm-divide");
+
+/* Hamburger is the JESUS menu */
+var span=btn.querySelector(".menu-btn-text");
+if(span){var fresh=document.createTextNode("JESUS");span.replaceChild(fresh,span.firstChild||fresh)}
+function paint(){
+ var s=L[lang()];
+ btn.setAttribute("aria-label",s.menu);btn.title=s.menu;
+ closeBtn.setAttribute("aria-label",s.close);
+ var pl=profile.querySelector(".jm-profile-label");if(pl)pl.textContent=s.profile;
+}
+paint();
+document.addEventListener("jesus-lang",paint);
+setTimeout(paint,800);
+window.JesusMenu={open:function(){panel.hidden=false;btn.setAttribute("aria-expanded","true");sync()},close:close};
+})();
+</script>
+
 </body>
 </html>
