@@ -13117,20 +13117,21 @@ nav.site .lang-select{order:6;margin-left:0;flex:0 0 auto}
   nav.site .auth-btn{max-width:4.6rem}
 }
 /* ---- JESUS menu drawer ---- */
-.jm-backdrop{position:fixed;inset:0;z-index:94;background:rgba(0,0,0,.45)}
+.jm-backdrop{position:fixed;inset:0;z-index:190;background:rgba(0,0,0,.45)}
 .jm-backdrop[hidden]{display:none!important}
-.menu-panel{position:fixed!important;top:0;left:0;bottom:0;width:min(21rem,88vw);z-index:95;background:var(--bg);border-top:0;border-right:1px solid var(--border);box-shadow:0 0 60px rgba(0,0,0,.28);overflow-y:auto;-webkit-overflow-scrolling:touch;animation:jm-in .22s ease}
+.menu-panel{position:fixed!important;top:0;left:0;bottom:0;height:100dvh;width:min(21rem,88vw);z-index:200!important;background:var(--bg)!important;color:var(--text)!important;visibility:visible!important;opacity:1!important;border-top:0;border-right:1px solid var(--border);box-shadow:0 0 60px rgba(0,0,0,.28);overflow-y:auto;-webkit-overflow-scrolling:touch;animation:jm-in .22s ease}
 .menu-panel[hidden]{display:none!important}
 .menu-panel:not([hidden]){display:block!important}
 @keyframes jm-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){.menu-panel{animation:none}}
 body.jm-open{overflow:hidden}
+body.jm-open header.site{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;z-index:195!important}
 .jm-head{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.1rem .5rem}
 .jm-title{font-family:var(--font-serif);font-size:1.7rem;font-weight:700;letter-spacing:.12em;color:var(--red);line-height:1}
 .jm-close{width:2.5rem;height:2.5rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .jm-close svg{width:1.1rem;height:1.1rem}
 .menu-panel .menu-grid{display:flex!important;flex-direction:column;gap:.15rem;max-width:none;margin:0;padding:.4rem .8rem 1.4rem}
-.menu-panel .menu-grid a{display:flex;align-items:center;gap:.75rem;padding:.62rem .8rem;border:0;border-radius:16px;background:transparent;color:var(--text);font-weight:650;font-size:1rem;text-decoration:none;min-height:3rem}
+.menu-panel .menu-grid a{display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;gap:.75rem;padding:.62rem .8rem;border:1px solid var(--border);border-radius:16px;background:var(--surface)!important;color:var(--text)!important;font-weight:650;font-size:1.02rem;text-decoration:none;min-height:3.25rem}
 .menu-panel .menu-grid a:hover{background:var(--surface-alt)}
 .menu-panel .menu-grid a.active{background:var(--accent-soft,rgba(158,10,31,.1));color:var(--red);border-color:transparent}
 .menu-panel .menu-grid a .jid-nav-icon,.menu-panel .menu-grid a .jm-icon{display:inline-flex;align-items:center;justify-content:center;width:2.35rem;height:2.35rem;flex:0 0 auto;border-radius:999px;background:var(--accent-soft,rgba(158,10,31,.1));color:var(--accent-strong,#9E0A1F)}
@@ -13152,6 +13153,16 @@ var panel=document.getElementById("menu-panel");
 var btn=document.getElementById("menu-btn");
 if(!panel||!btn)return;
 var grid=panel.querySelector(".menu-grid");if(!grid)return;
+/* FIX 2026-12-17: panel was inside sticky header.site (backdrop-filter +
+   z-index:40), which clipped the fixed drawer to header height and put it
+   UNDER its own backdrop (z 94) — options did not display. Move to body. */
+document.body.appendChild(panel);
+var LABELS={"#feed":"Feed","#bible":"Bible Reading","#jesus-school":"Jesus School","#devotional":"Devotional","#about":"Portfolio/About","#blog":"Blog","#media":"Christian Media","#messages":"Messages","#faith-chat":"Faith Chat","#community":"Community","#prophetic":"Prophetic","#prayers":"Prayers","#churches":"Churches","#evangelist":"Evangelist","#help-the-poor":"Help the Poor","#give-and-receive":"Give and Receive","#invite":"Invite","#search":"Search"};
+ORDER.forEach(function(href){if(href==="#profile")return;
+ if(!grid.querySelector('a[href="'+href+'"]')){
+  var a=document.createElement("a");a.href=href;a.setAttribute("data-nav",href.slice(1));a.textContent=LABELS[href]||href.slice(1);
+  a.addEventListener("click",function(){panel.hidden=true;btn.setAttribute("aria-expanded","false")});
+  grid.appendChild(a);}});
 
 /* Drawer header: JESUS + close */
 var head=document.createElement("div");head.className="jm-head";
