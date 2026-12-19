@@ -13698,5 +13698,49 @@ window.JesusScrollBibleTypographic={refresh:run};
 })();
 </script>
 
+<!-- jesus-messages-tabs-top layer (Endel 2026-12-19 screenshot): red
+     Groups/Teams/DM/Faith Chat band on TOP of Messages (directly under
+     title), then search, then chat list; display-name card hidden when
+     logged in (account name automatic). Preserve/re-append after every
+     export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-messages-tabs-top-style">
+#messages .kicker,#messages .section-lede{display:none!important}
+#messages .section-title{margin-bottom:.6rem}
+#messages .msg-tabs{position:sticky;top:4.2rem;z-index:30;margin:0 0 .7rem!important}
+#messages .jmd-search{margin:.2rem 0 .8rem!important}
+body.jesus-logged-in #messages .msg-name-card{display:none!important}
+#messages .msg-name-card{margin:.8rem 0}
+</style>
+<script id="jesus-messages-tabs-top">
+(function(){
+"use strict";
+function loggedIn(){
+  try{return !!(window.localStorage.getItem("jesus-auth-token")&&window.localStorage.getItem("jesus-auth-user"));}catch(e){return false;}
+}
+function run(){
+  document.body.classList.toggle("jesus-logged-in",loggedIn());
+  var shell=document.querySelector("#messages .msg-shell");if(!shell)return;
+  var title=shell.querySelector(".section-title");
+  var tabs=document.getElementById("msg-tabs");
+  var nameCard=shell.querySelector(".msg-name-card");
+  if(nameCard)nameCard.hidden=loggedIn();
+  if(title&&tabs&&title.nextElementSibling!==tabs){title.after(tabs);}
+  var search=shell.querySelector(".jmd-search");
+  if(tabs&&search&&tabs.nextElementSibling!==search){tabs.after(search);}
+  if(nameCard&&!loggedIn()){
+    var anchor=search||tabs;
+    if(anchor&&anchor.nextElementSibling!==nameCard)anchor.after(nameCard);
+  }
+}
+var scheduled=false;
+function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(function(){scheduled=false;run();});}
+new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",queue);
+window.addEventListener("storage",queue);
+run();
+window.JesusMessagesTabsTop={refresh:run};
+})();
+</script>
+
 </body>
 </html>
