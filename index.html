@@ -16442,6 +16442,77 @@ document.addEventListener("jesus-auth-changed",function(){
  setTimeout(ensureAll,100);});
 document.addEventListener("jesus-lang-changed",function(){setTimeout(ensureAll,100);});
 window.addEventListener("hashchange",function(){setTimeout(ensureAll,100);});
+/* Per-contact connect actions: Message on JESUS / Email /
+   WhatsApp / SMS / open their social profiles. Honest: no fake
+   DM import from other apps — opens profile or share sheet. */
+var memberCache=null,memberCacheAt=0;
+function loadMembers(){
+ if(memberCache&&Date.now()-memberCacheAt<60000)return Promise.resolve(memberCache);
+ return fetch(API+"/api/members").then(function(r){return r.json();})
+ .then(function(d){memberCache=d.members||[];memberCacheAt=Date.now();return memberCache;})
+ .catch(function(){return[];});
+}
+function profileUrl(platform,val){
+ if(!val)return"";
+ if(/^https?:\/\//i.test(val))return val;
+ var h=val.replace(/^@/,"");
+ return{instagram:"https://instagram.com/"+h,facebook:"https://facebook.com/"+h,
+  tiktok:"https://tiktok.com/@"+h,youtube:"https://youtube.com/@"+h,
+  spotify:val,amazon_music:val}[platform]||val;
+}
+function contactActions(m){
+ var t=encodeURIComponent(inviteText());
+ var email=m.public_email||(m.founder?"endelchristian7@gmail.com":"");
+ var html='<div class="mc-share" data-mc-actions="1">'+
+  '<button type="button" class="primary" data-mc-dm>Message on JESUS</button>'+
+  (email?'<a href="mailto:'+esc(email)+'">Email</a>':"")+
+  '<a target="_blank" rel="noreferrer" href="https://wa.me/?text='+t+'">WhatsApp</a>'+
+  '<a href="sms:?&body='+t+'">SMS</a>';
+ [["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],
+  ["youtube","YouTube"],["spotify","Spotify"],["amazon_music","Amazon Music"]]
+ .forEach(function(p){
+  var url=profileUrl(p[0],m[p[0]]);
+  if(url)html+='<a target="_blank" rel="noreferrer" href="'+esc(url)+'">'+p[1]+"</a>";});
+ return html+"</div>";
+}
+function decorateContacts(){
+ var rows=document.querySelectorAll("#sn-social-panel .sn-member");
+ if(rows.length)loadMembers().then(function(members){
+  rows.forEach(function(row){
+   if(row.querySelector("[data-mc-actions]"))return;
+   var nameEl=row.querySelector("strong");if(!nameEl)return;
+   var name=nameEl.textContent.replace(/\s*✦ Founder\s*$/,"").trim();
+   var m=members.filter(function(x){return x.display_name===name;})[0];
+   if(!m)return;
+   var host=row.querySelector("div:last-child")||row;
+   var div=document.createElement("div");div.innerHTML=contactActions(m);
+   host.appendChild(div.firstChild);
+   var dm=row.querySelector("[data-mc-dm]");
+   if(dm)dm.addEventListener("click",function(){
+    var tab=document.querySelector('[data-msg-tab="dm"]');if(tab)tab.click();
+    var p=document.getElementById("sn-social-panel");if(p)p.hidden=true;
+    document.querySelectorAll("#mc-row button").forEach(function(b){
+     b.setAttribute("aria-selected","false");});
+   });
+  });
+ });
+ /* local address-book contacts: Email/WhatsApp/SMS invite */
+ document.querySelectorAll("#sn-local-contacts .sn-row").forEach(function(row){
+  if(row.querySelector("[data-mc-actions]"))return;
+  var mail=row.querySelector('a[href^="mailto:"]');
+  var email=mail?decodeURIComponent(mail.getAttribute("href").slice(7).split("?")[0]):"";
+  var t=encodeURIComponent(inviteText());
+  var div=document.createElement("div");
+  div.innerHTML='<div class="mc-share" data-mc-actions="1">'+
+   (email?'<a href="mailto:'+esc(email)+'?subject='+encodeURIComponent("Join me on JESUS")+
+    '&body='+t+'">Email</a>':"")+
+   '<a target="_blank" rel="noreferrer" href="https://wa.me/?text='+t+'">WhatsApp</a>'+
+   '<a href="sms:?&body='+t+'">SMS</a></div>';
+  row.appendChild(div.firstChild);
+ });
+}
+var _ensureAll=ensureAll;
+ensureAll=function(){_ensureAll();decorateContacts();};
 ensureAll();
 window.JesusMessagesConnect={open:openSocial,refresh:ensureAll};
 })();
