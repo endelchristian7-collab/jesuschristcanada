@@ -3481,23 +3481,7 @@
           <p class="install-instructions" id="install-instructions" hidden></p>
         </div>
         <p class="foot-line"><a href="/privacy.html">Privacy Policy</a></p>
-        <div class="founder-box" id="founder-box">
-          <button type="button" class="founder-toggle" id="founder-toggle" aria-expanded="false" aria-controls="founder-panel" data-i18n="founderMode">Founder</button>
-          <div class="founder-panel" id="founder-panel" hidden>
-            <form id="founder-form">
-              <div id="founder-key-fields">
-                <label class="field-label" for="founder-key" data-i18n="founderKeyLabel">Founder key</label>
-                <input class="field" id="founder-key" type="password" autocomplete="current-password" placeholder="Founder key" aria-label="Founder key" />
-                <p class="field-help" data-i18n="founderKeyHelp">Enter your private founder key to edit or delete content on the platform. It stays only in this browser session.</p>
-              </div>
-              <div class="founder-actions">
-                <button type="submit" class="btn btn-red" id="founder-unlock" data-i18n="founderUnlock">Unlock founder mode</button>
-                <button type="button" class="btn btn-ghost" id="founder-lock" data-i18n="founderLock" hidden>Lock founder mode</button>
-              </div>
-              <p class="api-status" id="founder-status" role="status" hidden></p>
-            </form>
-          </div>
-        </div>
+        <!-- Founder mode: no button/key UI (Endel 2026-12-19). Founder power is active only when Endel logs in with his founder account. -->
       </div>
     </footer>
 
@@ -7039,7 +7023,9 @@
         var founderKeyUnlocked = false;
         var founderAccount = false;
         var founderUnlocked = false;
-        try { founderKey = window.sessionStorage.getItem(FOUNDER_STORAGE) || ""; } catch (e) { founderKey = ""; }
+        /* No founder button/key (Endel 2026-12-19): clear any old key,
+           founder mode is active only when the founder account logs in. */
+        try { window.sessionStorage.removeItem(FOUNDER_STORAGE); } catch (e) {}
         function readFounderAccount() {
           try {
             var u = JSON.parse(window.localStorage.getItem("jesus-auth-user") || "null");
@@ -7048,13 +7034,13 @@
         }
         function syncFounderAccount() {
           founderAccount = readFounderAccount();
-          founderUnlocked = founderKeyUnlocked || founderAccount;
+          founderUnlocked = founderAccount;
           return founderUnlocked;
         }
         syncFounderAccount();
         function adminApi(path, options) {
           options = options || {};
-          options.headers = founderKey ? { "x-admin-key": founderKey } : {};
+          options.headers = {}; /* Bearer founder session added by auth layer */
           return api(path, options);
         }
         function founderErrorMessage(err) {
@@ -7325,11 +7311,8 @@
         });
         paintFounderBox("");
         if (founderAccount) repaintFounder();
-        if (founderKey) {
-          /* A key kept from earlier in this session: verify it with the
-             server again before any controls appear. */
-          verifyFounderKey(founderKey).catch(function () {});
-        }
+        /* No key unlock: nothing to verify. Founder controls appear
+           only for the logged-in founder account. */
 
 
         /* ---------- Display name: one identity across the platform ---------- */
@@ -9034,7 +9017,24 @@
         /* ---------- First load ---------- */
         /* The Media library refreshes its shelf from here every
            10 minutes while the visitor stands at the library home. */
-        window.JesusFeed = { refresh: loadPosts, refreshBooks: loadBooks };
+        window.JesusFeed = { refresh: loadPosts, refreshBooks: loadBooks, refreshMessages: function () { loadConversations(); loadDms(); } };
+        /* Logged-in fix (Endel 2026-12-19): after login/logout, refetch
+           Feed (new YouTube/Spotify discovery posts) and Messages with
+           the new identity; also refresh while the page stays open and
+           when returning to the tab, so new posts always appear. */
+        var authRefreshTimer = null;
+        document.addEventListener("jesus-auth-changed", function () {
+          window.clearTimeout(authRefreshTimer);
+          authRefreshTimer = window.setTimeout(function () {
+            loadPosts(); loadConversations(); loadDms();
+          }, 250);
+        });
+        window.setInterval(function () {
+          if (!document.hidden) { loadPosts(); loadConversations(); }
+        }, 5 * 60 * 1000);
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) { loadPosts(); loadConversations(); loadDms(); }
+        });
         loadPosts();
         loadBooks();
         loadPortfolios();
@@ -11688,7 +11688,22 @@
           init.headers=headers;
         }
       }catch(e){}
-      return origFetch.call(this,input,init);
+      var self=this;
+      return origFetch.call(self,input,init).then(function(res){
+        /* Stale/invalid token: API 401s every call. Clear the dead
+           session and retry once as guest (except auth/admin), so
+           Feed and Messages keep working instead of going blank. */
+        if(res.status!==401||!t||url.indexOf(API)!==0)return res;
+        if(url.indexOf(API+"/api/auth/")===0||url.indexOf(API+"/api/admin/")===0)return res;
+        return res.clone().text().then(function(txt){
+          if(txt.indexOf("invalid_token")===-1)return res;
+          store(TOKEN_KEY,null);store(USER_KEY,null);
+          try{document.dispatchEvent(new CustomEvent("jesus-auth-changed",{detail:{user:null,founder:false}}));}catch(e){}
+          var retryInit=init||{};var rh=new Headers(retryInit.headers||{});
+          rh.delete("Authorization");retryInit.headers=rh;
+          return origFetch.call(self,input,retryInit);
+        }).catch(function(){return res;});
+      });
     };
   }
   function api(path,method,body){
@@ -11806,7 +11821,7 @@
     var submit=$("auth-submit");submit.disabled=true;setStatus(s.working);
     var body=mode==="register"?{email:email,password:password,display_name:name}:{email:email,password:password};
     api("/api/auth/"+(mode==="register"?"register":"login"),"POST",body).then(function(data){
-      submit.disabled=false;setSession(data);setStatus("");
+      submit.disabled=false;setSession(data);setStatus("");closeAuth();
       pullSync().then(pushSync);loadActivity();
     }).catch(function(err){
       submit.disabled=false;
