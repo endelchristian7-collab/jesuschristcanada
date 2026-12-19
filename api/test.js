@@ -1268,6 +1268,126 @@ async function main() {
     r = await call('POST', '/api/founder/christmind',
       { message: 'Publie ce reel: https://www.youtube.com/watch?v=christmind2', language: 'fr' }, authH(founderToken));
     check('christmind French publish', r.status === 200 && r.json.action === 'publish' && /Publié/.test(r.json.reply), JSON.stringify(r.json));
+
+    console.log('Founder taste learning + linked socials');
+    r = await call('GET', '/api/founder/taste');
+    check('taste guest -> 401', r.status === 401);
+    r = await call('GET', '/api/founder/taste', undefined, authH(aliceToken));
+    check('taste non-founder -> 403', r.status === 403);
+    r = await call('POST', '/api/founder/publish', {
+      kind: 'post', category: 'worship',
+      title: 'Louange et priere pour le coeur',
+      text: 'Louange, priere, amour et esperance pour le coeur dans la vie avec Dieu',
+      destinations: ['feed', 'community', 'media'],
+    }, authH(founderToken));
+    const tastePostId = r.json.post.id;
+    r = await call('POST', '/api/reactions',
+      { post_key: `post-${tastePostId}`, kind: 'like', action: 'add' }, authH(founderToken));
+    check('founder like recorded for taste', r.status === 200);
+    r = await call('POST', '/api/reactions',
+      { post_key: `post-${tastePostId}`, kind: 'save', action: 'add' }, authH(founderToken));
+    r = await call('POST', '/api/comments',
+      { post_key: `post-${tastePostId}`, text: 'Beautiful healing worship, more like this' }, authH(founderToken));
+    check('founder comment recorded for taste', r.status === 201, JSON.stringify(r.json));
+    r = await call('GET', '/api/founder/taste', undefined, authH(founderToken));
+    check('taste learns category/source/keyword/language from like+comment',
+      r.status === 200 && r.json.taste.totals.likes >= 1 && r.json.taste.totals.saves >= 1 &&
+      r.json.taste.totals.comments >= 1 &&
+      r.json.taste.top_categories.some((x) => x.name === 'worship') &&
+      r.json.taste.top_keywords.some((x) => x.name === 'louange') &&
+      r.json.taste.top_languages.some((x) => x.name === 'fr'),
+      JSON.stringify(r.json.taste));
+    const tasteSignals = await db.founderTasteSignals('endelchristian7@gmail.com');
+    const tasteProfile = discovery.buildFounderTaste(tasteSignals, { strength: 1 });
+    const similarScore = discovery.scoreTasteCandidate(tasteProfile, {
+      entry: { title: 'Louange priere coeur esperance', author: 'Endel E Christian Achelus' },
+      source: { handle: '@endel_christian', platform: 'youtube' }, category: 'worship',
+    });
+    const differentScore = discovery.scoreTasteCandidate(tasteProfile, {
+      entry: { title: 'Cooking basics for beginners', author: 'Other' },
+      source: { handle: '@other', platform: 'youtube' }, category: 'faith',
+    });
+    check('taste boosts similar discovery candidate', similarScore > differentScore && similarScore > 2,
+      `${similarScore} vs ${differentScore}`);
+    r = await call('PUT', '/api/founder/taste',
+      { strength: 2, boost_categories: { prophetic: 1 }, muted_keywords: ['gadget'] }, authH(founderToken));
+    check('taste adjustable strength/boost/mute', r.status === 200 && r.json.taste.strength === 2 &&
+      r.json.taste.settings.boost_categories.prophetic === 1);
+    r = await call('POST', '/api/founder/christmind',
+      { message: 'What have you learned from my likes?' }, authH(founderToken));
+    check('christmind taste answer', r.status === 200 && r.json.action === 'taste' && /Likes/.test(r.json.reply), r.json.reply);
+    r = await call('POST', '/api/founder/christmind',
+      { message: 'Learn more worship' }, authH(founderToken));
+    check('christmind learn more category', r.status === 200 && r.json.action === 'taste_boost');
+    r = await call('POST', '/api/founder/taste/reset', { clear_boosts: true }, authH(founderToken));
+    check('taste reset relearns from zero without deleting likes',
+      r.status === 200 && r.json.taste.totals.signals === 0 && r.json.taste.totals.likes >= 1,
+      JSON.stringify(r.json.taste.totals));
+    await call('PUT', '/api/founder/taste', { enabled: true, strength: 1 }, authH(founderToken));
+
+    r = await call('GET', '/api/founder/socials');
+    check('socials guest -> 401', r.status === 401);
+    r = await call('GET', '/api/founder/socials', undefined, authH(aliceToken));
+    check('socials non-founder -> 403', r.status === 403);
+    r = await call('GET', '/api/founder/socials', undefined, authH(founderToken));
+    const socialByPlatform = Object.fromEntries((r.json.accounts || []).map((a) => [a.platform, a]));
+    check('socials seeded all six with existing channels',
+      r.status === 200 && r.json.accounts.length === 6 &&
+      socialByPlatform.youtube.handle === '@endel_christian' &&
+      socialByPlatform.youtube.capability.auto_sync === true &&
+      socialByPlatform.instagram.handle === '@endelchris' &&
+      socialByPlatform.tiktok.handle === '@endel.christian.a' &&
+      socialByPlatform.facebook.handle === 'Endel Achelus' &&
+      socialByPlatform.spotify.status === 'needs_link' &&
+      socialByPlatform['amazon-music'].capability.manual_share === true,
+      JSON.stringify(r.json.accounts));
+    r = await call('PUT', '/api/founder/socials/spotify', {
+      handle: 'Endel Christian',
+      profile_url: 'https://open.spotify.com/artist/1234567890abcdefghijkl',
+      auto_share: true, category: 'worship',
+    }, authH(founderToken));
+    check('spotify link derives artist id, honest api setup note',
+      r.status === 200 && r.json.account.external_id === 'artist:1234567890abcdefghijkl' &&
+      r.json.account.auto_share === true && /SPOTIFY_CLIENT_ID/.test(r.json.account.capability.note),
+      JSON.stringify(r.json.account));
+    r = await call('PUT', '/api/founder/socials/instagram', {
+      profile_url: 'https://example.com/endelchris',
+    }, authH(founderToken));
+    check('social profile host validated', r.status === 400);
+    r = await call('POST', '/api/founder/socials/instagram/sync', {
+      url: 'https://www.instagram.com/reel/EndelTaste123/',
+      title: 'My worship reel for Jesus',
+    }, authH(founderToken));
+    check('manual instagram share now', r.status === 200 && r.json.result.added === 1 &&
+      r.json.result.posts[0].source === 'founder-social', JSON.stringify(r.json));
+    r = await call('POST', '/api/founder/socials/instagram/sync', {
+      url: 'https://www.instagram.com/reel/EndelTaste123/',
+      title: 'My worship reel for Jesus',
+    }, authH(founderToken));
+    check('manual social share deduped', r.status === 200 && r.json.result.added === 0 && r.json.result.skipped === 1);
+    r = await call('POST', '/api/founder/socials/tiktok/sync', {
+      url: 'https://www.tiktok.com/@endel.christian.a/video/1234567890123456789',
+      title: 'War violence explicit special',
+    }, authH(founderToken));
+    check('manual social share content rule blocks', r.status === 200 && r.json.result.added === 0 && /content rule/.test(r.json.result.error));
+    r = await call('POST', '/api/founder/socials/facebook/sync', {}, authH(founderToken));
+    check('facebook manual-only honest needs setup', r.status === 200 && r.json.result.needs_setup === true &&
+      /personal profile/.test(r.json.result.note), JSON.stringify(r.json.result));
+    const ytAccount = await db.getFounderSocialAccount('youtube');
+    const ytSync = await discovery.syncFounderSocialAccount(db, ytAccount, {
+      fetchImpl: async () => ({
+        ok: true,
+        text: async () => `<?xml version="1.0"?><feed><entry><yt:videoId>endelSocial1</yt:videoId><title>My New Worship Song</title><author><name>Endel Christian</name></author><published>2026-12-19T12:00:00+00:00</published><media:group><media:description>Worship Jesus</media:description><media:thumbnail url="https://i.ytimg.com/vi/endelSocial1/hqdefault.jpg"/></media:group></entry></feed>`,
+      }),
+    });
+    check('youtube RSS auto-sync shares founder video', ytSync.added === 1 && ytSync.posts[0].source === 'founder-social', JSON.stringify(ytSync));
+    r = await call('POST', '/api/founder/christmind', { message: 'Show my social accounts' }, authH(founderToken));
+    check('christmind social accounts', r.status === 200 && r.json.action === 'socials' && /youtube/.test(r.json.reply));
+    r = await call('POST', '/api/founder/christmind', { message: 'Turn Instagram auto-share on' }, authH(founderToken));
+    check('christmind social auto-share toggle', r.status === 200 && r.json.action === 'social_auto' && r.json.data.account.auto_share === true);
+    r = await call('POST', '/api/founder/christmind', { message: 'Sync my Facebook' }, authH(founderToken));
+    check('christmind facebook sync honest setup', r.status === 200 && r.json.action === 'social_sync' && /needs setup/.test(r.json.reply), r.json.reply);
+
     // restore defaults for later checks / clean state
     await call('PUT', '/api/founder/settings',
       { design: { accent: 'red' }, algorithm: { media_minutes: 10, feed_minutes: 60, spotify_enabled: true, disabled_categories: [] } },

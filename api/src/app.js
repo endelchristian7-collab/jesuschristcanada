@@ -2105,7 +2105,7 @@ function createApp(db, options = {}) {
   }
   const SETTING_KEYS = {
     welcome: 300, about_mission: 2000, announcement: 500,
-    section_titles: 4000, design: 1000, algorithm: 1000,
+    section_titles: 4000, design: 1000, algorithm: 6000,
   };
   app.get('/api/settings', wrap(async (req, res) => {
     res.json({ settings: await db.getSettings() });
@@ -2157,6 +2157,17 @@ function createApp(db, options = {}) {
             value.disabled_categories = raw.disabled_categories
               .map((c) => discovery.normalizeStoredCategory(c)).filter(Boolean);
           }
+          if ('taste' in raw) {
+            if (!raw.taste || typeof raw.taste !== 'object' || Array.isArray(raw.taste)) {
+              return res.status(400).json({ error: 'algorithm.taste must be an object.' });
+            }
+            value.taste = discovery.normalizeTasteSettings({
+              ...(value.taste || {}), ...raw.taste,
+            });
+          }
+          if (JSON.stringify(value).length > SETTING_KEYS.algorithm) {
+            return res.status(400).json({ error: 'algorithm settings are too long.' });
+          }
         }
       } else if (key === 'section_titles') {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -2194,6 +2205,201 @@ function createApp(db, options = {}) {
       categories: discovery.LIBRARY_CATEGORIES,
     });
   }));
+
+  // ---- Founder taste learning + linked socials (2026-12-19) ----
+  async function founderTasteProfile() {
+    const settings = await db.getSettings();
+    const signals = await db.founderTasteSignals(auth.founderEmail());
+    const profile = discovery.buildFounderTaste(signals, (settings.algorithm || {}).taste || {});
+    return { settings, profile };
+  }
+  function publicTaste(profile) {
+    return {
+      enabled: profile.enabled, strength: profile.strength,
+      settings: profile.settings, totals: profile.totals,
+      top_categories: profile.top_categories,
+      top_sources: profile.top_sources,
+      top_platforms: profile.top_platforms,
+      top_keywords: profile.top_keywords,
+      top_languages: profile.top_languages,
+      updated_at: profile.updated_at,
+    };
+  }
+  async function saveTasteSettings(patch) {
+    const settings = await db.getSettings();
+    const algorithm = { ...(settings.algorithm || {}) };
+    algorithm.taste = discovery.normalizeTasteSettings({
+      ...(algorithm.taste || {}), ...patch,
+    });
+    await db.setSetting('algorithm', algorithm);
+    return algorithm.taste;
+  }
+  const SOCIAL_HOSTS = {
+    youtube: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'],
+    instagram: ['instagram.com', 'www.instagram.com'],
+    tiktok: ['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com'],
+    facebook: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'],
+    spotify: ['open.spotify.com', 'spotify.com', 'www.spotify.com'],
+    'amazon-music': null, // music.amazon.* checked by pattern
+  };
+  function decorateSocialAccount(account) {
+    const capability = discovery.socialCapabilities(account);
+    return { ...account, capability, sync_mode: capability.mode };
+  }
+  async function seededSocialAccounts() {
+    await db.seedFounderSocialAccounts(discovery.FOUNDER_SOCIAL_SEEDS);
+    return (await db.listFounderSocialAccounts()).map(decorateSocialAccount);
+  }
+  function deriveSocialExternalId(platform, profileUrl, supplied) {
+    const clean = optionalText(supplied, 160);
+    if (clean) return clean;
+    if (!profileUrl) return null;
+    let url;
+    try { url = new URL(profileUrl); } catch { return null; }
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (platform === 'youtube' && parts[0] === 'channel' && /^UC[\w-]{20,}$/.test(parts[1] || '')) return parts[1];
+    if (platform === 'spotify' && ['artist', 'playlist', 'album', 'track', 'show', 'episode', 'user'].includes(parts[0]) && parts[1]) {
+      return `${parts[0]}:${parts[1]}`;
+    }
+    if (platform === 'amazon-music') {
+      const asin = parts.find((part) => /^[A-Z0-9]{10}$/.test(part));
+      return asin || null;
+    }
+    return null;
+  }
+  function normalizeSocialAccount(platform, current, body = {}) {
+    if (!discovery.FOUNDER_SOCIAL_PLATFORMS.includes(platform)) return { error: 'Unknown social platform.' };
+    const next = { ...current, platform };
+    if ('handle' in body) next.handle = optionalText(body.handle, 120);
+    if ('display_name' in body) next.display_name = optionalText(body.display_name, 120);
+    if ('account_kind' in body) next.account_kind = optionalText(body.account_kind, 60);
+    if ('profile_url' in body) {
+      const url = cleanUrl(body.profile_url);
+      if (url === undefined) return { error: 'profile_url must be a valid http(s) URL.' };
+      if (url) {
+        const host = new URL(url).hostname.toLowerCase();
+        const hosts = SOCIAL_HOSTS[platform];
+        const ok = platform === 'amazon-music'
+          ? /^music\.amazon\.[a-z.]+$/.test(host)
+          : hosts.includes(host);
+        if (!ok) return { error: `profile_url must be a ${platform} URL.` };
+      }
+      next.profile_url = url;
+    }
+    if ('external_id' in body || 'profile_url' in body) {
+      next.external_id = deriveSocialExternalId(platform, next.profile_url, body.external_id);
+      if (platform === 'youtube' && next.external_id && !/^UC[\w-]{20,}$/.test(next.external_id)) {
+        return { error: 'YouTube external_id must be the UC channel ID.' };
+      }
+      if (next.external_id && !/^[A-Za-z0-9:._-]{1,160}$/.test(next.external_id)) {
+        return { error: 'external_id has invalid characters.' };
+      }
+    }
+    if ('auto_share' in body) {
+      if (typeof body.auto_share !== 'boolean') return { error: 'auto_share must be true or false.' };
+      next.auto_share = body.auto_share;
+    }
+    if ('category' in body) {
+      const category = discovery.normalizeStoredCategory(body.category);
+      if (category === undefined) return { error: 'Unknown category.' };
+      next.category = category;
+    }
+    if ('destinations' in body) {
+      const destinations = cleanDestinations(body.destinations, next.destinations);
+      if (!destinations) return { error: 'destinations must include feed, community or media.' };
+      next.destinations = destinations;
+    }
+    const capability = discovery.socialCapabilities(next);
+    next.sync_mode = capability.mode;
+    next.status = next.profile_url || next.handle || next.external_id
+      ? 'linked'
+      : (platform === 'facebook' ? 'needs_url' : 'needs_link');
+    if ((platform === 'spotify' || platform === 'amazon-music') && !next.profile_url && !next.external_id) {
+      next.status = 'needs_link';
+    }
+    if (platform === 'facebook' && !next.profile_url && !next.external_id) next.status = 'needs_url';
+    return { account: next };
+  }
+  app.get('/api/founder/taste', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const { profile } = await founderTasteProfile();
+    res.json({ ok: true, taste: publicTaste(profile) });
+  }));
+  app.put('/api/founder/taste', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const body = req.body || {};
+    const allowed = ['enabled', 'strength', 'boost_categories', 'boost_sources',
+      'boost_keywords', 'boost_languages', 'muted_categories',
+      'muted_sources', 'muted_keywords'];
+    const patch = {};
+    for (const key of allowed) if (key in body) patch[key] = body[key];
+    if (!Object.keys(patch).length) return res.status(400).json({ error: 'No taste settings provided.' });
+    if (founderContentBlocked(JSON.stringify(patch))) {
+      return res.status(422).json({ error: 'This does not fit the platform content rule.' });
+    }
+    await saveTasteSettings(patch);
+    const { profile } = await founderTasteProfile();
+    res.json({ ok: true, taste: publicTaste(profile) });
+  }));
+  app.post('/api/founder/taste/reset', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const clearBoosts = Boolean(req.body && req.body.clear_boosts);
+    await saveTasteSettings({
+      reset_at: new Date().toISOString(),
+      ...(clearBoosts ? {
+        boost_categories: {}, boost_sources: {}, boost_keywords: {},
+        boost_languages: {}, muted_categories: [], muted_sources: [],
+        muted_keywords: [],
+      } : {}),
+    });
+    const { profile } = await founderTasteProfile();
+    res.json({ ok: true, taste: publicTaste(profile) });
+  }));
+  app.get('/api/founder/socials', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    res.json({ ok: true, accounts: await seededSocialAccounts() });
+  }));
+  app.put('/api/founder/socials/:platform', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const platform = cleanText(req.params.platform).toLowerCase();
+    await seededSocialAccounts();
+    const current = await db.getFounderSocialAccount(platform);
+    if (!current) return res.status(404).json({ error: 'Unknown social platform.' });
+    const normalized = normalizeSocialAccount(platform, current, req.body || {});
+    if (normalized.error) return res.status(400).json({ error: normalized.error });
+    if (founderContentBlocked(JSON.stringify(normalized.account))) {
+      return res.status(422).json({ error: 'This does not fit the platform content rule.' });
+    }
+    const account = await db.upsertFounderSocialAccount(normalized.account);
+    res.json({ ok: true, account: decorateSocialAccount(account) });
+  }));
+  app.post('/api/founder/socials/sync-all', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    await seededSocialAccounts();
+    const result = await discovery.syncFounderSocials(db, {
+      autoOnly: req.body && req.body.auto_only !== false,
+      limit: req.body && req.body.limit,
+      userId: req.user.id,
+    });
+    res.json({ ok: true, ...result, accounts: await seededSocialAccounts() });
+  }));
+  app.post('/api/founder/socials/:platform/sync', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const platform = cleanText(req.params.platform).toLowerCase();
+    await seededSocialAccounts();
+    const account = await db.getFounderSocialAccount(platform);
+    if (!account) return res.status(404).json({ error: 'Unknown social platform.' });
+    const body = req.body || {};
+    const links = Array.isArray(body.links) ? body.links.map((x) => cleanText(x)).filter(Boolean).slice(0, 20)
+      : body.url ? [cleanText(body.url)] : [];
+    const result = await discovery.syncFounderSocialAccount(db, account, {
+      links, limit: body.limit, userId: req.user.id,
+      title: optionalText(body.title, 200), category: body.category,
+    });
+    const updated = await db.getFounderSocialAccount(platform);
+    res.json({ ok: true, result, account: decorateSocialAccount(updated) });
+  }));
+
   app.post('/api/founder/publish', wrap(async (req, res) => {
     if (!requireFounderSession(req, res)) return;
     const body = req.body || {};
@@ -2435,8 +2641,8 @@ function createApp(db, options = {}) {
 
     // Help / explain platform
     if (/\b(help|aide|what can you do|que peux|explain|explique|commands|commandes)\b/.test(t)) {
-      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; answer with real analytics (invite clicks, members, top posts, recent activity, discovery status). Example: "Publish this documentary: https://youtube.com/…"',
-        'Je suis ChristMind, ton constructeur dans le Studio du Fondateur. Je peux : publier un lien/texte (post, reel, documentaire, film, podcast, musique, blog, verset, annonce) ; épingler/mettre à la une/modifier/supprimer ; changer bienvenue, à propos, annonce et titres ; changer le design (couleur rouge/bleu/violet/vert, sombre/clair, taille des icônes, densité) ; régler l’algorithme (cadence Fil/Médias, catégories, Spotify, ajouter une source YouTube, lancer la découverte) ; ajouter une église ; statistiques et invitations.', 'help');
+      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; answer with real analytics; show/reset/boost what the algorithm learned from your Likes/comments; show/sync your linked YouTube/Instagram/TikTok/Facebook/Spotify/Amazon Music and turn auto-share on/off. Example: "Publish this documentary: https://youtube.com/…"',
+        'Je suis ChristMind, ton constructeur dans le Studio du Fondateur. Je peux : publier un lien/texte (post, reel, documentaire, film, podcast, musique, blog, verset, annonce) ; épingler/mettre à la une/modifier/supprimer ; changer bienvenue, à propos, annonce et titres ; changer le design (couleur rouge/bleu/violet/vert, sombre/clair, taille des icônes, densité) ; régler l’algorithme (cadence Fil/Médias, catégories, Spotify, ajouter une source YouTube, lancer la découverte) ; ajouter une église ; statistiques et invitations ; montrer/réinitialiser ce que l’algorithme a appris de tes J’aime/commentaires ; montrer/synchroniser tes réseaux liés.', 'help');
     }
     // Greeting / thanks — direct, warm, then useful next steps.
     if (/^(hi|hello|hey|bonjour|salut|peace|shalom)\b/.test(t) && t.length < 40) {
@@ -2446,6 +2652,101 @@ function createApp(db, options = {}) {
     if (/\b(thank|thanks|merci)\b/.test(t) && t.length < 60) {
       return say('You are welcome, Endel. Thank God. What shall we build next?',
         'Avec plaisir, Endel. Merci à Dieu. Que construisons-nous ensuite ?', 'chat');
+    }
+
+    // Founder taste + linked socials (Endel, 2026-12-19).
+    const socialPlatformHit = [
+      ['youtube', /\byoutube\b/], ['instagram', /\binstagram\b/],
+      ['tiktok', /\btiktok\b/], ['facebook', /\bfacebook\b/],
+      ['spotify', /\bspotify\b/], ['amazon-music', /amazon( music)?/],
+    ].find(([, re]) => re.test(t));
+    if (/(taste|learned|learning|learn more|gout|appris|apprentissage|apprends)/.test(t) ||
+        /(what.*(like|comment)|mes j aime|mes likes|from my likes)/.test(t)) {
+      if (/(reset|reinitialise|efface|clear)/.test(t)) {
+        await saveTasteSettings({ reset_at: new Date().toISOString() });
+        return say('Taste learning reset. Your Likes and comments stay, but the algorithm will learn again from new ones.',
+          'Apprentissage du goût réinitialisé. Tes J’aime et commentaires restent, l’algorithme réapprendra des nouveaux.', 'taste_reset');
+      }
+      if (/(off|stop|desactive|arrete)/.test(t)) {
+        await saveTasteSettings({ enabled: false });
+        return say('Taste learning is off. Discovery returns to newest/category rotation.',
+          'Apprentissage du goût arrêté.', 'taste_off');
+      }
+      if (/(on|active|enable)/.test(t) && !/(what|show|montre|learned|appris)/.test(t)) {
+        await saveTasteSettings({ enabled: true });
+        return say('Taste learning is on. Like, Amen, Save and comment — I will share more like those.',
+          'Apprentissage du goût activé. Aime, Amen, enregistre et commente — je partagerai plus de ce genre.', 'taste_on');
+      }
+      const strengthHit = t.match(/strength\s*(\d+(?:\.\d+)?)|force\s*(\d+(?:\.\d+)?)/);
+      if (strengthHit) {
+        const strength = Math.max(0, Math.min(3, Number(strengthHit[1] || strengthHit[2])));
+        await saveTasteSettings({ strength, enabled: strength > 0 });
+        return say(`Taste strength is now ${strength}.`, `Force du goût : ${strength}.`, 'taste_strength');
+      }
+      const catWords2 = { faith: 'faith', foi: 'faith', encouragement: 'encouragement', prophetic: 'prophetic', prophetique: 'prophetic', worship: 'worship', louange: 'worship', podcast: 'podcast', movies: 'movies', films: 'movies', documentaries: 'documentaries', documentaires: 'documentaries' };
+      const boostCat = Object.keys(catWords2).find((w) => new RegExp(`\\b${w}\\b`).test(t));
+      if (/(more|plus|boost|learn|apprends)/.test(t) && (boostCat || quoted)) {
+        const { profile } = await founderTasteProfile();
+        if (boostCat) {
+          const boosts = { ...(profile.settings.boost_categories || {}) };
+          boosts[catWords2[boostCat]] = Math.min(3, Number(boosts[catWords2[boostCat]] || 0) + 1);
+          await saveTasteSettings({ boost_categories: boosts, enabled: true });
+          return say(`I will share more ${catWords2[boostCat]} content.`, `Je partagerai plus de contenu ${catWords2[boostCat]}.`, 'taste_boost');
+        }
+        const boosts = { ...(profile.settings.boost_keywords || {}) };
+        boosts[quoted.toLowerCase()] = Math.min(3, Number(boosts[quoted.toLowerCase()] || 0) + 1);
+        await saveTasteSettings({ boost_keywords: boosts, enabled: true });
+        return say(`I will share more content about “${quoted}”.`, `Je partagerai plus de contenu sur « ${quoted} ».`, 'taste_boost');
+      }
+      const { profile } = await founderTasteProfile();
+      const names = (list) => list.length ? list.map((x) => x.name).join(', ') : 'not learned yet';
+      return say(
+        `What I learned from you: ${profile.totals.likes} Likes, ${profile.totals.amens} Amens, ${profile.totals.saves} Saves and ${profile.totals.comments} comments on ${profile.totals.posts} posts. Taste learning is ${profile.enabled ? 'on' : 'off'}, strength ${profile.strength}. Top categories: ${names(profile.top_categories.slice(0, 4))}. Top sources: ${names(profile.top_sources.slice(0, 4))}. Keywords: ${names(profile.top_keywords.slice(0, 8))}. Languages: ${names(profile.top_languages)}. I boost similar discovery, while the content rule and caps still win. Say “learn more worship”, “reset my taste”, or open Studio → Taste.`,
+        `Ce que j’ai appris de toi : ${profile.totals.likes} J’aime, ${profile.totals.amens} Amens, ${profile.totals.saves} enregistrements et ${profile.totals.comments} commentaires sur ${profile.totals.posts} publications. Apprentissage ${profile.enabled ? 'activé' : 'arrêté'}, force ${profile.strength}. Catégories : ${names(profile.top_categories.slice(0, 4))}. Sources : ${names(profile.top_sources.slice(0, 4))}. Mots-clés : ${names(profile.top_keywords.slice(0, 8))}. Langues : ${names(profile.top_languages)}.`,
+        'taste', { taste: publicTaste(profile) });
+    }
+    if (/(social|reseaux|accounts|comptes|youtube|instagram|tiktok|facebook|spotify|amazon)/.test(t) &&
+        /(show|list|sync|synchronise|share|partage|auto|connect|link|montre|mes|my)/.test(t)) {
+      const accounts = await seededSocialAccounts();
+      if (url && socialPlatformHit && /(share|partage|sync|synchronise|publish|publie)/.test(t)) {
+        const account = await db.getFounderSocialAccount(socialPlatformHit[0]);
+        const result = await discovery.syncFounderSocialAccount(db, account, {
+          links: [url], userId: req.user.id,
+        });
+        return say(result.added
+          ? `Shared your ${socialPlatformHit[0]} content on JESUS.`
+          : `I did not share it: ${result.error || 'it is already on JESUS (dedupe).'}`,
+          result.added ? `Ton contenu ${socialPlatformHit[0]} est partagé sur JESUS.` : `Non partagé : ${result.error || 'déjà sur JESUS.'}`,
+          'social_share', { result });
+      }
+      if (socialPlatformHit && /auto/.test(t) && /(on|off|active|desactive|arrete)/.test(t)) {
+        const account = await db.getFounderSocialAccount(socialPlatformHit[0]);
+        const auto = !/(off|desactive|arrete)/.test(t);
+        const normalized = normalizeSocialAccount(socialPlatformHit[0], account, { auto_share: auto });
+        const updated = await db.upsertFounderSocialAccount(normalized.account);
+        const decorated = decorateSocialAccount(updated);
+        return say(`${socialPlatformHit[0]} auto-share is ${auto ? 'on' : 'off'}. ${decorated.capability.note}`,
+          `Partage automatique ${socialPlatformHit[0]} ${auto ? 'activé' : 'arrêté'}.`, 'social_auto', { account: decorated });
+      }
+      if (/(sync|synchronise)/.test(t)) {
+        if (socialPlatformHit) {
+          const account = await db.getFounderSocialAccount(socialPlatformHit[0]);
+          const result = await discovery.syncFounderSocialAccount(db, account, { userId: req.user.id });
+          return say(result.needs_setup
+            ? `${socialPlatformHit[0]} is linked, but auto-sync needs setup: ${result.note} You can paste your own content link in Studio → Socials and Share now.`
+            : `${socialPlatformHit[0]} sync done: ${result.added} new shared, ${result.skipped} skipped/deduped${result.error ? `, error: ${result.error}` : ''}.`,
+            result.needs_setup ? `${socialPlatformHit[0]} est lié, mais la synchronisation automatique demande une configuration : ${result.note}` : `Synchronisation ${socialPlatformHit[0]} terminée : ${result.added} nouveaux partagés.`,
+            'social_sync', { result });
+        }
+        const result = await discovery.syncFounderSocials(db, { autoOnly: true, userId: req.user.id });
+        return say(`Social auto-sync done: ${result.added} new shared, ${result.skipped} skipped/deduped. Manual platforms still need a pasted content link or official API setup.`,
+          `Synchronisation sociale terminée : ${result.added} nouveaux partagés.`, 'social_sync', result);
+      }
+      const lines = accounts.map((a) =>
+        `• ${a.platform}: ${a.handle || a.display_name || 'not linked yet'} — auto-share ${a.auto_share ? 'on' : 'off'}, ${a.capability.auto_sync ? 'auto-sync ready' : 'manual share'}, shared ${a.shared_count}${a.last_synced_at ? `, last sync ${a.last_synced_at}` : ''}`);
+      return say(`Your linked socials:\n${lines.join('\n')}\nOpen Studio → Socials to connect handles/URLs, turn auto-share on/off, sync now, or paste your own content link and Share now.`,
+        `Tes réseaux liés :\n${lines.join('\n')}\nOuvre Studio → Réseaux pour connecter, synchroniser ou partager un lien.`,
+        'socials', { accounts });
     }
     // Analytics — real numbers, direct answers (Endel, 2026-12-19).
     // Questions about people/clicks/members/activity/top/recent/

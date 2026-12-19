@@ -307,6 +307,30 @@ const DDL = {
        created_at TEXT NOT NULL,
        UNIQUE (user_id, post_key, kind)
      )`,
+    // Founder social accounts (2026-12-19): Endel links his own
+    // YouTube/Instagram/TikTok/Facebook/Spotify/Amazon Music.
+    // No passwords/tokens are stored here; official API tokens, if
+    // configured later, live only in Railway variables.
+    `CREATE TABLE IF NOT EXISTS founder_social_accounts (
+       id SERIAL PRIMARY KEY,
+       platform TEXT NOT NULL UNIQUE,
+       handle TEXT,
+       display_name TEXT,
+       profile_url TEXT,
+       external_id TEXT,
+       account_kind TEXT,
+       sync_mode TEXT NOT NULL DEFAULT 'manual',
+       auto_share INTEGER NOT NULL DEFAULT 0,
+       category TEXT,
+       destinations TEXT NOT NULL DEFAULT 'feed,community,media',
+       status TEXT NOT NULL DEFAULT 'linked',
+       last_synced_at TEXT,
+       last_error TEXT,
+       last_result TEXT,
+       shared_count INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -510,6 +534,30 @@ const DDL = {
        created_at TEXT NOT NULL,
        UNIQUE (user_id, post_key, kind)
      )`,
+    // Founder social accounts (2026-12-19): Endel links his own
+    // YouTube/Instagram/TikTok/Facebook/Spotify/Amazon Music.
+    // No passwords/tokens are stored here; official API tokens, if
+    // configured later, live only in Railway variables.
+    `CREATE TABLE IF NOT EXISTS founder_social_accounts (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       platform TEXT NOT NULL UNIQUE,
+       handle TEXT,
+       display_name TEXT,
+       profile_url TEXT,
+       external_id TEXT,
+       account_kind TEXT,
+       sync_mode TEXT NOT NULL DEFAULT 'manual',
+       auto_share INTEGER NOT NULL DEFAULT 0,
+       category TEXT,
+       destinations TEXT NOT NULL DEFAULT 'feed,community,media',
+       status TEXT NOT NULL DEFAULT 'linked',
+       last_synced_at TEXT,
+       last_error TEXT,
+       last_result TEXT,
+       shared_count INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`,
   ],
 };
 
@@ -559,6 +607,7 @@ function buildAdapter(kind, query, runDdl) {
         `CREATE INDEX IF NOT EXISTS idx_posts_user_id ON posts (user_id)`,
         `CREATE INDEX IF NOT EXISTS idx_user_reactions_user_id ON user_reactions (user_id)`,
         `CREATE INDEX IF NOT EXISTS idx_invites_inviter_user_id ON invites (inviter_user_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_founder_social_platform ON founder_social_accounts (platform)`,
         // One participant row per account per conversation (guest
         // rows have user_id NULL and are exempt).
         `CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_conversation_user
@@ -1244,14 +1293,20 @@ function buildAdapter(kind, query, runDdl) {
     async createDiscoveryPost(item) {
       const post = await this.createPost({
         author_name: item.author_name,
+        user_id: item.user_id || null,
+        title: item.title_text || null,
+        kind: item.kind || 'post',
         text: item.title,
         image_url: item.image_url || null,
         image_data: null,
         media_url: item.url,
         media_platform: item.platform,
-        source: 'discovery',
+        source: item.source || 'discovery',
         source_id: item.source_id || null,
         category: item.category || null,
+        pinned: Boolean(item.pinned),
+        featured: Boolean(item.featured),
+        destinations: item.destinations || undefined,
       });
       await query(
         `INSERT INTO discovery_items
@@ -1822,6 +1877,141 @@ function buildAdapter(kind, query, runDdl) {
           registrations: Number(r.registrations || 0),
         })),
       };
+    },
+
+
+    // ---- Founder taste + social accounts (2026-12-19) ----
+    async getPostById(id) {
+      const rows = await query(
+        `SELECT p.id, p.author_name, p.user_id, p.title, p.kind, p.text,
+                p.image_url, p.media_url, p.media_platform, p.source,
+                p.source_id, p.category, p.pinned, p.featured,
+                p.destinations, p.created_at,
+                ds.handle AS source_handle, ds.name AS source_name,
+                ds.platform AS source_platform, ds.trust AS source_trust
+           FROM posts p
+           LEFT JOIN discovery_sources ds ON ds.id = p.source_id
+          WHERE p.id = ?`, [id]);
+      return rows[0] || null;
+    },
+    // Signals are derived live from Endel's own account reactions
+    // and comments, so unliking or deleting a comment relearns the
+    // profile automatically. Only post-N keys can join to posts;
+    // static verse/blog keys are counted in totals by the caller.
+    async founderTasteSignals(founderEmail) {
+      const users = await query(
+        `SELECT id, email, display_name, role FROM users
+          WHERE role = 'founder' OR lower(email) = lower(?)
+          ORDER BY CASE WHEN lower(email) = lower(?) THEN 0 ELSE 1 END, id ASC LIMIT 1`,
+        [founderEmail || '', founderEmail || '']);
+      const founder = users[0] || null;
+      if (!founder) return { founder: null, reactions: [], comments: [] };
+      const reactions = await query(
+        `SELECT ur.post_key, ur.kind, ur.created_at,
+                p.id AS post_id, p.author_name, p.title, p.text,
+                p.media_url, p.media_platform, p.source, p.source_id,
+                p.category, ds.handle AS source_handle,
+                ds.name AS source_name, ds.platform AS source_platform,
+                ds.trust AS source_trust
+           FROM user_reactions ur
+           LEFT JOIN posts p
+             ON ur.post_key = 'post-' || CAST(p.id AS TEXT)
+           LEFT JOIN discovery_sources ds ON ds.id = p.source_id
+          WHERE ur.user_id = ?
+          ORDER BY ur.created_at DESC, ur.id DESC LIMIT 1000`, [founder.id]);
+      const comments = await query(
+        `SELECT c.id, c.post_key, c.text AS comment_text, c.created_at,
+                p.id AS post_id, p.author_name, p.title, p.text,
+                p.media_url, p.media_platform, p.source, p.source_id,
+                p.category, ds.handle AS source_handle,
+                ds.name AS source_name, ds.platform AS source_platform,
+                ds.trust AS source_trust
+           FROM post_comments c
+           LEFT JOIN posts p
+             ON c.post_key = 'post-' || CAST(p.id AS TEXT)
+           LEFT JOIN discovery_sources ds ON ds.id = p.source_id
+          WHERE c.user_id = ?
+          ORDER BY c.created_at DESC, c.id DESC LIMIT 1000`, [founder.id]);
+      return {
+        founder: { id: founder.id, display_name: founder.display_name },
+        reactions, comments,
+      };
+    },
+    async seedFounderSocialAccounts(seeds) {
+      for (const a of seeds || []) {
+        await query(
+          `INSERT INTO founder_social_accounts
+             (platform, handle, display_name, profile_url, external_id,
+              account_kind, sync_mode, auto_share, category, destinations,
+              status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (platform) DO NOTHING`,
+          [a.platform, a.handle || null, a.display_name || null,
+           a.profile_url || null, a.external_id || null,
+           a.account_kind || null, a.sync_mode || 'manual',
+           a.auto_share ? 1 : 0, a.category || null,
+           Array.isArray(a.destinations) ? a.destinations.join(',') : (a.destinations || 'feed,community,media'),
+           a.status || 'linked', nowIso(), nowIso()]);
+      }
+      return this.listFounderSocialAccounts();
+    },
+    async listFounderSocialAccounts() {
+      const rows = await query(
+        `SELECT * FROM founder_social_accounts ORDER BY id ASC`);
+      return rows.map((r) => ({
+        ...r,
+        auto_share: Boolean(Number(r.auto_share || 0)),
+        shared_count: Number(r.shared_count || 0),
+        destinations: String(r.destinations || 'feed,community,media').split(',').filter(Boolean),
+        last_result: r.last_result ? JSON.parse(r.last_result) : null,
+      }));
+    },
+    async getFounderSocialAccount(platform) {
+      const rows = await this.listFounderSocialAccounts();
+      return rows.find((r) => r.platform === platform) || null;
+    },
+    async upsertFounderSocialAccount(a) {
+      await query(
+        `INSERT INTO founder_social_accounts
+           (platform, handle, display_name, profile_url, external_id,
+            account_kind, sync_mode, auto_share, category, destinations,
+            status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (platform) DO UPDATE SET
+           handle = excluded.handle,
+           display_name = excluded.display_name,
+           profile_url = excluded.profile_url,
+           external_id = excluded.external_id,
+           account_kind = excluded.account_kind,
+           sync_mode = excluded.sync_mode,
+           auto_share = excluded.auto_share,
+           category = excluded.category,
+           destinations = excluded.destinations,
+           status = excluded.status,
+           updated_at = excluded.updated_at`,
+        [a.platform, a.handle || null, a.display_name || null,
+         a.profile_url || null, a.external_id || null,
+         a.account_kind || null, a.sync_mode || 'manual',
+         a.auto_share ? 1 : 0, a.category || null,
+         Array.isArray(a.destinations) ? a.destinations.join(',') : (a.destinations || 'feed,community,media'),
+         a.status || 'linked', nowIso(), nowIso()]);
+      return this.getFounderSocialAccount(a.platform);
+    },
+    async recordFounderSocialSync(platform, result) {
+      const current = await this.getFounderSocialAccount(platform);
+      if (!current) return null;
+      const shared = Number(result && result.added || 0);
+      await query(
+        `UPDATE founder_social_accounts
+            SET last_synced_at = ?, last_error = ?, last_result = ?,
+                shared_count = COALESCE(shared_count, 0) + ?,
+                status = ?, updated_at = ?
+          WHERE platform = ?`,
+        [nowIso(), result && result.error ? String(result.error).slice(0, 500) : null,
+         JSON.stringify(result || {}).slice(0, 4000), shared,
+         result && result.status ? result.status : current.status,
+         nowIso(), platform]);
+      return this.getFounderSocialAccount(platform);
     },
 
     // ---- Site settings (Founder Studio page texts) ----

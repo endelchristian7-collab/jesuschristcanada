@@ -372,3 +372,22 @@ Delete a post / prayer request / church:
 curl -X DELETE https://api.jesuschristcanada.com/api/admin/community/123 \
   -H "x-admin-key: $ADMIN_KEY"
 ```
+
+## Founder taste + linked socials
+
+`GET/PUT /api/founder/taste` and `POST /api/founder/taste/reset`
+(founder login only) expose what discovery learned from the
+founder's Likes/Amens/Saves/comments: categories, sources,
+keywords and languages, with strength, boosts, mutes and reset.
+Discovery scoring boosts similar candidates while caps, category
+diversity and the content rule still win.
+
+`GET /api/founder/socials`, `PUT /api/founder/socials/:platform`,
+`POST /api/founder/socials/:platform/sync` and
+`POST /api/founder/socials/sync-all` link YouTube, Instagram,
+TikTok, Facebook, Spotify and Amazon Music. YouTube auto-syncs by
+public RSS. Manual Share now validates/dedupes his own content
+links on every platform. Spotify/Meta/TikTok official API
+auto-sync activates only with the Railway variables in
+`.env.example`; Amazon Music is link-only. No passwords or tokens
+are stored in the database or browser.

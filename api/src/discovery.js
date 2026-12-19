@@ -648,8 +648,12 @@ function spotifyEmbedUrl(item) {
  * skipped forever; the curated pool is trusted worship, so song
  * titles without a keyword (e.g. "Holy Forever") still pass.
  */
-async function nextSpotifyPoolItem(db, pool = SPOTIFY_POOL) {
-  for (const item of pool) {
+async function nextSpotifyPoolItem(db, pool = SPOTIFY_POOL, tasteProfile = null) {
+  const ordered = tasteProfile && tasteProfile.enabled
+    ? [...pool].map((item, index) => ({ item, index, score: scoreTasteCandidate(tasteProfile, { entry: { title: item.title, author: item.author_name }, source: { handle: item.author_name, name: item.author_name, platform: 'spotify' }, category: item.category }) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index).map((x) => x.item)
+    : pool;
+  for (const item of ordered) {
     if (isBlockedContent({ title: item.title, author_name: item.author_name })) continue;
     if (await db.findDiscoveryItem('spotify', `${item.type}:${item.id}`)) continue;
     if (await db.findPostByMediaUrl(spotifyPoolUrl(item))) continue;
@@ -677,10 +681,10 @@ async function shareSpotifyPoolItem(db, item) {
  * platform. Returns the shared items (empty when pool exhausted —
  * honest no-duplicate behaviour; Music keeps everything shared).
  */
-async function rotateSpotifyPool(db, limit = 1, pool = SPOTIFY_POOL) {
+async function rotateSpotifyPool(db, limit = 1, pool = SPOTIFY_POOL, tasteProfile = null) {
   const shared = [];
   while (shared.length < limit) {
-    const item = await nextSpotifyPoolItem(db, pool);
+    const item = await nextSpotifyPoolItem(db, pool, tasteProfile);
     if (!item) break;
     await shareSpotifyPoolItem(db, item);
     shared.push(item);
@@ -721,7 +725,15 @@ function rotateSources(sources, rotationIndex = 0, windowSize = MEDIA_SOURCE_WIN
  * fills any remaining slots newest-first).
  */
 function selectCandidates(candidates, capTotal) {
+  const newest = Math.max(0, ...candidates.map((c) => Date.parse(c.entry.published_at || '') || 0));
+  const rank = (c) => {
+    const published = Date.parse(c.entry.published_at || '') || 0;
+    const ageDays = newest && published ? Math.max(0, (newest - published) / 86400000) : 30;
+    const recency = Math.max(0, 2 - ageDays / 15);
+    return Number(c.taste_score || 0) + recency + (c.source && c.source.trust === 'owner' ? 0.75 : 0);
+  };
   const sorted = [...candidates].sort((a, b) =>
+    rank(b) - rank(a) ||
     String(b.entry.published_at || '').localeCompare(String(a.entry.published_at || ''))
   );
   const picked = [];
@@ -773,6 +785,13 @@ async function runDiscoveryInner(db, options, mode) {
   const capPerSource = options.capPerSource ?? preset.capPerSource;
   const capTotal = options.capTotal ?? preset.capTotal;
   const algorithm = options.algorithm || (db.getSettings ? ((await db.getSettings().catch(() => ({}))).algorithm || {}) : {});
+  let tasteProfile = options.tasteProfile || null;
+  if (!tasteProfile && db.founderTasteSignals) {
+    const signals = await db.founderTasteSignals(
+      options.founderEmail || process.env.FOUNDER_EMAIL || 'endelchristian7@gmail.com'
+    ).catch(() => null);
+    if (signals) tasteProfile = buildFounderTaste(signals, algorithm.taste || {}, options.now);
+  }
   const disabledCategories = new Set(Array.isArray(algorithm.disabled_categories) ? algorithm.disabled_categories : []);
   let allowedCategories = options.categories ?? preset.categories;
   if (disabledCategories.size) {
@@ -789,7 +808,7 @@ async function runDiscoveryInner(db, options, mode) {
   const spotifyPerRun = algorithm.spotify_enabled === false ? 0
     : Math.max(0, options.spotifyPerRun ?? preset.spotifyPerRun ?? 0);
   const spotifyNext = spotifyPerRun > 0 && capTotal > 0
-    ? await nextSpotifyPoolItem(db).catch(() => null)
+    ? await nextSpotifyPoolItem(db, SPOTIFY_POOL, tasteProfile).catch(() => null)
     : null;
   const spotifySlots = spotifyNext ? Math.min(spotifyPerRun, capTotal) : 0;
   const youtubeCap = Math.max(0, capTotal - spotifySlots);
@@ -814,6 +833,14 @@ async function runDiscoveryInner(db, options, mode) {
     spotify_pool_total: SPOTIFY_POOL.length,
     spotify_pool_exhausted: spotifyPerRun > 0 && !spotifyNext,
     purged: purge.purged, purged_titles: purge.titles, errors: [],
+    taste: tasteProfile ? {
+      enabled: tasteProfile.enabled, strength: tasteProfile.strength,
+      signals: tasteProfile.totals.signals,
+      top_categories: tasteProfile.top_categories.slice(0, 3),
+      top_sources: tasteProfile.top_sources.slice(0, 3),
+      top_keywords: tasteProfile.top_keywords.slice(0, 5),
+      top_languages: tasteProfile.top_languages.slice(0, 3),
+    } : null,
   };
 
   const candidates = [];
@@ -858,9 +885,11 @@ async function runDiscoveryInner(db, options, mode) {
         }
         candidateKeys.add(entry.external_id);
         candidateKeys.add(entry.url);
-        candidates.push({ entry, source, category: entryCategory });
+        const candidate = { entry, source, category: entryCategory };
+        candidate.taste_score = tasteProfile ? scoreTasteCandidate(tasteProfile, candidate) : 0;
+        candidates.push(candidate);
         taken += 1;
-        if (taken >= capPerSource) break;
+        if (taken >= Math.max(capPerSource, 8)) break;
       }
       await db.recordDiscoveryRun(source.id, null);
     } catch (err) {
@@ -870,7 +899,17 @@ async function runDiscoveryInner(db, options, mode) {
   }
   // Newest first with category diversity, capped; insert oldest
   // first so the newest discovered video lands on top of the Feed.
-  for (const { entry, source, category } of selectCandidates(candidates, youtubeCap).reverse()) {
+  const perSource = [];
+  const bySource = new Map();
+  for (const candidate of candidates) {
+    const key = candidate.source.id || candidate.source.handle;
+    if (!bySource.has(key)) bySource.set(key, []);
+    bySource.get(key).push(candidate);
+  }
+  for (const group of bySource.values()) {
+    perSource.push(...selectCandidates(group, capPerSource));
+  }
+  for (const { entry, source, category } of selectCandidates(perSource, youtubeCap).reverse()) {
     await db.createDiscoveryPost({
       platform: 'youtube',
       external_id: entry.external_id,
@@ -887,7 +926,7 @@ async function runDiscoveryInner(db, options, mode) {
   // Spotify rotation last, so the song/playlist lands on top of the
   // Feed/Media for this run. Counts inside capTotal (see RUN_MODES).
   if (spotifySlots > 0) {
-    const shared = await rotateSpotifyPool(db, spotifySlots).catch(() => []);
+    const shared = await rotateSpotifyPool(db, spotifySlots, SPOTIFY_POOL, tasteProfile).catch(() => []);
     summary.spotify_items = shared.map((item) => ({
       type: item.type, id: item.id, title: item.title,
       author_name: item.author_name, category: item.category,
@@ -925,7 +964,11 @@ function startDiscoveryScheduler(db, options = {}) {
     running = true;
     return Promise.resolve()
       .then(() => run(mode))
-      .then((summary) => {
+      .then(async (summary) => {
+        if (summary && !summary.already_running && options.syncSocials !== false && db.listFounderSocialAccounts) {
+          const social = await syncFounderSocials(db, { autoOnly: true, limit: mode === 'feed' ? 2 : 1 }).catch(() => null);
+          if (social && social.added) log(`Founder social sync: ${social.added} shared`);
+        }
         if (summary && !summary.already_running) {
           log(
             `Discovery ${mode} run: ${summary.added} added, ${summary.skipped} skipped, ` +
@@ -1136,6 +1179,367 @@ async function validateSocialLink(link, options = {}) {
   return base;
 }
 
+
+// ---- Founder taste learning (Endel, 2026-12-19) ----
+// The algorithm learns from what Endel himself Likes / Amens /
+// Saves / comments on. Signals are read live from his account, so
+// removing a Like or deleting a comment relearns the profile.
+// Manual boosts/mutes and reset live in settings.algorithm.taste.
+const TASTE_STOPWORDS = new Set(('the and for with this that from your you are was were will would can could should have has had not but all any our out who whom what when where which while into over under more most other some such only own same than too very just about after before between through during each few both doing done because until per via www com https http youtube video videos watch live official channel ministry ministries church jesus christ god lord bible faith prayer worship praise gospel christian christians amen hallelujah glory holy spirit le la les des une un du de au aux et en dans pour avec sur qui que est sont pas plus par ce cette ces il elle nous vous ils elles mon ma mes ton ta tes son sa ses el los las una uno del en y o a con por para que es se su al lo como mas pero sus le ya este esta esto eu o a os as um uma do da dos das em no na nos nas por pelo pela para com sem que e se seu sua seus suas ao aos mais como mas foi ser sao').split(/\s+/));
+const LANGUAGE_WORDS = {
+  en: ['the','and','with','your','you','for','this','that','from','heart','life','love','hope','strength','prayer','worship','song'],
+  fr: ['le','la','les','des','une','dans','pour','avec','dieu','seigneur','foi','priere','louange','amour','esperance','coeur','vie'],
+  es: ['el','la','los','las','una','para','con','dios','senor','fe','oracion','alabanza','amor','esperanza','corazon','vida'],
+  pt: ['o','a','os','as','uma','para','com','deus','senhor','fe','oracao','louvor','amor','esperanca','coracao','vida'],
+};
+function tasteTokens(text) {
+  return normalize(text).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+    .filter((w) => w.length >= 3 && !TASTE_STOPWORDS.has(w) && !/^\d+$/.test(w));
+}
+function detectTasteLanguage(text) {
+  const words = new Set(normalize(text).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean));
+  let best = null; let bestScore = 0;
+  for (const [lang, list] of Object.entries(LANGUAGE_WORDS)) {
+    const score = list.reduce((n, w) => n + (words.has(w) ? 1 : 0), 0);
+    if (score > bestScore) { best = lang; bestScore = score; }
+  }
+  return bestScore >= 2 ? best : null;
+}
+function tasteWeightMap(value) {
+  const out = {};
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const key = normalize(item).trim();
+      if (key) out[key] = 1;
+    }
+  } else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      const key = normalize(k).trim();
+      const n = Number(v);
+      if (key && Number.isFinite(n)) out[key] = Math.max(-3, Math.min(3, n));
+    }
+  }
+  return out;
+}
+function normalizeTasteSettings(raw = {}) {
+  const strength = Number(raw.strength);
+  return {
+    enabled: raw.enabled !== false,
+    strength: Number.isFinite(strength) ? Math.max(0, Math.min(3, strength)) : 1,
+    reset_at: raw.reset_at || null,
+    boost_categories: tasteWeightMap(raw.boost_categories),
+    boost_sources: tasteWeightMap(raw.boost_sources),
+    boost_keywords: tasteWeightMap(raw.boost_keywords),
+    boost_languages: tasteWeightMap(raw.boost_languages),
+    muted_categories: Object.keys(tasteWeightMap(raw.muted_categories)),
+    muted_sources: Object.keys(tasteWeightMap(raw.muted_sources)),
+    muted_keywords: Object.keys(tasteWeightMap(raw.muted_keywords)),
+  };
+}
+function buildFounderTaste(signals = {}, rawSettings = {}, now = Date.now()) {
+  const settings = normalizeTasteSettings(rawSettings);
+  const resetAt = settings.reset_at ? Date.parse(settings.reset_at) || 0 : 0;
+  const maps = { categories: {}, sources: {}, platforms: {}, keywords: {}, languages: {} };
+  const totals = { likes: 0, amens: 0, saves: 0, comments: 0, signals: 0, posts: 0 };
+  const seenPosts = new Set();
+  const add = (map, key, weight) => {
+    const k = normalize(key).trim();
+    if (k) maps[map][k] = (maps[map][k] || 0) + weight;
+  };
+  const learn = (row, baseWeight, extraText = '') => {
+    if (!row || !row.post_id) return;
+    const created = Date.parse(row.created_at || '') || now;
+    if (resetAt && created <= resetAt) return;
+    const ageDays = Math.max(0, (now - created) / 86400000);
+    const weight = baseWeight * Math.pow(0.5, ageDays / 45);
+    totals.signals += 1;
+    seenPosts.add(row.post_id);
+    if (row.category) add('categories', row.category, weight);
+    const source = row.source_handle || row.author_name || row.source_name;
+    if (source) add('sources', source, weight);
+    if (row.author_name) add('sources', row.author_name, weight * 0.7);
+    const platform = row.media_platform || row.source_platform;
+    if (platform) add('platforms', platform, weight * 0.6);
+    const text = `${row.title || ''} ${row.text || ''} ${extraText || ''}`;
+    const lang = detectTasteLanguage(text);
+    if (lang) add('languages', lang, weight);
+    for (const token of new Set(tasteTokens(text)).values()) add('keywords', token, weight * 0.45);
+  };
+  for (const row of signals.reactions || []) {
+    if (row.kind === 'like') totals.likes += 1;
+    if (row.kind === 'amen') totals.amens += 1;
+    if (row.kind === 'save') totals.saves += 1;
+    learn(row, row.kind === 'save' ? 4 : row.kind === 'like' ? 3 : 2);
+  }
+  for (const row of signals.comments || []) {
+    totals.comments += 1;
+    learn(row, 2.5, row.comment_text || '');
+  }
+  totals.posts = seenPosts.size;
+  const top = (map, limit = 12) => Object.entries(map)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit).map(([name, weight]) => ({ name, weight: Math.round(weight * 100) / 100 }));
+  return {
+    enabled: settings.enabled,
+    strength: settings.strength,
+    settings,
+    founder: signals.founder || null,
+    totals,
+    maps,
+    top_categories: top(maps.categories),
+    top_sources: top(maps.sources),
+    top_platforms: top(maps.platforms),
+    top_keywords: top(maps.keywords, 20),
+    top_languages: top(maps.languages, 4),
+    updated_at: new Date(now).toISOString(),
+  };
+}
+function normalizedMapWeight(map, key) {
+  const value = map[normalize(key).trim()] || 0;
+  if (!value) return 0;
+  const max = Math.max(1, ...Object.values(map));
+  return value / max;
+}
+function scoreTasteCandidate(profile, candidate = {}) {
+  if (!profile || !profile.enabled || !profile.strength) return 0;
+  const settings = profile.settings || normalizeTasteSettings({});
+  const entry = candidate.entry || candidate;
+  const source = candidate.source || {};
+  const category = normalize(candidate.category || entry.category || '');
+  const sourceNames = [source.handle, source.name, entry.author, entry.author_name].filter(Boolean);
+  const platform = normalize(source.platform || entry.platform || entry.media_platform || '');
+  const text = `${entry.title || ''} ${entry.description || ''} ${entry.text || ''} ${sourceNames.join(' ')}`;
+  if (settings.muted_categories.includes(category)) return -100;
+  if (sourceNames.some((name) => settings.muted_sources.includes(normalize(name).trim()))) return -100;
+  const tokens = new Set(tasteTokens(text));
+  if (settings.muted_keywords.some((k) => tokens.has(k) || normalize(text).includes(k))) return -100;
+  let score = 0;
+  score += normalizedMapWeight(profile.maps.categories, category) * 3;
+  score += Math.max(0, ...sourceNames.map((name) => normalizedMapWeight(profile.maps.sources, name))) * 4;
+  score += normalizedMapWeight(profile.maps.platforms, platform) * 1.2;
+  const lang = detectTasteLanguage(text);
+  if (lang) score += normalizedMapWeight(profile.maps.languages, lang) * 1.5;
+  let keywordScore = 0;
+  for (const token of tokens) keywordScore += normalizedMapWeight(profile.maps.keywords, token);
+  score += Math.min(3, keywordScore * 0.55);
+  score += (settings.boost_categories[category] || 0) * 2;
+  score += Math.max(0, ...sourceNames.map((name) => settings.boost_sources[normalize(name).trim()] || 0)) * 2.5;
+  if (lang) score += (settings.boost_languages[lang] || 0) * 1.5;
+  for (const [keyword, weight] of Object.entries(settings.boost_keywords)) {
+    if (tokens.has(keyword) || normalize(text).includes(keyword)) score += weight;
+  }
+  return Math.round(score * profile.strength * 1000) / 1000;
+}
+
+// ---- Founder social accounts (Endel, 2026-12-19) ----
+// Lawful sync only: YouTube public RSS; Spotify public catalog with
+// server client credentials when configured; Meta/TikTok official
+// APIs only with founder-authorized tokens in Railway variables;
+// otherwise direct manual sharing of his own content links through
+// official oEmbed/pattern validation. No scraping, no passwords.
+const FOUNDER_SOCIAL_PLATFORMS = ['youtube', 'instagram', 'tiktok', 'facebook', 'spotify', 'amazon-music'];
+const FOUNDER_SOCIAL_SEEDS = [
+  { platform: 'youtube', handle: '@endel_christian', display_name: 'Endel Christian', profile_url: 'https://youtube.com/@endel_christian', external_id: 'UCbO8XtGLWwOrsy8yc5Hb1Rg', account_kind: 'channel', sync_mode: 'rss', auto_share: true, category: 'faith', status: 'linked' },
+  { platform: 'instagram', handle: '@endelchris', display_name: 'Endel Chris', profile_url: 'https://www.instagram.com/endelchris', external_id: null, account_kind: 'creator', sync_mode: 'manual', auto_share: false, category: 'faith', status: 'linked' },
+  { platform: 'tiktok', handle: '@endel.christian.a', display_name: 'Endel Christian', profile_url: 'https://www.tiktok.com/@endel.christian.a', external_id: null, account_kind: 'creator', sync_mode: 'manual', auto_share: false, category: 'faith', status: 'linked' },
+  { platform: 'facebook', handle: 'Endel Achelus', display_name: 'Endel Achelus', profile_url: null, external_id: null, account_kind: 'profile_or_page', sync_mode: 'manual', auto_share: false, category: 'faith', status: 'needs_url' },
+  { platform: 'spotify', handle: null, display_name: 'Spotify', profile_url: null, external_id: null, account_kind: 'artist_or_playlist', sync_mode: 'manual', auto_share: false, category: 'worship', status: 'needs_link' },
+  { platform: 'amazon-music', handle: null, display_name: 'Amazon Music', profile_url: null, external_id: null, account_kind: 'artist_or_playlist', sync_mode: 'link_only', auto_share: false, category: 'worship', status: 'needs_link' },
+];
+function socialCapabilities(account, env = process.env) {
+  const platform = account && account.platform;
+  if (platform === 'youtube') return { auto_sync: Boolean(account.external_id), manual_share: true, mode: account.external_id ? 'rss' : 'manual', note: account.external_id ? 'Public channel RSS auto-sync.' : 'Add the UC channel ID for RSS auto-sync; links can be shared now.' };
+  if (platform === 'spotify') {
+    const api = Boolean(env.SPOTIFY_CLIENT_ID && env.SPOTIFY_CLIENT_SECRET && account.external_id);
+    return { auto_sync: api, manual_share: true, mode: api ? 'public_api' : 'manual', note: api ? 'Spotify public catalog auto-sync.' : 'Share Spotify links now. Artist/playlist auto-sync needs the artist/playlist URL plus SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in Railway.' };
+  }
+  if (platform === 'instagram') {
+    const api = Boolean((env.INSTAGRAM_ACCESS_TOKEN || env.META_ACCESS_TOKEN) && account.external_id);
+    return { auto_sync: api, manual_share: true, mode: api ? 'oauth' : 'manual', note: api ? 'Official Instagram API sync.' : 'Share Reel/post links now. Feed auto-sync needs a Creator/Business account and official Instagram authorization token in Railway.' };
+  }
+  if (platform === 'facebook') {
+    const api = Boolean(env.META_ACCESS_TOKEN && account.external_id);
+    return { auto_sync: api, manual_share: true, mode: api ? 'oauth' : 'manual', note: api ? 'Official Facebook Page API sync.' : 'Share post/video links now. Auto-sync needs a Facebook Page he manages plus official Meta authorization; a personal profile cannot feed-sync.' };
+  }
+  if (platform === 'tiktok') {
+    const api = Boolean(env.TIKTOK_ACCESS_TOKEN);
+    return { auto_sync: api, manual_share: true, mode: api ? 'oauth' : 'manual', note: api ? 'Official TikTok Display API sync.' : 'Share TikTok video links now. Auto-sync needs TikTok Login Kit/Display API approval and token in Railway.' };
+  }
+  return { auto_sync: false, manual_share: true, mode: 'link_only', note: 'Amazon Music is link-only today; share artist/album/track/playlist links as cards.' };
+}
+async function shareFounderSocialItem(db, account, item, options = {}) {
+  const title = item.title || null;
+  const author = item.author_name || account.display_name || account.handle || 'Endel Christian';
+  if (isBlockedContent({ title, description: item.description, author_name: author })) {
+    return { added: 0, skipped: 1, blocked: 1, error: 'Blocked by the platform content rule.' };
+  }
+  if (await db.findDiscoveryItem(item.platform, item.external_id)) return { added: 0, skipped: 1, duplicate: true };
+  if (await db.findPostByMediaUrl(item.url)) return { added: 0, skipped: 1, duplicate: true };
+  const category = normalizeStoredCategory(options.category || account.category) ||
+    classifyCategory({ title, description: item.description, author_name: author, platform: item.platform, defaultCategory: account.category });
+  const post = await db.createDiscoveryPost({
+    platform: item.platform,
+    external_id: item.external_id,
+    url: item.url,
+    title,
+    author_name: author,
+    image_url: item.image_url || item.thumbnail || null,
+    source_id: null,
+    category,
+    source: 'founder-social',
+    user_id: options.userId || null,
+    destinations: account.destinations || ['feed', 'community', 'media'],
+  });
+  return { added: 1, skipped: 0, post };
+}
+async function shareFounderSocialLink(db, account, rawUrl, options = {}) {
+  const link = detectSocialLink(rawUrl);
+  if (!link) return { added: 0, skipped: 1, error: 'That link is not a supported social content link.' };
+  if (link.platform !== account.platform) {
+    return { added: 0, skipped: 1, error: `That is a ${link.platform} link, not ${account.platform}.` };
+  }
+  const validated = await validateSocialLink(link, options);
+  if (!validated.ok) return { added: 0, skipped: 1, error: validated.error || 'The platform could not validate this link.' };
+  return shareFounderSocialItem(db, account, {
+    platform: link.platform,
+    external_id: link.external_id,
+    url: link.url,
+    title: options.title || validated.title || null,
+    author_name: validated.author_name || account.display_name || account.handle,
+    image_url: validated.thumbnail || null,
+  }, options);
+}
+async function fetchJson(fetchImpl, url, options = {}) {
+  const res = await fetchImpl(url, { ...options, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+async function syncFounderSocialAccount(db, account, options = {}) {
+  const fetchImpl = options.fetchImpl || fetch;
+  const env = options.env || process.env;
+  const limit = Math.max(1, Math.min(20, Number(options.limit || 5)));
+  const links = Array.isArray(options.links) ? options.links : (options.url ? [options.url] : []);
+  let added = 0; let skipped = 0; const posts = []; const errors = [];
+  for (const link of links.slice(0, 20)) {
+    const result = await shareFounderSocialLink(db, account, link, options);
+    added += result.added || 0; skipped += result.skipped || 0;
+    if (result.post) posts.push(result.post);
+    if (result.error) errors.push(result.error);
+  }
+  if (links.length) {
+    const result = { platform: account.platform, mode: 'manual', added, skipped, posts, error: errors[0] || null, status: added || !errors.length ? 'linked' : account.status };
+    if (db.recordFounderSocialSync) await db.recordFounderSocialSync(account.platform, result).catch(() => {});
+    return result;
+  }
+  const capability = socialCapabilities(account, env);
+  if (!capability.auto_sync) {
+    const result = { platform: account.platform, mode: capability.mode, added: 0, skipped: 0, needs_setup: true, note: capability.note, error: null, status: account.status };
+    if (db.recordFounderSocialSync) await db.recordFounderSocialSync(account.platform, result).catch(() => {});
+    return result;
+  }
+  try {
+    let items = [];
+    if (account.platform === 'youtube') {
+      const xml = await fetchText(fetchImpl, `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(account.external_id)}`);
+      items = parseYouTubeRss(xml).slice(0, limit).map((e) => ({
+        platform: 'youtube', external_id: e.external_id, url: e.url,
+        title: e.title, description: e.description,
+        author_name: e.author || account.display_name,
+        image_url: e.thumbnail,
+      })).reverse();
+    } else if (account.platform === 'spotify') {
+      const basic = Buffer.from(`${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`).toString('base64');
+      const tokenData = await fetchJson(fetchImpl, 'https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=client_credentials',
+      });
+      const headers = { Authorization: `Bearer ${tokenData.access_token}` };
+      const [kind, id] = String(account.external_id).split(':');
+      if (kind === 'artist') {
+        const data = await fetchJson(fetchImpl, `https://api.spotify.com/v1/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=${limit}`, { headers });
+        items = (data.items || []).map((a) => ({
+          platform: 'spotify', external_id: `album:${a.id}`,
+          url: a.external_urls && a.external_urls.spotify,
+          title: a.name, author_name: (a.artists || []).map((x) => x.name).join(', ') || account.display_name,
+          image_url: a.images && a.images[0] && a.images[0].url,
+        })).filter((x) => x.url).reverse();
+      } else if (kind === 'playlist') {
+        const data = await fetchJson(fetchImpl, `https://api.spotify.com/v1/playlists/${encodeURIComponent(id)}/tracks?limit=${limit}`, { headers });
+        items = (data.items || []).map((row) => row.track).filter(Boolean).map((t) => ({
+          platform: 'spotify', external_id: `track:${t.id}`,
+          url: t.external_urls && t.external_urls.spotify,
+          title: t.name, author_name: (t.artists || []).map((x) => x.name).join(', ') || account.display_name,
+          image_url: t.album && t.album.images && t.album.images[0] && t.album.images[0].url,
+        })).filter((x) => x.url).reverse();
+      } else {
+        throw new Error('Spotify auto-sync needs an artist or playlist URL.');
+      }
+    } else if (account.platform === 'instagram') {
+      const token = env.INSTAGRAM_ACCESS_TOKEN || env.META_ACCESS_TOKEN;
+      const id = account.external_id || 'me';
+      const data = await fetchJson(fetchImpl, `https://graph.instagram.com/${encodeURIComponent(id)}/media?fields=id,caption,media_type,permalink,media_url,thumbnail_url,timestamp&limit=${limit}&access_token=${encodeURIComponent(token)}`);
+      items = (data.data || []).map((m) => ({
+        platform: 'instagram', external_id: String(m.id), url: m.permalink,
+        title: m.caption || null, author_name: account.display_name || account.handle,
+        image_url: m.thumbnail_url || m.media_url || null,
+      })).filter((x) => x.url).reverse();
+    } else if (account.platform === 'facebook') {
+      const data = await fetchJson(fetchImpl, `https://graph.facebook.com/v21.0/${encodeURIComponent(account.external_id)}/feed?fields=id,message,permalink_url,created_time,full_picture&limit=${limit}&access_token=${encodeURIComponent(env.META_ACCESS_TOKEN)}`);
+      items = (data.data || []).map((m) => ({
+        platform: 'facebook', external_id: String(m.id), url: m.permalink_url,
+        title: m.message || null, author_name: account.display_name || account.handle,
+        image_url: m.full_picture || null,
+      })).filter((x) => x.url).reverse();
+    } else if (account.platform === 'tiktok') {
+      const data = await fetchJson(fetchImpl, 'https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,create_time', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.TIKTOK_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ max_count: limit }),
+      });
+      const videos = data.data && data.data.videos ? data.data.videos : [];
+      items = videos.map((v) => ({
+        platform: 'tiktok', external_id: String(v.id), url: v.share_url || v.embed_link,
+        title: v.title || v.video_description || null,
+        author_name: account.display_name || account.handle,
+        image_url: v.cover_image_url || null,
+      })).filter((x) => x.url).reverse();
+    }
+    for (const item of items) {
+      const result = await shareFounderSocialItem(db, account, item, options);
+      added += result.added || 0; skipped += result.skipped || 0;
+      if (result.post) posts.push(result.post);
+      if (result.error) errors.push(result.error);
+    }
+    const result = { platform: account.platform, mode: capability.mode, added, skipped, checked: items.length, posts, error: errors[0] || null, status: 'linked' };
+    if (db.recordFounderSocialSync) await db.recordFounderSocialSync(account.platform, result).catch(() => {});
+    return result;
+  } catch (err) {
+    const result = { platform: account.platform, mode: capability.mode, added, skipped, posts, error: err.message, status: 'error' };
+    if (db.recordFounderSocialSync) await db.recordFounderSocialSync(account.platform, result).catch(() => {});
+    return result;
+  }
+}
+async function syncFounderSocials(db, options = {}) {
+  if (!db.seedFounderSocialAccounts || !db.listFounderSocialAccounts) {
+    return { added: 0, skipped: 0, results: [] };
+  }
+  await db.seedFounderSocialAccounts(FOUNDER_SOCIAL_SEEDS);
+  let accounts = await db.listFounderSocialAccounts();
+  if (options.autoOnly) accounts = accounts.filter((a) => a.auto_share);
+  if (options.platform) accounts = accounts.filter((a) => a.platform === options.platform);
+  const results = [];
+  for (const account of accounts) {
+    results.push(await syncFounderSocialAccount(db, account, options));
+  }
+  return {
+    added: results.reduce((n, r) => n + Number(r.added || 0), 0),
+    skipped: results.reduce((n, r) => n + Number(r.skipped || 0), 0),
+    results,
+  };
+}
+
+
 module.exports = {
   DEFAULT_INTERVAL_HOURS,
   DEFAULT_FEED_INTERVAL_HOURS,
@@ -1180,4 +1584,15 @@ module.exports = {
   seedSpotifyItems,
   detectSocialLink,
   validateSocialLink,
+  normalizeTasteSettings,
+  buildFounderTaste,
+  scoreTasteCandidate,
+  detectTasteLanguage,
+  tasteTokens,
+  FOUNDER_SOCIAL_PLATFORMS,
+  FOUNDER_SOCIAL_SEEDS,
+  socialCapabilities,
+  shareFounderSocialLink,
+  syncFounderSocialAccount,
+  syncFounderSocials,
 };
