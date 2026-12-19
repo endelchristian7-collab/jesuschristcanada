@@ -2400,6 +2400,58 @@ function createApp(db, options = {}) {
     res.json({ ok: true, result, account: decorateSocialAccount(updated) });
   }));
 
+  // Create & share directly from a linked social account (Endel, 2026-12-19):
+  // he links Facebook/Spotify/Amazon Music/YT/IG/TikTok himself in Studio,
+  // then creates content (title/text/link/image) shared to everyone.
+  app.post('/api/founder/socials/:platform/share', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const platform = cleanText(req.params.platform).toLowerCase();
+    await seededSocialAccounts();
+    const account = await db.getFounderSocialAccount(platform);
+    if (!account) return res.status(404).json({ error: 'Unknown social platform.' });
+    const body = req.body || {};
+    const title = optionalText(body.title, 200);
+    const text = optionalText(body.text || body.message, 8000);
+    const mediaUrl = cleanUrl(body.media_url || body.url || body.link);
+    if (mediaUrl === undefined) return res.status(400).json({ error: 'Content link must be a valid http(s) URL.' });
+    const imageUrl = cleanUrl(body.image_url);
+    if (imageUrl === undefined) return res.status(400).json({ error: 'image_url must be a valid http(s) URL.' });
+    const imageData = cleanImageData(body.image_data);
+    if (imageData === undefined) return res.status(400).json({ error: 'image_data must be a jpeg/png/webp/gif data URI under about 400 KB.' });
+    if (!title && !text && !mediaUrl && !imageUrl && !imageData) {
+      return res.status(400).json({ error: 'Add a title, text, picture or content link from your account.' });
+    }
+    if (mediaUrl) {
+      const detected = detectMediaPlatform(mediaUrl);
+      if (detected !== platform && detected !== 'link') {
+        return res.status(400).json({ error: `That link is ${detected}, not ${platform}. Use the ${detected} card.` });
+      }
+    }
+    const requestedCategory = discovery.normalizeStoredCategory(body.category || account.category);
+    if (requestedCategory === undefined) return res.status(400).json({ error: 'Unknown category.' });
+    const destinations = cleanDestinations(body.destinations, account.destinations || FOUNDER_DESTINATIONS);
+    if (!destinations) return res.status(400).json({ error: 'destinations must include feed, community and/or media.' });
+    if (founderContentBlocked(title, text, mediaUrl, imageUrl)) {
+      return res.status(422).json({ error: 'This content does not fit the platform: no violence, political, sexual or explicit content; Jesus exalted, hope, faith and love of God.' });
+    }
+    if (mediaUrl) {
+      const existing = (await db.listPosts(500)).find((x) => x.media_url === mediaUrl);
+      if (existing) return res.json({ ok: true, added: 0, skipped: 1, post: existing, note: 'Already on JESUS.' });
+    }
+    const post = await db.createPost({
+      author_name: req.user.display_name, user_id: req.user.id,
+      title, kind: 'post', text,
+      image_url: imageUrl, image_data: imageData,
+      media_url: mediaUrl, media_platform: mediaUrl ? platform : null,
+      source: 'founder-social', source_id: account.id,
+      category: requestedCategory || 'faith',
+      pinned: body.pinned === true, featured: body.featured === true,
+      destinations,
+    });
+    await db.recordFounderSocialSync(platform, { added: 1, manual_share: true }).catch(() => {});
+    res.status(201).json({ ok: true, added: 1, post, account: decorateSocialAccount(await db.getFounderSocialAccount(platform)) });
+  }));
+
   app.post('/api/founder/publish', wrap(async (req, res) => {
     if (!requireFounderSession(req, res)) return;
     const body = req.body || {};

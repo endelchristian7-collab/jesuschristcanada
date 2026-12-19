@@ -1381,6 +1381,36 @@ async function main() {
       }),
     });
     check('youtube RSS auto-sync shares founder video', ytSync.added === 1 && ytSync.posts[0].source === 'founder-social', JSON.stringify(ytSync));
+    r = await call('PUT', '/api/founder/socials/facebook', {
+      handle: 'Endel Achelus', profile_url: 'https://www.facebook.com/endel.achelus',
+      auto_share: true, category: 'faith',
+    }, authH(founderToken));
+    check('founder links facebook page himself', r.status === 200 && r.json.account.status === 'linked');
+    r = await call('POST', '/api/founder/socials/facebook/share', {
+      title: 'My Facebook teaching', text: 'Jesus is Lord, be blessed.',
+      url: 'https://www.facebook.com/endel.achelus/videos/123456789',
+      category: 'faith', destinations: ['feed', 'community', 'media'], pinned: true,
+    }, authH(founderToken));
+    check('create and share from facebook card', r.status === 201 && r.json.added === 1 &&
+      r.json.post.source === 'founder-social' && r.json.post.media_platform === 'facebook' && r.json.post.pinned,
+      JSON.stringify(r.json));
+    r = await call('POST', '/api/founder/socials/spotify/share', {
+      title: 'My worship song', url: 'https://open.spotify.com/track/1234567890abcdefghijkl',
+      category: 'worship',
+    }, authH(founderToken));
+    check('create and share from spotify card', r.status === 201 && r.json.post.media_platform === 'spotify');
+    r = await call('POST', '/api/founder/socials/amazon-music/share', {
+      title: 'My Amazon Music song', text: 'Praise Jesus',
+      url: 'https://music.amazon.ca/albums/B012345678', category: 'music',
+    }, authH(founderToken));
+    check('create and share from amazon music card', r.status === 201 && r.json.post.media_platform === 'amazon-music');
+    r = await call('POST', '/api/founder/socials/facebook/share', {
+      title: 'Wrong card', url: 'https://open.spotify.com/track/1234567890abcdefghijkl',
+    }, authH(founderToken));
+    check('social share wrong platform link rejected', r.status === 400);
+    r = await call('POST', '/api/founder/socials/facebook/share', { title: 'Guest' });
+    check('social share guest -> 401', r.status === 401);
+
     r = await call('POST', '/api/founder/christmind', { message: 'Show my social accounts' }, authH(founderToken));
     check('christmind social accounts', r.status === 200 && r.json.action === 'socials' && /youtube/.test(r.json.reply));
     r = await call('POST', '/api/founder/christmind', { message: 'Turn Instagram auto-share on' }, authH(founderToken));
