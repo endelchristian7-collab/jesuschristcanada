@@ -266,7 +266,7 @@ function createApp(db, options = {}) {
 
   // Publishing/portfolio forms may carry one small picture upload (capped in
   // cleanImageData); every other endpoint keeps the tight 32 KB limit.
-  app.use(['/api/posts', '/api/portfolios', '/api/founder', '/api/media'], express.json({ limit: '700kb' }));
+  app.use(['/api/posts', '/api/portfolios', '/api/founder', '/api/media', '/api/social', '/api/notifications'], express.json({ limit: '700kb' }));
   // Saved school/reading state rides on PATCH /api/auth/me.
   app.use('/api/auth', express.json({ limit: '64kb' }));
   app.use(express.json({ limit: '32kb' }));
@@ -398,6 +398,13 @@ function createApp(db, options = {}) {
       role: auth.isFounderUser(user) ? 'founder' : 'user',
       founder: auth.isFounderUser(user),
       referred_by: user.referred_by || null,
+      bio: user.bio || null,
+      public_email: user.public_email || null,
+      email_public: Boolean(Number(user.email_public)),
+      instagram: user.instagram || null, facebook: user.facebook || null,
+      tiktok: user.tiktok || null, youtube: user.youtube || null,
+      spotify: user.spotify || null, amazon_music: user.amazon_music || null,
+      website: user.website || null,
       created_at: user.created_at,
       school_progress: parseSavedState(user.school_progress),
       reading_state: parseSavedState(user.reading_state),
@@ -419,6 +426,37 @@ function createApp(db, options = {}) {
       return false;
     }
     return true;
+  }
+
+  async function notifyUser(userId, n) {
+    if (!userId) return null;
+    try { return await db.createNotification({ user_id: userId, ...n }); }
+    catch { return null; }
+  }
+  async function notifyFounder(n) {
+    const founder = await db.getUserByEmail(auth.founderEmail()).catch(() => null);
+    if (!founder) return null;
+    return notifyUser(founder.id, n);
+  }
+  async function notifyMediaDecision(submission, actorUserId) {
+    if (!submission || !submission.user_id) return;
+    const title = submission.title || submission.media_url;
+    const map = {
+      auto_approved: ['media_auto_approved', '✓ Your media was auto-approved',
+        `"${title}" is now published in Christian Media. Thank you for building the library!`, '#media'],
+      pending: ['media_pending', '⏳ Your media was forwarded to the JESUS team',
+        `"${title}" needs a closer look. Endel will review it; we will notify you of the decision.`, '#media'],
+      approved: ['media_approved', '✓ Endel approved your media',
+        `"${title}" is now published in Christian Media. Thank you!`, '#media'],
+      rejected: ['media_rejected', 'Your media was not approved',
+        `"${title}" will not be published. ${submission.reason || ''}`.trim(), '#media'],
+    };
+    const m = map[submission.status];
+    if (!m) return;
+    await notifyUser(submission.user_id, {
+      actor_user_id: actorUserId || null, type: m[0], title: m[1], body: m[2],
+      link: m[3], related_type: 'media_submission', related_id: submission.id,
+    });
   }
 
   async function startSession(user) {
@@ -738,6 +776,31 @@ function createApp(db, options = {}) {
             .json({ error: `${field} is too large (max 16 KB of JSON).` });
         }
         fields[field] = serialized;
+      }
+      if ('bio' in body) fields.bio = optionalText(body.bio, 500);
+      if ('public_email' in body) {
+        const email = cleanText(body.public_email).toLowerCase();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return res.status(400).json({ error: 'public_email must be a valid email.' });
+        }
+        fields.public_email = email || null;
+      }
+      if ('email_public' in body) fields.email_public = body.email_public ? 1 : 0;
+      const profileSocials = {
+        instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/',
+        tiktok: 'https://www.tiktok.com/@', youtube: 'https://www.youtube.com/@',
+      };
+      for (const [field, base] of Object.entries(profileSocials)) {
+        if (!(field in body)) continue;
+        const value = cleanSocial(body[field], base);
+        if (value === undefined) return res.status(400).json({ error: `${field} must be a valid URL or handle.` });
+        fields[field] = value;
+      }
+      for (const field of ['spotify', 'amazon_music', 'website']) {
+        if (!(field in body)) continue;
+        const value = cleanUrl(body[field]);
+        if (value === undefined) return res.status(400).json({ error: `${field} must be a valid http(s) URL.` });
+        fields[field] = value;
       }
       if (!Object.keys(fields).length) {
         return res.status(400).json({ error: 'No changes provided.' });
@@ -2261,6 +2324,171 @@ function createApp(db, options = {}) {
     res.status(201).json({ ok: true, post });
   }));
 
+  // ---- Notifications + Contacts/Friends/Followers ----
+  // Privacy: member emails are never exposed unless the member
+  // explicitly marks a public email public. Device contacts are
+  // handled only in the browser; no address book is uploaded.
+  function publicMember(user, relationship = {}) {
+    return {
+      id: user.id, display_name: user.display_name,
+      role: auth.isFounderUser(user) ? 'founder' : 'user',
+      founder: auth.isFounderUser(user), bio: user.bio || null,
+      public_email: Number(user.email_public) ? (user.public_email || null) : null,
+      instagram: user.instagram || null, facebook: user.facebook || null,
+      tiktok: user.tiktok || null, youtube: user.youtube || null,
+      spotify: user.spotify || null, amazon_music: user.amazon_music || null,
+      website: user.website || null, created_at: user.created_at,
+      ...relationship,
+    };
+  }
+  async function socialState(userId) {
+    const [users, follows, friendships] = await Promise.all([
+      db.listUsers(1000), db.listFollows(), db.listFriendshipsForUser(userId)]);
+    const byId = new Map(users.map((u) => [Number(u.id), u]));
+    const followingIds = new Set(follows.filter((f) => Number(f.follower_id) === Number(userId))
+      .map((f) => Number(f.followed_id)));
+    const followerIds = new Set(follows.filter((f) => Number(f.followed_id) === Number(userId))
+      .map((f) => Number(f.follower_id)));
+    const rel = (id) => {
+      const fr = friendships.find((x) =>
+        Number(x.requester_id) === Number(id) || Number(x.addressee_id) === Number(id));
+      return {
+        following: followingIds.has(Number(id)), follows_you: followerIds.has(Number(id)),
+        friendship_status: fr ? fr.status : null,
+        friendship_direction: fr
+          ? (Number(fr.requester_id) === Number(userId) ? 'outgoing' : 'incoming') : null,
+        followers_count: follows.filter((f) => Number(f.followed_id) === Number(id)).length,
+        following_count: follows.filter((f) => Number(f.follower_id) === Number(id)).length,
+      };
+    };
+    const member = (id) => byId.has(Number(id)) ? publicMember(byId.get(Number(id)), rel(id)) : null;
+    const friends = friendships.filter((x) => x.status === 'accepted')
+      .map((x) => member(Number(x.requester_id) === Number(userId) ? x.addressee_id : x.requester_id))
+      .filter(Boolean);
+    const incoming = friendships.filter((x) => x.status === 'pending' &&
+      Number(x.addressee_id) === Number(userId)).map((x) => member(x.requester_id)).filter(Boolean);
+    const outgoing = friendships.filter((x) => x.status === 'pending' &&
+      Number(x.requester_id) === Number(userId)).map((x) => member(x.addressee_id)).filter(Boolean);
+    return {
+      users, byId, rel, member, friends, incoming, outgoing,
+      followers: [...followerIds].map(member).filter(Boolean),
+      following: [...followingIds].map(member).filter(Boolean),
+      counts: { friends: friends.length, followers: followerIds.size,
+        following: followingIds.size, incoming_requests: incoming.length },
+    };
+  }
+  app.get('/api/notifications', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json({ ok: true,
+      notifications: await db.listNotifications(req.user.id, 100),
+      unread_count: await db.countUnreadNotifications(req.user.id) });
+  }));
+  app.post('/api/notifications/read', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = req.body && req.body.id ? parseId(req.body.id) : null;
+    await db.markNotificationRead(req.user.id, id);
+    res.json({ ok: true, unread_count: await db.countUnreadNotifications(req.user.id) });
+  }));
+  app.get('/api/members', wrap(async (req, res) => {
+    const q = cleanText(req.query.q).toLowerCase();
+    const state = req.user ? await socialState(req.user.id) : null;
+    const users = state ? state.users : await db.listUsers(1000);
+    const members = users
+      .filter((u) => !q || u.display_name.toLowerCase().includes(q) ||
+        String(u.bio || '').toLowerCase().includes(q))
+      .slice(0, 200)
+      .map((u) => publicMember(u, state ? state.rel(u.id) : {}));
+    res.json({ ok: true, members });
+  }));
+  app.get('/api/social/me', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const state = await socialState(req.user.id);
+    const known = new Set([Number(req.user.id),
+      ...state.friends.map((x) => x.id), ...state.following.map((x) => x.id),
+      ...state.incoming.map((x) => x.id), ...state.outgoing.map((x) => x.id)]);
+    res.json({ ok: true, counts: state.counts, friends: state.friends,
+      incoming_requests: state.incoming, outgoing_requests: state.outgoing,
+      followers: state.followers, following: state.following,
+      suggestions: state.users.filter((u) => !known.has(Number(u.id)))
+        .slice(0, 50).map((u) => publicMember(u, state.rel(u.id))),
+      unread_notifications: await db.countUnreadNotifications(req.user.id) });
+  }));
+  app.post('/api/social/follow/:id', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = parseId(req.params.id);
+    if (!id || id === Number(req.user.id)) return res.status(400).json({ error: 'Choose another member to follow.' });
+    const target = await db.getUserById(id);
+    if (!target) return res.status(404).json({ error: 'Member not found.' });
+    const result = await db.followUser(req.user.id, id);
+    if (result.created) await notifyUser(id, {
+      actor_user_id: req.user.id, type: 'follow', title: '✦ New follower',
+      body: `${req.user.display_name} is now following you on JESUS.`,
+      link: '#messages', related_type: 'user', related_id: req.user.id });
+    res.json({ ok: true, following: true, member: publicMember(target) });
+  }));
+  app.delete('/api/social/follow/:id', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid member id.' });
+    await db.unfollowUser(req.user.id, id);
+    res.json({ ok: true, following: false });
+  }));
+  app.post('/api/social/friends/:id', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = parseId(req.params.id);
+    if (!id || id === Number(req.user.id)) return res.status(400).json({ error: 'Choose another member.' });
+    const target = await db.getUserById(id);
+    if (!target) return res.status(404).json({ error: 'Member not found.' });
+    const existing = await db.getFriendship(req.user.id, id);
+    if (existing) {
+      if (existing.status === 'accepted') return res.json({ ok: true, status: 'accepted' });
+      if (existing.status === 'pending' && Number(existing.addressee_id) === Number(req.user.id)) {
+        const updated = await db.updateFriendship(existing.id, 'accepted');
+        await notifyUser(id, { actor_user_id: req.user.id, type: 'friend_accepted',
+          title: '🤝 Friend request accepted',
+          body: `${req.user.display_name} accepted your friend request.`,
+          link: '#messages', related_type: 'user', related_id: req.user.id });
+        return res.json({ ok: true, status: updated.status });
+      }
+      if (existing.status === 'pending') return res.json({ ok: true, status: 'pending' });
+      await db.deleteFriendshipBetween(req.user.id, id);
+    }
+    const request = await db.createFriendRequest(req.user.id, id);
+    await notifyUser(id, { actor_user_id: req.user.id, type: 'friend_request',
+      title: '🤝 New friend request',
+      body: `${req.user.display_name} wants to connect with you on JESUS.`,
+      link: '#messages', related_type: 'user', related_id: req.user.id });
+    res.status(201).json({ ok: true, status: request.status });
+  }));
+  app.post('/api/social/friends/:id/:action', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = parseId(req.params.id);
+    const action = cleanText(req.params.action).toLowerCase();
+    if (!id || !['accept','decline'].includes(action)) {
+      return res.status(400).json({ error: 'action must be accept or decline.' });
+    }
+    const existing = await db.getFriendship(req.user.id, id);
+    if (!existing || existing.status !== 'pending' ||
+        Number(existing.addressee_id) !== Number(req.user.id)) {
+      return res.status(404).json({ error: 'No pending request from this member.' });
+    }
+    const updated = await db.updateFriendship(existing.id,
+      action === 'accept' ? 'accepted' : 'declined');
+    if (action === 'accept') await notifyUser(id, {
+      actor_user_id: req.user.id, type: 'friend_accepted',
+      title: '🤝 Friend request accepted',
+      body: `${req.user.display_name} accepted your friend request.`,
+      link: '#messages', related_type: 'user', related_id: req.user.id });
+    res.json({ ok: true, status: updated.status });
+  }));
+  app.delete('/api/social/friends/:id', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid member id.' });
+    await db.deleteFriendshipBetween(req.user.id, id);
+    res.json({ ok: true, status: null });
+  }));
+
   // ---- User Media submissions + auto-approval / moderation ----
   // Endel, 2026-12-19: users help build the Christian Media
   // library. Clear Christian media auto-publishes; anything
@@ -2464,6 +2692,17 @@ function createApp(db, options = {}) {
     }
     const pendingCount = check.status === 'pending'
       ? await db.countPendingMediaSubmissions() : null;
+    await notifyMediaDecision(submission, req.user ? req.user.id : null);
+    if (check.status === 'pending' && !auth.isFounderUser(req.user)) {
+      await notifyFounder({
+        actor_user_id: req.user ? req.user.id : null,
+        type: 'media_moderation',
+        title: '⚖ Media waiting for your review',
+        body: `"${submission.title || submission.media_url}" by ${submission.author_name} was forwarded to you. ${submission.reason || ''}`.trim(),
+        link: '#founder-studio', related_type: 'media_submission',
+        related_id: submission.id,
+      });
+    }
     res.status(check.status === 'rejected' ? 422 : 201).json({
       ok: check.status !== 'rejected',
       status: check.status,
@@ -2542,6 +2781,7 @@ function createApp(db, options = {}) {
       });
       const post = await publishMediaSubmission(submission);
       submission = await db.updateMediaSubmission(id, { post_id: post.id });
+      await notifyMediaDecision(submission, req.user.id);
       return res.json({ ok: true, submission: publicMediaSubmission(submission), post,
         pending_count: await db.countPendingMediaSubmissions() });
     }
@@ -2551,6 +2791,7 @@ function createApp(db, options = {}) {
         reason: optionalText(body.reason, 500) || 'Not approved by Endel.',
         reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
       });
+      await notifyMediaDecision(submission, req.user.id);
       return res.json({ ok: true, submission: publicMediaSubmission(submission),
         pending_count: await db.countPendingMediaSubmissions() });
     }
@@ -3106,6 +3347,7 @@ function createApp(db, options = {}) {
         });
         const post = await publishMediaSubmission(submission);
         submission = await db.updateMediaSubmission(target.id, { post_id: post.id });
+        await notifyMediaDecision(submission, req.user.id);
         const left = await db.countPendingMediaSubmissions();
         return say(`Approved and published in Christian Media: "${submission.title || submission.media_url}" by ${submission.author_name}. ${left} still waiting for your review.`,
           `Approuvé et publié dans les Médias chrétiens : « ${submission.title || submission.media_url} » par ${submission.author_name}. ${left} encore en attente.`,
@@ -3118,6 +3360,7 @@ function createApp(db, options = {}) {
           status: 'rejected', decision: 'founder', reason: 'Not approved by Endel via ChristMind.',
           reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
         });
+        await notifyMediaDecision(submission, req.user.id);
         const left = await db.countPendingMediaSubmissions();
         return say(`Rejected: "${submission.title || submission.media_url}". It will not appear on JESUS. ${left} still waiting.`,
           `Rejeté : « ${submission.title || submission.media_url} ». ${left} encore en attente.`,

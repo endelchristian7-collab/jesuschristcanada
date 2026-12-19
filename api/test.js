@@ -1530,6 +1530,69 @@ async function main() {
     const guestPendingId = r.json.submission.id;
     await call('POST', `/api/founder/moderation/${guestPendingId}/reject`, {}, authH(founderToken));
 
+    console.log('Notifications + contacts/friends/followers');
+    r = await call('GET', '/api/auth/me', undefined, authH(aliceToken));
+    const socialAliceId = r.json.user.id;
+    r = await call('GET', '/api/auth/me', undefined, authH(bobToken));
+    const socialBobId = r.json.user.id;
+    r = await call('GET', '/api/notifications', undefined, authH(aliceToken));
+    check('media auto-approved + forwarded notifications reach submitter',
+      r.status === 200 && r.json.notifications.some((n) => n.type === 'media_auto_approved') &&
+      r.json.notifications.some((n) => n.type === 'media_pending') &&
+      r.json.notifications.some((n) => n.type === 'media_approved') &&
+      r.json.notifications.some((n) => n.type === 'media_rejected'),
+      JSON.stringify(r.json.notifications.map((n) => n.type)));
+    r = await call('GET', '/api/notifications', undefined, authH(founderToken));
+    check('founder notified of media awaiting review',
+      r.status === 200 && r.json.notifications.some((n) => n.type === 'media_moderation'));
+    r = await call('POST', '/api/notifications/read', {}, authH(aliceToken));
+    check('notifications mark all read', r.status === 200 && r.json.unread_count === 0);
+    r = await call('PATCH', '/api/auth/me', {
+      bio: 'Following Jesus', public_email: 'alice-public@example.com', email_public: false,
+      instagram: '@alicefaith', youtube: 'https://www.youtube.com/@alicefaith',
+      spotify: 'https://open.spotify.com/artist/1234567890abcdefghijkl',
+    }, authH(aliceToken));
+    check('profile links own socials/email saved',
+      r.status === 200 && r.json.user.instagram.includes('alicefaith') &&
+      r.json.user.public_email === 'alice-public@example.com');
+    r = await call('GET', '/api/members?q=Alice', undefined, authH(bobToken));
+    const socialAliceMember = (r.json.members || []).find((m) => m.id === socialAliceId);
+    check('member directory hides private email + account email',
+      r.status === 200 && socialAliceMember && !socialAliceMember.public_email && !socialAliceMember.email &&
+      socialAliceMember.instagram.includes('alicefaith'), JSON.stringify(socialAliceMember));
+    await call('PATCH', '/api/auth/me', { email_public: true }, authH(aliceToken));
+    r = await call('GET', '/api/members?q=Alice', undefined, authH(bobToken));
+    check('public email shown only after explicit opt-in',
+      (r.json.members || []).some((m) => m.id === socialAliceId &&
+        m.public_email === 'alice-public@example.com'));
+    r = await call('POST', `/api/social/follow/${socialAliceId}`, {}, authH(bobToken));
+    check('follow member', r.status === 200 && r.json.following === true);
+    r = await call('GET', '/api/social/me', undefined, authH(aliceToken));
+    check('followers list + counts',
+      r.status === 200 && r.json.followers.some((m) => m.id === socialBobId) &&
+      r.json.counts.followers >= 1);
+    r = await call('GET', '/api/notifications', undefined, authH(aliceToken));
+    check('follow notification', r.json.notifications.some((n) => n.type === 'follow'));
+    r = await call('POST', `/api/social/friends/${socialAliceId}`, {}, authH(bobToken));
+    check('friend request sent', r.status === 201 && r.json.status === 'pending');
+    r = await call('GET', '/api/social/me', undefined, authH(aliceToken));
+    check('incoming friend request listed',
+      r.json.incoming_requests.some((m) => m.id === socialBobId));
+    r = await call('POST', `/api/social/friends/${socialBobId}/accept`, {}, authH(aliceToken));
+    check('friend request accepted', r.status === 200 && r.json.status === 'accepted');
+    r = await call('GET', '/api/social/me', undefined, authH(bobToken));
+    check('friends + following lists for requester',
+      r.json.friends.some((m) => m.id === socialAliceId) &&
+      r.json.following.some((m) => m.id === socialAliceId));
+    r = await call('GET', '/api/notifications', undefined, authH(bobToken));
+    check('friend accepted notification',
+      r.json.notifications.some((n) => n.type === 'friend_accepted'));
+    r = await call('GET', '/api/social/me');
+    check('social guest -> 401', r.status === 401);
+    r = await call('GET', '/api/members?q=Endel', undefined, authH(aliceToken));
+    check('founder appears as member with same follow/friend system',
+      r.status === 200 && (r.json.members || []).some((m) => m.founder === true));
+
     // restore defaults for later checks / clean state
     await call('PUT', '/api/founder/settings',
       { design: { accent: 'red' }, algorithm: { media_minutes: 10, feed_minutes: 60, spotify_enabled: true, disabled_categories: [] } },

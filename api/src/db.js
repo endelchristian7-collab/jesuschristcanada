@@ -256,6 +256,11 @@ const DDL = {
        school_progress TEXT,
        reading_state TEXT,
        referred_by TEXT,
+       bio TEXT,
+       public_email TEXT,
+       email_public INTEGER NOT NULL DEFAULT 0,
+       instagram TEXT, facebook TEXT, tiktok TEXT, youtube TEXT,
+       spotify TEXT, amazon_music TEXT, website TEXT,
        created_at TEXT NOT NULL
      )`,
     // Invite / referral tracking (2026-12-17): one code per account
@@ -348,6 +353,19 @@ const DDL = {
        post_id INTEGER, reviewed_by INTEGER, reviewed_at TEXT,
        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS notifications (
+       id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL, actor_user_id INTEGER,
+       type TEXT NOT NULL, title TEXT NOT NULL, body TEXT, link TEXT,
+       related_type TEXT, related_id INTEGER, read_at TEXT,
+       created_at TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, read_at, id)`,
+    `CREATE TABLE IF NOT EXISTS follows (
+       id SERIAL PRIMARY KEY, follower_id INTEGER NOT NULL, followed_id INTEGER NOT NULL,
+       created_at TEXT NOT NULL, UNIQUE (follower_id, followed_id))`,
+    `CREATE TABLE IF NOT EXISTS friendships (
+       id SERIAL PRIMARY KEY, requester_id INTEGER NOT NULL, addressee_id INTEGER NOT NULL,
+       status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+       UNIQUE (requester_id, addressee_id))`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -502,6 +520,11 @@ const DDL = {
        school_progress TEXT,
        reading_state TEXT,
        referred_by TEXT,
+       bio TEXT,
+       public_email TEXT,
+       email_public INTEGER NOT NULL DEFAULT 0,
+       instagram TEXT, facebook TEXT, tiktok TEXT, youtube TEXT,
+       spotify TEXT, amazon_music TEXT, website TEXT,
        created_at TEXT NOT NULL
      )`,
     // Invite / referral tracking (2026-12-17): one code per account
@@ -592,6 +615,19 @@ const DDL = {
        post_id INTEGER, reviewed_by INTEGER, reviewed_at TEXT,
        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS notifications (
+       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, actor_user_id INTEGER,
+       type TEXT NOT NULL, title TEXT NOT NULL, body TEXT, link TEXT,
+       related_type TEXT, related_id INTEGER, read_at TEXT,
+       created_at TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, read_at, id)`,
+    `CREATE TABLE IF NOT EXISTS follows (
+       id INTEGER PRIMARY KEY AUTOINCREMENT, follower_id INTEGER NOT NULL, followed_id INTEGER NOT NULL,
+       created_at TEXT NOT NULL, UNIQUE (follower_id, followed_id))`,
+    `CREATE TABLE IF NOT EXISTS friendships (
+       id INTEGER PRIMARY KEY AUTOINCREMENT, requester_id INTEGER NOT NULL, addressee_id INTEGER NOT NULL,
+       status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+       UNIQUE (requester_id, addressee_id))`,
   ],
 };
 
@@ -635,6 +671,16 @@ function buildAdapter(kind, query, runDdl) {
         // Invite attribution (2026-12-17): the invite code this
         // account registered through, or NULL.
         `ALTER TABLE users ADD COLUMN referred_by TEXT`,
+        `ALTER TABLE users ADD COLUMN bio TEXT`,
+        `ALTER TABLE users ADD COLUMN public_email TEXT`,
+        `ALTER TABLE users ADD COLUMN email_public INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE users ADD COLUMN instagram TEXT`,
+        `ALTER TABLE users ADD COLUMN facebook TEXT`,
+        `ALTER TABLE users ADD COLUMN tiktok TEXT`,
+        `ALTER TABLE users ADD COLUMN youtube TEXT`,
+        `ALTER TABLE users ADD COLUMN spotify TEXT`,
+        `ALTER TABLE users ADD COLUMN amazon_music TEXT`,
+        `ALTER TABLE users ADD COLUMN website TEXT`,
         // Founder Studio builder power (2026-12-19).
         `ALTER TABLE posts ADD COLUMN title TEXT`,
         `ALTER TABLE posts ADD COLUMN kind TEXT NOT NULL DEFAULT 'post'`,
@@ -1414,7 +1460,9 @@ function buildAdapter(kind, query, runDdl) {
             referred_by, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          RETURNING id, email, display_name, display_name_key, role,
-                   referred_by, school_progress, reading_state, created_at`,
+                   referred_by, school_progress, reading_state, bio, public_email,
+                   email_public, instagram, facebook, tiktok, youtube,
+                   spotify, amazon_music, website, created_at`,
         [
           email, display_name, display_name_key, password_hash,
           role === 'founder' ? 'founder' : 'user',
@@ -1441,7 +1489,9 @@ function buildAdapter(kind, query, runDdl) {
     },
     async listUsers(limit = 500) {
       return query(
-        `SELECT id, email, display_name, role, created_at
+        `SELECT id, email, display_name, role, bio, public_email, email_public,
+                  instagram, facebook, tiktok, youtube, spotify,
+                  amazon_music, website, created_at
            FROM users ORDER BY id ASC LIMIT ?`,
         [limit]
       );
@@ -1449,7 +1499,9 @@ function buildAdapter(kind, query, runDdl) {
     async updateUser(id, fields) {
       const allowed = [
         'display_name', 'display_name_key', 'school_progress',
-        'reading_state', 'password_hash', 'role',
+        'reading_state', 'password_hash', 'role', 'bio', 'public_email',
+        'email_public', 'instagram', 'facebook', 'tiktok', 'youtube',
+        'spotify', 'amazon_music', 'website',
       ];
       const entries = Object.entries(fields || {}).filter(([k]) =>
         allowed.includes(k)
@@ -1459,7 +1511,9 @@ function buildAdapter(kind, query, runDdl) {
       const rows = await query(
         `UPDATE users SET ${sets} WHERE id = ?
          RETURNING id, email, display_name, display_name_key, role,
-                   referred_by, school_progress, reading_state, created_at`,
+                   referred_by, school_progress, reading_state, bio, public_email,
+                   email_public, instagram, facebook, tiktok, youtube,
+                   spotify, amazon_music, website, created_at`,
         [...entries.map(([, v]) => v), id]
       );
       const user = rows[0] || null;
@@ -1479,6 +1533,9 @@ function buildAdapter(kind, query, runDdl) {
       await query(`DELETE FROM sessions WHERE user_id = ?`, [id]);
       await query(`DELETE FROM password_resets WHERE user_id = ?`, [id]);
       await query(`DELETE FROM user_reactions WHERE user_id = ?`, [id]);
+      await query(`DELETE FROM notifications WHERE user_id = ? OR actor_user_id = ?`, [id, id]);
+      await query(`DELETE FROM follows WHERE follower_id = ? OR followed_id = ?`, [id, id]);
+      await query(`DELETE FROM friendships WHERE requester_id = ? OR addressee_id = ?`, [id, id]);
       for (const table of [
         'community_posts', 'prayer_requests', 'posts', 'portfolios',
         'post_comments', 'messages', 'conversations',
@@ -1498,6 +1555,91 @@ function buildAdapter(kind, query, runDdl) {
         [id]
       );
       return rows.length > 0;
+    },
+    async createNotification(n) {
+      if (!n.user_id) return null;
+      const rows = await query(
+        `INSERT INTO notifications
+           (user_id, actor_user_id, type, title, body, link,
+            related_type, related_id, read_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?) RETURNING *`,
+        [n.user_id, n.actor_user_id || null, n.type, n.title, n.body || null,
+         n.link || null, n.related_type || null, n.related_id || null, nowIso()]);
+      return rows[0];
+    },
+    async listNotifications(userId, limit = 100) {
+      return query(
+        `SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, Math.min(Math.max(Number(limit) || 100, 1), 200)]);
+    },
+    async countUnreadNotifications(userId) {
+      const rows = await query(
+        `SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL`,
+        [userId]);
+      return Number(rows[0].n);
+    },
+    async markNotificationRead(userId, id) {
+      const rows = id
+        ? await query(`UPDATE notifications SET read_at = ?
+                        WHERE user_id = ? AND id = ? AND read_at IS NULL RETURNING id`,
+            [nowIso(), userId, id])
+        : await query(`UPDATE notifications SET read_at = ?
+                        WHERE user_id = ? AND read_at IS NULL RETURNING id`,
+            [nowIso(), userId]);
+      return rows.length;
+    },
+    async followUser(followerId, followedId) {
+      const existing = await query(
+        `SELECT * FROM follows WHERE follower_id = ? AND followed_id = ?`,
+        [followerId, followedId]);
+      if (existing[0]) return { row: existing[0], created: false };
+      const rows = await query(
+        `INSERT INTO follows (follower_id, followed_id, created_at)
+         VALUES (?, ?, ?) RETURNING *`, [followerId, followedId, nowIso()]);
+      return { row: rows[0], created: true };
+    },
+    async unfollowUser(followerId, followedId) {
+      const rows = await query(
+        `DELETE FROM follows WHERE follower_id = ? AND followed_id = ? RETURNING id`,
+        [followerId, followedId]);
+      return rows.length > 0;
+    },
+    async listFollows() {
+      return query(`SELECT * FROM follows ORDER BY id DESC LIMIT 5000`);
+    },
+    async getFriendship(a, b) {
+      const rows = await query(
+        `SELECT * FROM friendships
+          WHERE (requester_id = ? AND addressee_id = ?)
+             OR (requester_id = ? AND addressee_id = ?)
+          ORDER BY id DESC LIMIT 1`, [a, b, b, a]);
+      return rows[0] || null;
+    },
+    async createFriendRequest(requesterId, addresseeId) {
+      const rows = await query(
+        `INSERT INTO friendships (requester_id, addressee_id, status, created_at, updated_at)
+         VALUES (?, ?, 'pending', ?, ?) RETURNING *`,
+        [requesterId, addresseeId, nowIso(), nowIso()]);
+      return rows[0];
+    },
+    async updateFriendship(id, status) {
+      const rows = await query(
+        `UPDATE friendships SET status = ?, updated_at = ? WHERE id = ? RETURNING *`,
+        [status, nowIso(), id]);
+      return rows[0] || null;
+    },
+    async deleteFriendshipBetween(a, b) {
+      const rows = await query(
+        `DELETE FROM friendships
+          WHERE (requester_id = ? AND addressee_id = ?)
+             OR (requester_id = ? AND addressee_id = ?) RETURNING id`,
+        [a, b, b, a]);
+      return rows.length > 0;
+    },
+    async listFriendshipsForUser(userId) {
+      return query(
+        `SELECT * FROM friendships WHERE requester_id = ? OR addressee_id = ?
+          ORDER BY id DESC LIMIT 1000`, [userId, userId]);
     },
     async createSession({ token_hash, user_id, expires_at }) {
       const rows = await query(
