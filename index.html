@@ -13360,27 +13360,41 @@ nav.site .brand{display:inline-flex!important;align-items:center;gap:.35rem;orde
 nav.site .brand::after{content:"▾";font-size:.8rem;color:var(--dim)}
 nav.site .brand:active{transform:scale(.97)}
 @media(max-width:430px){nav.site .brand{font-size:1.05rem;letter-spacing:.08em}}
+
+/* Instagram-style platform */
+.jfw-actions{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;scrollbar-width:none;padding:.4rem 1rem .2rem}
+.jfw-actions::-webkit-scrollbar{display:none}
+.jfw-act{border:0!important;background:transparent!important;box-shadow:none!important;min-width:4.2rem;padding:.2rem}
+.jfw-act svg{width:3.4rem;height:3.4rem;padding:.85rem;border-radius:999px;background:var(--surface);border:2px solid transparent;background-image:linear-gradient(var(--surface),var(--surface)),linear-gradient(45deg,#FEDA75,#FA7E1E,#D62976,#962FBF,#4F5BD5);background-origin:border-box;background-clip:padding-box,border-box}
+#feed .feed-column{max-width:34rem;margin:0 auto}
+#feed .feed-card,#feed article.card{border:0!important;border-bottom:1px solid var(--border)!important;border-radius:0!important;box-shadow:none!important;padding:.6rem 0 1rem!important;background:transparent!important}
+#feed .feed-card img,#feed article.card img{border-radius:4px!important;width:100%}
+.bottom-nav{backdrop-filter:blur(14px)}
+.member-portfolio-card,.portfolio-row{border-radius:4px!important}
+@media(max-width:560px){#feed .wrap{padding-left:0;padding-right:0}#feed .feed-card,#feed article.card{padding-left:.8rem!important;padding-right:.8rem!important}}
 </style>
 <script id="jesus-front-whatsapp">
 (function(){
 "use strict";
-var L={en:{bible:"Bible",give:"Give and Receive",invite:"Invite",xmas:"Christmas",mic:"Voice message"},
-fr:{bible:"Bible",give:"Donner et Recevoir",invite:"Inviter",xmas:"Noël",mic:"Message vocal"},
-es:{bible:"Biblia",give:"Dar y Recibir",invite:"Invitar",xmas:"Navidad",mic:"Mensaje de voz"},
-pt:{bible:"Bíblia",give:"Dar e Receber",invite:"Convidar",xmas:"Natal",mic:"Mensagem de voz"}};
+var L={en:{bible:"Bible",give:"Give and Receive",invite:"Invite",xmas:"Christmas",media:"Media",prayers:"Prayers",mic:"Voice message"},
+fr:{bible:"Bible",give:"Donner et Recevoir",invite:"Inviter",xmas:"Noël",media:"Médias",prayers:"Prières",mic:"Message vocal"},
+es:{bible:"Biblia",give:"Dar y Recibir",invite:"Invitar",xmas:"Navidad",media:"Medios",prayers:"Oraciones",mic:"Mensaje de voz"},
+pt:{bible:"Bíblia",give:"Dar e Receber",invite:"Convidar",xmas:"Natal",media:"Mídia",prayers:"Orações",mic:"Mensagem de voz"}};
 function lang(){var l=(document.documentElement.lang||localStorage.getItem("jesus-lang")||"en").slice(0,2);return L[l]?l:"en";}
 var I={
 bible:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-1.5-1.4-3.8-2-7-2v14c3.2 0 5.5.6 7 2 1.5-1.4 3.8-2 7-2V4c-3.2 0-5.5.6-7 2z"/><path d="M12 6v14"/></svg>',
 give:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.6A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.6c0 5.9-8 10.9-8 10.9z"/></svg>',
 invite:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
 xmas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 4.6L19 8.3l-3.5 3.4.8 4.8L12 14.2l-4.3 2.3.8-4.8L5 8.3l4.8-.7L12 3z"/><path d="M12 17v4"/></svg>',
+media:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z" fill="currentColor"/></svg>',
+prayers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-4-3-7-6.2-7-10a7 7 0 0 1 14 0c0 3.8-3 7-7 10z"/><path d="M12 8v6M9.5 10.5h5"/></svg>',
 mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'};
 function frontActions(){
  var hero=document.querySelector("#feed .hero-content");if(!hero)return;
  var old=hero.querySelector(".jfw-actions");
  var sig=lang();if(old&&old.dataset.lang===sig)return;if(old)old.remove();
  var t=L[sig],row=document.createElement("div");row.className="jfw-actions";row.dataset.lang=sig;
- [["#bible","bible",""],["#invite","invite",""],["#devotional/christmas","xmas",""]].forEach(function(a){
+ [["#bible","bible",""],["#invite","invite",""],["#devotional/christmas","xmas",""],["#media","media",""],["#prayers","prayers",""]].forEach(function(a){
   var link=document.createElement("a");link.href=a[0];link.className="jfw-act"+a[2];
   link.innerHTML=I[a[1]]+"<span></span>";link.querySelector("span").textContent=t[a[1]];
   link.setAttribute("aria-label",t[a[1]]);row.appendChild(link);});
