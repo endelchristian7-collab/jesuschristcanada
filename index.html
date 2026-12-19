@@ -13461,6 +13461,16 @@ window.JesusFrontWhatsapp={refresh:run};
 .jff-welcome{padding:.9rem .8rem .55rem;text-align:center}
 .jff-welcome .jff-welcome-small{display:block;font:700 .68rem/1.3 var(--font-body);letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
 .jff-welcome .jff-welcome-name{display:block;font:800 1.9rem/1.1 var(--font-display,serif);letter-spacing:.18em;color:#9E0A1F;margin-top:.15rem}
+footer.site{padding:.7rem 0 5.5rem!important}
+footer.site .foot-logo,footer.site .foot-created,footer.site .foot-cross,footer.site .foot-verse,footer.site .foot-ref,footer.site .foot-rule,footer.site .foot-mission{display:none!important}
+footer.site .foot-line{display:none!important}
+footer.site .foot-line:has(a[href="/privacy.html"]){display:block!important;font-size:.78rem;margin:.2rem 0!important}
+.jff-about-panel{text-align:center;padding:1.4rem 1rem;margin:0 0 1rem}
+.jff-about-panel img{width:140px;height:140px;border-radius:18px}
+.jff-about-panel .jff-created{font-weight:700;margin:.6rem 0}
+.jff-about-panel .jff-verse{font-family:var(--font-display,serif);font-size:1.15rem;margin:.8rem 0 .2rem}
+.jff-about-panel .jff-ref{color:var(--dim);margin:0 0 .8rem}
+.jff-about-panel .jff-mission{max-width:36rem;margin:0 auto;line-height:1.6}
 </style>
 <script id="jesus-feed-first">
 (function(){
@@ -13477,7 +13487,19 @@ function welcomeInMenu(){
  var small=w.querySelector(".jff-welcome-small");
  if(small&&small.textContent!==L[lang()])small.textContent=L[lang()];
 }
-function run(){welcomeInMenu();}
+function aboutPanel(){
+ var about=document.getElementById("about");if(!about||about.querySelector(".jff-about-panel"))return;
+ var wrap=about.querySelector(".wrap")||about;
+ var d=document.createElement("div");d.className="card jff-about-panel";
+ d.innerHTML='<img src="https://jesuschristcanada.com/assets/logo-final-256.svg" alt="JESUS logo" width="140" height="140" loading="lazy" decoding="async">'
+ +'<p class="jff-created">JESUS platform created December 3, 2026</p>'
+ +'<p class="jff-verse">&ldquo;I am the way, the truth, and the life.&rdquo;</p>'
+ +'<p class="jff-ref">John 14:6 (KJV)</p>'
+ +'<p class="jff-mission">JESUS is a Christian social media platform with Bible reading at its heart \u2014 a community gathering to be edified and perfected in faith, in the knowledge of God, and in love for one another. We are reaching the world with the Good News of Jesus Christ, with the love of God.</p>';
+ var title=wrap.querySelector(".section-title");
+ if(title&&title.nextSibling)wrap.insertBefore(d,title.nextSibling);else wrap.insertBefore(d,wrap.firstChild);
+}
+function run(){welcomeInMenu();aboutPanel();}
 new MutationObserver(function(){run();}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("jesus-lang-changed",run);
 run();
