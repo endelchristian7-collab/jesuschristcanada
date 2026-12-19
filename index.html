@@ -15605,5 +15605,343 @@ window.JesusMediaModeration={openSubmit:function(){var p=ensurePanel();if(p){ren
 })();
 </script>
 
+<!-- jesus-social-notifications (Endel 2026-12-19): bell/profile/
+     Messages notifications (media auto-approved vs forwarded to
+     JESUS team, founder decision, follows/friends), direct founder
+     email, Contacts/Friends/Followers, follow + friend requests,
+     privacy-first device/vCard/manual contacts (never uploaded),
+     own socials/email in profile, invite friends. Founder same.
+     Preserve/re-append after every export/mirror. -->
+<style id="jesus-social-notifications-style">
+#sn-bell{position:relative;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;width:2.35rem;height:2.35rem;font-size:1rem;cursor:pointer;flex:none}
+#sn-bell b{position:absolute;top:-.35rem;right:-.35rem;background:#9E0A1F;color:#fff;border-radius:999px;min-width:1.15rem;height:1.15rem;font-size:.68rem;display:grid;place-items:center;padding:0 .2rem}
+#sn-panel{position:fixed;z-index:1200;top:4.2rem;right:.7rem;width:min(26rem,calc(100vw - 1.4rem));max-height:75vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:1rem}
+.sn-row{border-top:1px solid var(--border);padding:.75rem 0}.sn-row:first-of-type{border-top:0}
+.sn-row p{margin:.2rem 0;color:var(--dim);overflow-wrap:anywhere}.sn-unread{background:color-mix(in srgb,#9E0A1F 7%,transparent);border-radius:12px;padding-left:.5rem;padding-right:.5rem}
+.sn-card{border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:1rem;margin:1rem 0}
+.sn-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.55rem}
+.sn-btn,.sn-actions button,.sn-actions a{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:.5rem .85rem;font:inherit;font-weight:800;cursor:pointer;text-decoration:none}
+.sn-btn.primary,.sn-actions button.primary{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+.sn-field{display:block;margin:.6rem 0}.sn-field span{display:block;font-weight:750;font-size:.9rem;margin-bottom:.3rem}
+.sn-field input,.sn-field textarea{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:14px;background:var(--bg);color:var(--text);padding:.7rem .85rem;font:inherit}
+.sn-note{color:var(--dim);line-height:1.5}.sn-avatar{width:2.6rem;height:2.6rem;border-radius:50%;background:#9E0A1F;color:#fff;display:grid;place-items:center;font-weight:900;flex:none}
+.sn-member{display:flex;gap:.7rem;align-items:flex-start}.sn-member>div{flex:1;min-width:0}
+.sn-founder-mail{display:inline-flex;gap:.4rem;align-items:center;background:#9E0A1F;color:#fff!important;border-radius:999px;padding:.7rem 1rem;font-weight:850;text-decoration:none;margin:.5rem 0}
+</style>
+<script id="jesus-social-notifications">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com",FOUNDER="endelchristian7@gmail.com";
+var L={
+notif:{en:"Notifications",fr:"Notifications",es:"Notificaciones",pt:"Notificações"},
+readAll:{en:"Mark all read",fr:"Tout marquer lu",es:"Marcar todo leído",pt:"Marcar tudo como lido"},
+none:{en:"No notifications yet.",fr:"Aucune notification.",es:"Sin notificaciones.",pt:"Sem notificações."},
+login:{en:"Log in to see notifications, friends and followers.",fr:"Connecte-toi pour voir notifications, amis et abonnés.",es:"Inicia sesión para ver notificaciones, amigos y seguidores.",pt:"Entre para ver notificações, amigos e seguidores."},
+contacts:{en:"👥 Contacts",fr:"👥 Contacts",es:"👥 Contactos",pt:"👥 Contatos"},
+friends:{en:"🤝 Friends",fr:"🤝 Amis",es:"🤝 Amigos",pt:"🤝 Amigos"},
+followers:{en:"✦ Followers",fr:"✦ Abonnés",es:"✦ Seguidores",pt:"✦ Seguidores"},
+contactFounder:{en:"✉ Contact Endel directly",fr:"✉ Contacter Endel directement",es:"✉ Contactar a Endel directamente",pt:"✉ Contatar Endel diretamente"},
+follow:{en:"Follow",fr:"Suivre",es:"Seguir",pt:"Seguir"},unfollow:{en:"Following ✓",fr:"Suivi ✓",es:"Siguiendo ✓",pt:"Seguindo ✓"},
+addFriend:{en:"Add friend",fr:"Ajouter ami",es:"Añadir amigo",pt:"Adicionar amigo"},
+requested:{en:"Requested",fr:"Demandé",es:"Solicitado",pt:"Solicitado"},
+accept:{en:"Accept",fr:"Accepter",es:"Aceptar",pt:"Aceitar"},decline:{en:"Decline",fr:"Refuser",es:"Rechazar",pt:"Recusar"},
+friend:{en:"Friends ✓",fr:"Amis ✓",es:"Amigos ✓",pt:"Amigos ✓"},
+requests:{en:"Friend requests",fr:"Demandes d'amis",es:"Solicitudes de amistad",pt:"Pedidos de amizade"},
+suggestions:{en:"Members to connect with",fr:"Membres à connecter",es:"Miembros para conectar",pt:"Membros para conectar"},
+following:{en:"Following",fr:"Abonnements",es:"Siguiendo",pt:"Seguindo"},
+invite:{en:"Invite friends to JESUS",fr:"Inviter des amis à JESUS",es:"Invitar amigos a JESUS",pt:"Convidar amigos para JESUS"},
+device:{en:"📱 Choose from my device contacts",fr:"📱 Choisir dans mes contacts",es:"📱 Elegir de mis contactos",pt:"📱 Escolher dos meus contatos"},
+vcard:{en:"Import vCard (.vcf)",fr:"Importer vCard (.vcf)",es:"Importar vCard (.vcf)",pt:"Importar vCard (.vcf)"},
+manual:{en:"Friend's email",fr:"E-mail d'un ami",es:"Correo de un amigo",pt:"E-mail de um amigo"},
+privacy:{en:"Privacy: contacts you choose stay on this device. Nothing is uploaded to the JESUS server. You choose who receives an invite.",
+fr:"Confidentialité : tes contacts restent sur cet appareil. Rien n'est envoyé au serveur JESUS. Tu choisis qui reçoit une invitation.",
+es:"Privacidad: tus contactos quedan en este dispositivo. Nada se sube al servidor. Tú eliges quién recibe la invitación.",
+pt:"Privacidade: seus contatos ficam neste aparelho. Nada é enviado ao servidor. Você escolhe quem recebe o convite."},
+profileLinks:{en:"My profile links",fr:"Mes liens de profil",es:"Enlaces de mi perfil",pt:"Links do meu perfil"},
+save:{en:"Save profile links",fr:"Enregistrer",es:"Guardar",pt:"Salvar"},
+publicEmail:{en:"Show this email publicly",fr:"Montrer cet e-mail publiquement",es:"Mostrar este correo públicamente",pt:"Mostrar este e-mail publicamente"},
+search:{en:"Search members…",fr:"Chercher des membres…",es:"Buscar miembros…",pt:"Buscar membros…"},
+activating:{en:"Activating on the server — try again after the server update.",fr:"Activation sur le serveur — réessaie après la mise à jour.",es:"Activando en el servidor — inténtalo tras la actualización.",pt:"Ativando no servidor — tente após a atualização."}};
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";
+ return["en","fr","es","pt"].indexOf(l)>=0?l:"en";}
+function T(k){return L[k][lang()]||L[k].en;}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function token(){return localStorage.getItem("jesus-auth-token")||"";}
+function user(){try{return JSON.parse(localStorage.getItem("jesus-auth-user")||"null");}catch(e){return null;}}
+function api(path,opts){opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
+ if(token())opts.headers.Authorization="Bearer "+token();
+ return fetch(API+path,opts).then(function(r){return r.json().catch(function(){return{};}).then(function(j){
+  if(!r.ok){var e=new Error(j.error||("HTTP "+r.status));e.status=r.status;throw e;}return j;});});}
+function inviteUrl(){return location.origin+"/?#invite";}
+function inviteText(){return "Come join me on JESUS — Bible reading, Christian media and fellowship: "+inviteUrl();}
+
+/* ---------- Bell + notifications ---------- */
+var unread=0,panel=null;
+function ensureBell(){
+ var nav=document.getElementById("site-nav");if(!nav)return;
+ var bell=document.getElementById("sn-bell");
+ if(!bell){bell=document.createElement("button");bell.id="sn-bell";bell.type="button";
+  bell.addEventListener("click",togglePanel);
+  var auth=document.getElementById("auth-header-btn");
+  if(auth&&auth.parentNode===nav)nav.insertBefore(bell,auth);else nav.appendChild(bell);}
+ bell.hidden=!token();bell.setAttribute("aria-label",T("notif"));
+ bell.innerHTML="🔔"+(unread?'<b>'+(unread>99?"99+":unread)+"</b>":"");
+}
+function refreshUnread(){
+ if(!token()){unread=0;ensureBell();return;}
+ api("/api/notifications").then(function(d){unread=d.unread_count||0;ensureBell();
+  if(window.JesusMediaModeration)window.JesusMediaModeration.refreshBadge();
+ }).catch(function(){});
+}
+function togglePanel(){
+ if(panel&&document.body.contains(panel)){panel.remove();panel=null;return;}
+ panel=document.createElement("div");panel.id="sn-panel";document.body.appendChild(panel);
+ panel.innerHTML="<h3>🔔 "+esc(T("notif"))+'</h3><p class="sn-note">'+esc(T("login"))+"</p>";
+ if(!token())return;
+ api("/api/notifications").then(function(d){
+  unread=d.unread_count||0;ensureBell();
+  panel.innerHTML="<h3>🔔 "+esc(T("notif"))+"</h3>"+
+   '<div class="sn-actions"><button data-sn-read>'+esc(T("readAll"))+"</button></div>"+
+   ((d.notifications||[]).length?d.notifications.map(function(n){
+    return '<div class="sn-row'+(n.read_at?"":" sn-unread")+'"><strong>'+esc(n.title)+"</strong><p>"+
+     esc(n.body||"")+'</p><p>'+esc(String(n.created_at||"").slice(0,16).replace("T"," "))+"</p>"+
+     (n.link?'<a href="'+esc(n.link)+'">Open →</a>':"")+"</div>";}).join("")
+   :'<p class="sn-note">'+esc(T("none"))+"</p>");
+  panel.querySelector("[data-sn-read]").addEventListener("click",function(){
+   api("/api/notifications/read",{method:"POST",body:"{}"}).then(function(){
+    unread=0;ensureBell();togglePanel();});});
+ }).catch(function(e){panel.innerHTML="<h3>🔔 "+esc(T("notif"))+'</h3><p class="sn-note">'+
+  esc(e.status===404?T("activating"):e.message)+"</p>";});
+}
+
+/* ---------- Founder direct email ---------- */
+function founderMail(){
+ return '<a class="sn-founder-mail" href="mailto:'+FOUNDER+
+  '?subject='+encodeURIComponent("JESUS platform — message for Endel")+'">'+
+  esc(T("contactFounder"))+" · "+FOUNDER+"</a>";
+}
+function ensureFounderMail(){
+ [["about","sn-founder-about"],["help-the-poor","sn-founder-help"],
+  ["messages","sn-founder-messages"]].forEach(function(pair){
+  var sec=document.getElementById(pair[0]);if(!sec||document.getElementById(pair[1]))return;
+  var wrap=sec.querySelector(".wrap")||sec;
+  var card=document.createElement("div");card.id=pair[1];card.className="sn-card";
+  card.innerHTML="<h3>✉ JESUS</h3>"+founderMail();
+  if(pair[0]==="messages"){var tabs=document.getElementById("msg-tabs");
+   if(tabs)wrap.insertBefore(card,tabs);else wrap.appendChild(card);}
+  else wrap.appendChild(card);
+ });
+}
+
+/* ---------- Profile own socials/email ---------- */
+function ensureProfileLinks(){
+ var about=document.getElementById("about");if(!about)return;
+ var card=document.getElementById("sn-profile-links");
+ if(!token()){if(card)card.remove();return;}
+ if(card)return;
+ var u=user()||{};
+ card=document.createElement("div");card.id="sn-profile-links";card.className="sn-card";
+ var fields=[["bio","Bio"],["public_email","Email"],["instagram","Instagram"],
+  ["facebook","Facebook"],["tiktok","TikTok"],["youtube","YouTube"],
+  ["spotify","Spotify"],["amazon_music","Amazon Music"],["website","Website"]];
+ card.innerHTML="<h3>🔗 "+esc(T("profileLinks"))+'</h3><form id="sn-profile-form">'+
+  fields.map(function(f){return '<label class="sn-field"><span>'+f[1]+
+   '</span><input name="'+f[0]+'" value="'+esc(u[f[0]]||"")+'"></label>';}).join("")+
+  '<label><input type="checkbox" name="email_public" '+(u.email_public?"checked":"")+"> "+
+  esc(T("publicEmail"))+'</label><div class="sn-actions"><button class="primary" type="submit">'+
+  esc(T("save"))+'</button></div><p class="sn-note" role="status"></p></form>';
+ (about.querySelector(".wrap")||about).appendChild(card);
+ card.querySelector("form").addEventListener("submit",function(ev){
+  ev.preventDefault();var f=ev.target,payload={email_public:f.email_public.checked};
+  fields.forEach(function(x){payload[x[0]]=f[x[0]].value.trim();});
+  var note=f.querySelector(".sn-note");
+  api("/api/auth/me",{method:"PATCH",body:JSON.stringify(payload)}).then(function(d){
+   localStorage.setItem("jesus-auth-user",JSON.stringify(d.user));
+   note.textContent="✓ Saved / Enregistré";
+  }).catch(function(e){note.textContent=e.status===404?T("activating"):e.message;});
+ });
+}
+
+/* ---------- Messages Contacts/Friends/Followers ---------- */
+var socialTab=null,localContacts=[];
+function memberRow(m){
+ var me=user(),isMe=me&&Number(me.id)===Number(m.id);
+ var links=[["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],
+  ["youtube","YouTube"],["spotify","Spotify"],["amazon_music","Amazon"],["website","Web"]]
+  .filter(function(x){return m[x[0]];})
+  .map(function(x){return '<a href="'+esc(m[x[0]])+'" target="_blank" rel="noreferrer">'+x[1]+"</a>";}).join("");
+ if(m.public_email)links+='<a href="mailto:'+esc(m.public_email)+'">✉ '+esc(m.public_email)+"</a>";
+ var actions="";
+ if(!isMe&&token()){
+  actions='<button data-sn-follow="'+m.id+'">'+esc(m.following?T("unfollow"):T("follow"))+"</button>";
+  if(m.friendship_status==="accepted")actions+="<button disabled>"+esc(T("friend"))+"</button>";
+  else if(m.friendship_status==="pending"&&m.friendship_direction==="incoming")
+   actions+='<button class="primary" data-sn-accept="'+m.id+'">'+esc(T("accept"))+
+    '</button><button data-sn-decline="'+m.id+'">'+esc(T("decline"))+"</button>";
+  else if(m.friendship_status==="pending")actions+="<button disabled>"+esc(T("requested"))+"</button>";
+  else actions+='<button data-sn-friend="'+m.id+'">'+esc(T("addFriend"))+"</button>";
+ }
+ return '<div class="sn-row sn-member"><div class="sn-avatar">'+
+  esc(String(m.display_name||"?").slice(0,1).toUpperCase())+"</div><div><strong>"+
+  esc(m.display_name)+(m.founder?" ✦ Founder":"")+"</strong>"+
+  (m.bio?"<p>"+esc(m.bio)+"</p>":"")+
+  "<p>"+(m.followers_count||0)+" followers · "+(m.following_count||0)+" following</p>"+
+  (links||actions?'<div class="sn-actions">'+links+actions+"</div>":"")+"</div></div>";
+}
+function bindMemberActions(host,rerender){
+ host.querySelectorAll("[data-sn-follow]").forEach(function(b){
+  b.addEventListener("click",function(){
+   var following=b.textContent.indexOf("✓")>=0;
+   api("/api/social/follow/"+b.getAttribute("data-sn-follow"),
+    {method:following?"DELETE":"POST",body:following?undefined:"{}"})
+   .then(rerender).catch(function(e){alert(e.message);});});});
+ host.querySelectorAll("[data-sn-friend]").forEach(function(b){
+  b.addEventListener("click",function(){
+   api("/api/social/friends/"+b.getAttribute("data-sn-friend"),{method:"POST",body:"{}"})
+   .then(rerender).catch(function(e){alert(e.message);});});});
+ [["accept","[data-sn-accept]"],["decline","[data-sn-decline]"]].forEach(function(pair){
+  host.querySelectorAll(pair[1]).forEach(function(b){
+   b.addEventListener("click",function(){
+    api("/api/social/friends/"+b.getAttribute(pair[1].slice(1,-1))+"/"+pair[0],
+     {method:"POST",body:"{}"}).then(rerender).catch(function(e){alert(e.message);});});});});
+}
+function contactsHtml(){
+ return '<div class="sn-card"><h3>'+esc(T("invite"))+'</h3><p class="sn-note">'+esc(T("privacy"))+"</p>"+
+ '<div class="sn-actions">'+
+ (navigator.contacts&&navigator.contacts.select?
+  '<button class="primary" id="sn-device">'+esc(T("device"))+"</button>":"")+
+ '<label class="sn-btn">'+esc(T("vcard"))+'<input id="sn-vcard" type="file" accept=".vcf,text/vcard" hidden></label>'+
+ '<button id="sn-share">'+esc(T("invite"))+'</button><a href="#invite">QR / Invite</a></div>'+
+ '<label class="sn-field"><span>'+esc(T("manual"))+'</span><input id="sn-manual" type="email" placeholder="friend@example.com"></label>'+
+ '<div class="sn-actions"><button id="sn-manual-invite">✉ Invite</button></div>'+
+ '<div id="sn-local-contacts"></div></div>';
+}
+function renderLocalContacts(){
+ var host=document.getElementById("sn-local-contacts");if(!host)return;
+ host.innerHTML=localContacts.map(function(c){
+  return '<div class="sn-row"><strong>'+esc(c.name||c.email)+"</strong><p>"+esc(c.email||"")+
+   '</p><div class="sn-actions">'+(c.email?
+   '<a href="mailto:'+esc(c.email)+'?subject='+encodeURIComponent("Join me on JESUS")+
+   '&body='+encodeURIComponent(inviteText())+'">✉ Invite</a>':"")+"</div></div>";}).join("");
+}
+function bindContacts(){
+ var device=document.getElementById("sn-device");
+ if(device)device.addEventListener("click",function(){
+  navigator.contacts.select(["name","email"],{multiple:true}).then(function(list){
+   localContacts=(list||[]).map(function(c){return{name:(c.name||[])[0]||"",
+    email:(c.email||[])[0]||""};}).filter(function(c){return c.email;});
+   renderLocalContacts();
+  }).catch(function(){});
+ });
+ var vcard=document.getElementById("sn-vcard");
+ if(vcard)vcard.addEventListener("change",function(){
+  var file=vcard.files[0];if(!file)return;
+  file.text().then(function(text){
+   localContacts=[];
+   text.split(/BEGIN:VCARD/i).slice(1).forEach(function(card){
+    var name=(card.match(/^FN[^:]*:(.+)$/im)||[])[1]||"";
+    var email=(card.match(/^EMAIL[^:]*:(.+)$/im)||[])[1]||"";
+    if(email)localContacts.push({name:name.trim(),email:email.trim()});
+   });renderLocalContacts();
+  });
+ });
+ var share=document.getElementById("sn-share");
+ if(share)share.addEventListener("click",function(){
+  if(navigator.share)navigator.share({title:"JESUS",text:inviteText(),url:inviteUrl()});
+  else if(navigator.clipboard)navigator.clipboard.writeText(inviteText());
+ });
+ var manual=document.getElementById("sn-manual-invite");
+ if(manual)manual.addEventListener("click",function(){
+  var email=document.getElementById("sn-manual").value.trim();if(!email)return;
+  location.href="mailto:"+encodeURIComponent(email)+"?subject="+
+   encodeURIComponent("Join me on JESUS")+"&body="+encodeURIComponent(inviteText());
+ });
+ renderLocalContacts();
+}
+function renderSocial(){
+ var host=document.getElementById("sn-social-panel");if(!host||!socialTab)return;
+ document.querySelectorAll("#messages .msg-panel").forEach(function(p){p.hidden=true;});
+ host.hidden=false;
+ if(socialTab==="contacts"){
+  host.innerHTML=contactsHtml()+'<div class="sn-card"><h3>'+esc(T("contacts"))+
+   '</h3><label class="sn-field"><span>'+esc(T("search"))+
+   '</span><input id="sn-search"></label><div id="sn-members"></div></div>';
+  bindContacts();
+  var load=function(){
+   var q=document.getElementById("sn-search").value.trim();
+   api("/api/members"+(q?"?q="+encodeURIComponent(q):"")).then(function(d){
+    var box=document.getElementById("sn-members");
+    box.innerHTML=(d.members||[]).map(memberRow).join("")||'<p class="sn-note">—</p>';
+    bindMemberActions(box,load);
+   }).catch(function(e){document.getElementById("sn-members").innerHTML=
+    '<p class="sn-note">'+esc(e.status===404?T("activating"):e.message)+"</p>";});
+  };
+  document.getElementById("sn-search").addEventListener("input",load);load();return;
+ }
+ if(!token()){host.innerHTML='<div class="sn-card"><p class="sn-note">'+esc(T("login"))+"</p></div>";return;}
+ host.innerHTML='<div class="sn-card"><p class="sn-note">…</p></div>';
+ api("/api/social/me").then(function(d){
+  if(socialTab==="friends"){
+   host.innerHTML=
+    (d.incoming_requests.length?'<div class="sn-card"><h3>'+esc(T("requests"))+" ("+
+      d.incoming_requests.length+")</h3>"+d.incoming_requests.map(memberRow).join("")+"</div>":"")+
+    '<div class="sn-card"><h3>'+esc(T("friends"))+" ("+d.counts.friends+")</h3>"+
+     (d.friends.map(memberRow).join("")||'<p class="sn-note">—</p>')+"</div>"+
+    '<div class="sn-card"><h3>'+esc(T("suggestions"))+"</h3>"+
+     d.suggestions.map(memberRow).join("")+"</div>";
+  }else{
+   host.innerHTML='<div class="sn-card"><h3>'+esc(T("followers"))+" ("+d.counts.followers+")</h3>"+
+     (d.followers.map(memberRow).join("")||'<p class="sn-note">—</p>')+"</div>"+
+    '<div class="sn-card"><h3>'+esc(T("following"))+" ("+d.counts.following+")</h3>"+
+     (d.following.map(memberRow).join("")||'<p class="sn-note">—</p>')+"</div>";
+  }
+  bindMemberActions(host,renderSocial);refreshUnread();
+ }).catch(function(e){host.innerHTML='<div class="sn-card"><p class="sn-note">'+
+  esc(e.status===404?T("activating"):e.message)+"</p></div>";});
+}
+function ensureSocialTabs(){
+ var tabs=document.getElementById("msg-tabs");if(!tabs)return;
+ [["contacts",T("contacts")],["friends",T("friends")],["followers",T("followers")]]
+ .forEach(function(pair){
+  var btn=tabs.querySelector('[data-sn-tab="'+pair[0]+'"]');
+  if(!btn){btn=document.createElement("button");btn.type="button";btn.className="msg-tab";
+   btn.setAttribute("role","tab");btn.setAttribute("data-sn-tab",pair[0]);
+   btn.setAttribute("aria-selected","false");
+   btn.addEventListener("click",function(){
+    socialTab=pair[0];
+    tabs.querySelectorAll("[data-msg-tab],[data-sn-tab]").forEach(function(b){
+     b.setAttribute("aria-selected",b===btn?"true":"false");});
+    renderSocial();
+   });tabs.appendChild(btn);}
+  btn.textContent=pair[1];
+ });
+ if(!document.getElementById("sn-social-panel")){
+  var panelEl=document.createElement("div");panelEl.id="sn-social-panel";
+  panelEl.className="msg-panel";panelEl.hidden=true;
+  tabs.parentNode.insertBefore(panelEl,tabs.nextSibling);
+ }
+}
+document.addEventListener("click",function(e){
+ if(e.target.closest&&e.target.closest("[data-msg-tab]")){
+  socialTab=null;var p=document.getElementById("sn-social-panel");if(p)p.hidden=true;
+  document.querySelectorAll("[data-sn-tab]").forEach(function(b){
+   b.setAttribute("aria-selected","false");});
+ }
+},true);
+function ensureAll(){ensureBell();ensureFounderMail();ensureProfileLinks();ensureSocialTabs();}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(ensureAll,250);})
+ .observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",function(){
+ setTimeout(function(){ensureAll();refreshUnread();if(socialTab)renderSocial();},80);});
+document.addEventListener("jesus-lang-changed",function(){setTimeout(ensureAll,80);});
+window.addEventListener("hashchange",function(){
+ setTimeout(function(){ensureAll();refreshUnread();},80);});
+ensureAll();refreshUnread();setInterval(refreshUnread,60000);
+window.JesusSocialNotifications={refresh:refreshUnread,open:function(){togglePanel();}};
+})();
+</script>
+
 </body>
 </html>
