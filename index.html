@@ -13444,5 +13444,46 @@ window.JesusFrontWhatsapp={refresh:run};
 })();
 </script>
 
+<!-- jesus-feed-first layer (Endel 2026-12-19): front page = Feed publications first.
+     No hero/Welcome/big JESUS/Christmas card/stories circles before feed; bottom icons enough.
+     Welcome to the House of JESUS appears inside JESUS menu drawer top.
+     Christmas plan via menu/Devotional/Jesus School; Invite via menu.
+     Preserve/re-append after every export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-feed-first-style">
+#feed .hero{display:none!important}
+#feed .xmas-feed-card,#feed .xmas-card{display:none!important}
+#feed .jfw-actions{display:none!important}
+#feed .bible-cta,#feed .feed-heading,#feed .composer-note{display:none!important}
+#feed .feed-block{padding-top:.35rem!important}
+#feed{padding-top:0!important}
+.bottom-nav{display:flex!important}
+.bottom-nav a{flex:1 1 0!important;min-width:0!important}
+.jff-welcome{padding:.9rem .8rem .55rem;text-align:center}
+.jff-welcome .jff-welcome-small{display:block;font:700 .68rem/1.3 var(--font-body);letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+.jff-welcome .jff-welcome-name{display:block;font:800 1.9rem/1.1 var(--font-display,serif);letter-spacing:.18em;color:#9E0A1F;margin-top:.15rem}
+</style>
+<script id="jesus-feed-first">
+(function(){
+"use strict";
+var L={en:"Welcome to the House of",fr:"Bienvenue dans la Maison de",es:"Bienvenido a la Casa de",pt:"Bem-vindo à Casa de"};
+function lang(){var l=(document.documentElement.lang||localStorage.getItem("jesus-lang")||"en").slice(0,2);return L[l]?l:"en";}
+function welcomeInMenu(){
+ var panel=document.getElementById("menu-panel");if(!panel)return;
+ var grid=panel.querySelector(".menu-grid")||panel;
+ var w=panel.querySelector(".jff-welcome");
+ if(!w){w=document.createElement("div");w.className="jff-welcome";
+  w.innerHTML='<span class="jff-welcome-small"></span><span class="jff-welcome-name">JESUS</span>';
+  grid.insertBefore(w,grid.firstChild);}
+ var small=w.querySelector(".jff-welcome-small");
+ if(small&&small.textContent!==L[lang()])small.textContent=L[lang()];
+}
+function run(){welcomeInMenu();}
+new MutationObserver(function(){run();}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-lang-changed",run);
+run();
+window.JesusFeedFirst={refresh:run};
+})();
+</script>
+
 </body>
 </html>
