@@ -13507,5 +13507,109 @@ window.JesusFeedFirst={refresh:run};
 })();
 </script>
 
+<!-- jesus-post-fix-red-messages layer (Endel 2026-12-19): Feed post cards fit phone
+     (no horizontal overflow, date fully visible, markdown artifacts removed, images fit),
+     Messages RED beautiful icon messaging layout (not email, not green).
+     Root cause fixed: IG rule "#feed article.card img{width:100%}" stretched the round
+     .post-avatar to full width, pushing name/date off the right edge.
+     Preserve/re-append after every export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-post-fix-red-messages-style">
+/* ===== Post cards: fit phone, no horizontal scroll ===== */
+html,body{overflow-x:clip!important;max-width:100%}
+*,*::before,*::after{box-sizing:border-box}
+img,video,iframe{max-width:100%}
+#feed .wrap,#community .wrap,#media .wrap{width:100%;max-width:100%}
+#feed .feed-column,#community .feed-column{width:100%;max-width:34rem;margin:0 auto;min-width:0}
+#feed article.card,#feed .feed-card,#community article.card,#media article.card{
+ width:100%!important;max-width:100%!important;min-width:0!important;overflow:hidden}
+#feed article.card *,#community article.card *{min-width:0}
+.post-head{display:flex!important;align-items:center;gap:.65rem;padding:.7rem .15rem!important;max-width:100%}
+.post-avatar,#feed article.card img.post-avatar,#community article.card img.post-avatar{
+ width:2.45rem!important;height:2.45rem!important;min-width:2.45rem;flex:0 0 2.45rem!important;
+ border-radius:999px!important;object-fit:cover!important}
+.post-head-text{flex:1 1 auto!important;min-width:0!important}
+.post-name,.post-meta{white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
+.post-meta{display:block!important;visibility:visible!important;opacity:1!important}
+.post-kind{flex:0 1 auto!important;max-width:38%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+@media(max-width:430px){.post-kind{display:none!important}}
+.post-media{width:100%!important;max-width:100%!important;overflow:hidden}
+.post-media>img.pub-img,.post-media>img.post-img{width:100%!important;height:100%!important;object-fit:cover!important}
+#feed article.card img:not(.post-avatar),#community article.card img:not(.post-avatar){
+ width:100%;height:auto;max-width:100%;object-fit:cover}
+article.card p,article.card h2,article.card h3,article.card h4,article.card .post-text,
+article.card .verse-text,article.card .caption{overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.post-actions,.feed-actions{display:flex;flex-wrap:wrap;gap:.35rem;max-width:100%}
+.post-overlay{left:.8rem!important;right:.8rem!important;overflow-wrap:anywhere}
+.social-embed,.social-embed iframe{width:100%!important;max-width:100%!important}
+.bottom-nav{left:.6rem!important;right:.6rem!important;max-width:calc(100vw - 1.2rem)}
+.bottom-nav a{flex:1 1 0!important;min-width:0!important;font-size:.72rem!important;padding-left:.1rem!important;padding-right:.1rem!important}
+.share-fab{max-width:calc(100vw - 2rem)}
+
+/* ===== Messages: RED, beautiful icon messaging (not email) ===== */
+#messages .msg-tabs{background:#9E0A1F!important}
+#messages .msg-tab{color:rgba(255,255,255,.78)!important}
+#messages .msg-tab[aria-selected="true"]{color:#fff!important;border-bottom-color:#fff!important}
+#messages .msg-avatar{background:linear-gradient(135deg,#C1122F,#9E0A1F)!important;color:#fff!important}
+#messages .jmd-dot{background:#9E0A1F!important;color:#fff!important}
+#messages .msg-thread-head{background:#9E0A1F!important;color:#fff!important}
+#messages .msg-thread-head h3{color:#fff!important}
+#messages .msg-thread-head .msg-avatar{background:rgba(255,255,255,.25)!important}
+#messages .msg-messages{background:#FFF6F6!important;background-image:radial-gradient(rgba(158,10,31,.07) 1px,transparent 1.4px);background-size:18px 18px}
+html[data-theme="dark"] #messages .msg-messages{background:#160B0D!important;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.4px)}
+#messages .msg-bubble{background:#fff!important;color:#1c1c1c!important;border-radius:14px!important;border-top-left-radius:4px!important;box-shadow:0 1px 2px rgba(0,0,0,.12);max-width:82%;overflow-wrap:anywhere}
+#messages .msg-bubble.mine{background:#9E0A1F!important;color:#fff!important;border-radius:14px!important;border-top-right-radius:4px!important}
+#messages .msg-bubble.mine .msg-when,#messages .msg-bubble.mine .msg-from{color:rgba(255,255,255,.85)!important}
+html[data-theme="dark"] #messages .msg-bubble{background:#2A1A1E!important;color:#F5ECEE!important}
+html[data-theme="dark"] #messages .msg-bubble.mine{background:#B30D26!important;color:#fff!important}
+#messages .msg-from{color:#9E0A1F!important;font-weight:800}
+#messages .jmd-date{background:#FBE3E8!important;color:#7A0718!important;border:0!important;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+html[data-theme="dark"] #messages .jmd-date{background:#33151B!important;color:#F3C3CD!important}
+.jfw-ticks{color:#FFD7DE!important}
+#messages .msg-thread-composer button[type="submit"],#messages .faith-send{background:#9E0A1F!important;color:#fff!important;border-radius:999px!important}
+.jfw-mic{background:#9E0A1F!important;color:#fff!important}
+#messages .msg-card{border-bottom:1px solid var(--border)}
+#messages .msg-card:active{background:rgba(158,10,31,.06)}
+#messages .jmd-search{border-radius:999px!important}
+#messages .msg-thread-composer textarea,#messages .faith-form .field{border-radius:999px!important;padding-left:1rem!important}
+</style>
+<script id="jesus-post-fix-red-messages">
+(function(){
+"use strict";
+/* Remove markdown artifacts (**bold**, __bold__, `code`, ## headings, [text](url))
+   from rendered post text, keeping the words clean. */
+function cleanText(t){
+ return t
+  .replace(/\*\*([^*]+)\*\*/g,"$1")
+  .replace(/__([^_]+)__/g,"$1")
+  .replace(/(^|\s)\*([^*\n]+)\*(?=\s|$|[.,!?;:])/g,"$1$2")
+  .replace(/`([^`]+)`/g,"$1")
+  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,"$1")
+  .replace(/^\s{0,3}#{1,6}\s+/gm,"")
+  .replace(/\*\*/g,"");
+}
+var busy=false;
+function cleanMarkdown(root){
+ if(busy)return;busy=true;
+ try{
+  var scope=root||document;
+  var walker=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT,{
+   acceptNode:function(n){
+    if(!n.nodeValue||(!/\*\*|__|`|^\s*#{1,6}\s|\[[^\]]+\]\(https?:/.test(n.nodeValue)))return NodeFilter.FILTER_REJECT;
+    var p=n.parentElement;
+    if(!p||p.closest("script,style,textarea,input,code,pre"))return NodeFilter.FILTER_REJECT;
+    if(!p.closest("#feed,#community,#media,#blog,#messages,.feed-card,article.card"))return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_ACCEPT;}});
+  var nodes=[],n;while((n=walker.nextNode()))nodes.push(n);
+  nodes.forEach(function(node){var c=cleanText(node.nodeValue);if(c!==node.nodeValue)node.nodeValue=c;});
+ }finally{busy=false;}
+}
+var timer=null;
+function schedule(){clearTimeout(timer);timer=setTimeout(function(){cleanMarkdown(document.body);},60);}
+new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});
+cleanMarkdown(document.body);
+window.JesusPostFix={clean:cleanMarkdown};
+})();
+</script>
+
 </body>
 </html>
