@@ -266,7 +266,7 @@ function createApp(db, options = {}) {
 
   // Publishing/portfolio forms may carry one small picture upload (capped in
   // cleanImageData); every other endpoint keeps the tight 32 KB limit.
-  app.use(['/api/posts', '/api/portfolios', '/api/founder', '/api/media', '/api/social', '/api/notifications'], express.json({ limit: '700kb' }));
+  app.use(['/api/posts', '/api/portfolios', '/api/founder', '/api/media', '/api/social', '/api/notifications', '/api/bible'], express.json({ limit: '700kb' }));
   // Saved school/reading state rides on PATCH /api/auth/me.
   app.use('/api/auth', express.json({ limit: '64kb' }));
   app.use(express.json({ limit: '32kb' }));
@@ -818,7 +818,7 @@ function createApp(db, options = {}) {
     wrap(async (req, res) => {
       if (!requireAuth(req, res)) return;
       const userId = req.user.id;
-      const [posts, reactions, prayers, portfolios, comments, community, conversations] =
+      const [posts, reactions, prayers, portfolios, comments, community, conversations, bibleNotes] =
         await Promise.all([
           db.listPostsByUser(userId, 100),
           db.listUserReactions(userId, 200),
@@ -827,6 +827,7 @@ function createApp(db, options = {}) {
           db.listCommentsByUser(userId, 200),
           db.listCommunityByUser(userId, 100),
           db.listConversationsForUser(req.user, 100),
+          db.listBibleNotes(userId),
         ]);
       res.json({
         user: publicUser(req.user),
@@ -837,6 +838,7 @@ function createApp(db, options = {}) {
         portfolio: portfolios[0] || null,
         comments,
         community_posts: community,
+        bible_notes: bibleNotes,
         conversations: conversations.map((r) =>
           publicConversation(r, r.participant_details)
         ),

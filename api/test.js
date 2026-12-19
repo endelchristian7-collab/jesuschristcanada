@@ -1593,6 +1593,23 @@ async function main() {
     check('founder appears as member with same follow/friend system',
       r.status === 200 && (r.json.members || []).some((m) => m.founder === true));
 
+    r = await call('POST', '/api/bible/notes', {
+      book: 'John', chapter: 1, verse: 1, version: 'kjv', color: 'yellow',
+      verse_text: 'In the beginning was the Word', note: 'Founder note persists',
+    }, authH(founderToken));
+    check('founder bible note+highlight saves', r.status === 201 && r.json.note.note === 'Founder note persists');
+    r = await call('GET', '/api/bible/notes', undefined, authH(founderToken));
+    check('founder bible note persists on reload (API)',
+      r.status === 200 && r.json.notes.some((n) => n.book === 'John' && n.color === 'yellow'));
+    r = await call('GET', '/api/auth/activity', undefined, authH(founderToken));
+    check('bible notes included in My activity',
+      r.status === 200 && (r.json.bible_notes || []).some((n) => n.note === 'Founder note persists'));
+    r = await call('POST', '/api/bible/notes', {
+      book: 'John', chapter: 1, verse: 2, version: 'kjv', color: null,
+      verse_text: 'The same was in the beginning with God', note: 'Note without highlight',
+    }, authH(founderToken));
+    check('note without highlight saves', r.status === 201);
+
     // restore defaults for later checks / clean state
     await call('PUT', '/api/founder/settings',
       { design: { accent: 'red' }, algorithm: { media_minutes: 10, feed_minutes: 60, spotify_enabled: true, disabled_categories: [] } },
