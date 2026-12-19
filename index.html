@@ -13632,5 +13632,71 @@ window.JesusPostFix={clean:cleanMarkdown};
 })();
 </script>
 
+<!-- jesus-scroll-bible-typographic layer (Endel 2026-12-19): house icon off
+     JESUS menu button (JESUS ▾ only); Scroll Bible posts WITHOUT AI images:
+     clean typographic gradient cards, verse large, reference chip, legend
+     full text, Like/Amen/Comment/Share/Save preserved, smooth chapter-after-
+     chapter scroll, picker/progress/Listen male voice preserved. Simple
+     Reading stays first. Preserve/re-append after every export/mirror until
+     baked natively into jesus + jesus-2. -->
+<style id="jesus-scroll-bible-typographic-style">
+/* JESUS menu button: wordmark only, no house icon */
+nav.site .brand svg,nav.site .brand .jid-nav-icon,nav.site .brand img{display:none!important}
+nav.site .brand{gap:.3rem!important}
+/* Scroll Bible typographic posts (no AI images) */
+#bible-feed{scroll-behavior:smooth}
+#bible-feed .bible-post{content-visibility:auto;contain-intrinsic-size:auto 640px}
+#bible-feed .bible-post .post-media.jsb-typo{position:relative;aspect-ratio:4/5;max-height:78vh;width:100%;display:flex;align-items:center;justify-content:center;padding:2.2rem 1.6rem 3rem;overflow:hidden;border-radius:22px}
+#bible-feed .bible-post .post-media.jsb-typo img{display:none!important}
+#bible-feed .bible-post .post-media.jsb-typo::before{content:"✝";position:absolute;top:.9rem;left:50%;transform:translateX(-50%);font-size:1.15rem;opacity:.75;color:#fff}
+#bible-feed .bible-post .post-media.jsb-typo::after{content:"";position:absolute;inset:auto -20% -35% -20%;height:55%;background:radial-gradient(ellipse at center,rgba(255,255,255,.28),transparent 65%);pointer-events:none}
+#bible-feed .bible-post .post-media.jsb-g0{background:linear-gradient(160deg,#7a0a1c,#9E0A1F 55%,#c2273f)}
+#bible-feed .bible-post .post-media.jsb-g1{background:linear-gradient(160deg,#123a6d,#1d5fa8 60%,#3f8fd2)}
+#bible-feed .bible-post .post-media.jsb-g2{background:linear-gradient(160deg,#5b2a86,#7d3fb3 60%,#a86fd6)}
+#bible-feed .bible-post .post-media.jsb-g3{background:linear-gradient(160deg,#0d5c46,#12805c 60%,#2aa87f)}
+#bible-feed .bible-post .post-media.jsb-g4{background:linear-gradient(160deg,#8a4b08,#b96a12 60%,#e09a2e)}
+#bible-feed .bible-post .post-media.jsb-g5{background:linear-gradient(160deg,#263238,#455a64 60%,#78909c)}
+#bible-feed .bible-post .post-media.jsb-typo .post-overlay{position:relative;z-index:1;margin:0;text-align:center;color:#fff;font-family:var(--font-serif,Georgia,serif);font-weight:650;font-size:clamp(1.35rem,5.6vw,2rem);line-height:1.45;text-shadow:0 2px 18px rgba(0,0,0,.25);max-width:34ch}
+#bible-feed .bible-post .post-media.jsb-typo .post-overlay.long{font-size:clamp(1.15rem,4.8vw,1.6rem)}
+#bible-feed .bible-post .post-media.jsb-typo .post-overlay.xlong{font-size:clamp(1rem,4.2vw,1.35rem);line-height:1.5}
+#bible-feed .bible-post .post-media.jsb-typo .post-overlay.chapter-title{font-size:clamp(2rem,9vw,3.2rem);letter-spacing:.02em}
+#bible-feed .bible-post .post-media.jsb-typo .post-chip{position:absolute;z-index:2;left:50%;bottom:1rem;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#7a0a1c;font-weight:750;font-size:.85rem;padding:.32rem .8rem;border-radius:999px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+#bible-feed .bible-post .legend{font-size:1rem;line-height:1.65}
+@media (prefers-reduced-motion:reduce){#bible-feed{scroll-behavior:auto}}
+</style>
+<script id="jesus-scroll-bible-typographic">
+(function(){
+"use strict";
+function cleanBrand(){
+  var brand=document.querySelector("nav.site .brand");
+  if(!brand)return;
+  Array.prototype.slice.call(brand.querySelectorAll("svg,img,.jid-nav-icon")).forEach(function(n){n.remove();});
+  var t=(brand.textContent||"").replace(/\s+/g," ").trim();
+  if(t!=="JESUS"){brand.textContent="JESUS";}
+  brand.setAttribute("aria-label","JESUS menu");brand.title="JESUS";
+}
+function hash(s){var h=0;s=String(s||"");for(var i=0;i<s.length;i++)h=((h*31)+s.charCodeAt(i))>>>0;return h;}
+function typoPost(post){
+  if(!post||post.getAttribute("data-jsb-typo")==="1")return;
+  var media=post.querySelector(".post-media");if(!media)return;
+  Array.prototype.slice.call(media.querySelectorAll("img")).forEach(function(n){n.remove();});
+  var seed=(post.getAttribute("data-book")||"")+"-"+(post.getAttribute("data-chapter")||"")+"-"+(post.getAttribute("data-verse")||"");
+  media.classList.add("jsb-typo","jsb-g"+(hash(seed)%6));
+  post.setAttribute("data-jsb-typo","1");
+}
+function run(){
+  cleanBrand();
+  var feed=document.getElementById("bible-feed");
+  if(feed)Array.prototype.slice.call(feed.querySelectorAll(".bible-post")).forEach(typoPost);
+}
+var scheduled=false;
+function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(function(){scheduled=false;run();});}
+new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-lang-changed",queue);
+run();
+window.JesusScrollBibleTypographic={refresh:run};
+})();
+</script>
+
 </body>
 </html>
