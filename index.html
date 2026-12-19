@@ -15342,5 +15342,268 @@ loadNotes();
 window.JesusBibleSmart={notes:function(){return notes;},load:loadNotes};
 })();
 </script>
+<!-- jesus-media-moderation (Endel 2026-12-19): users help build
+     Christian Media. Submit category/link/title; clear Christian
+     media auto-approves, difficult items go to Endel's Founder
+     Studio Moderation queue (approve/reject/edit) + ChristMind.
+     Preserve/re-append after every export/mirror. -->
+<style id="jesus-media-moderation-style">
+#mm-submit-btn{border:0!important;background:#9E0A1F!important;color:#fff!important;font-weight:850!important}
+.mm-card{border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:1rem;margin:1rem 0}
+.mm-card h3{margin:.1rem 0 .5rem}.mm-note{color:var(--dim);line-height:1.5}
+.mm-field{display:block;margin:.65rem 0}.mm-field span{display:block;font-weight:750;font-size:.9rem;margin-bottom:.3rem}
+.mm-field input,.mm-field textarea,.mm-field select{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:14px;background:var(--bg);color:var(--text);padding:.7rem .85rem;font:inherit}
+.mm-btn{border:0;border-radius:999px;background:#9E0A1F;color:#fff;padding:.75rem 1.2rem;font:inherit;font-weight:850;cursor:pointer}
+.mm-btn.secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.mm-status{min-height:1.4rem;font-weight:800;margin-top:.6rem}.mm-status.error{color:#9E0A1F}
+.mm-row{border-top:1px solid var(--border);padding:.85rem 0}.mm-row:first-of-type{border-top:0}
+.mm-row p{margin:.2rem 0;color:var(--dim);overflow-wrap:anywhere}
+.mm-badge{display:inline-flex;margin:.25rem .3rem 0 0;padding:.18rem .55rem;border-radius:999px;background:#9E0A1F;color:#fff;font-size:.78rem;font-weight:850}
+.mm-badge.soft{background:var(--surface-alt,var(--surface));color:var(--text);border:1px solid var(--border)}
+.mm-checks{font-size:.88rem;line-height:1.6;color:var(--dim)}
+.mm-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem}
+.mm-actions button{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:.5rem .85rem;font:inherit;font-weight:800;cursor:pointer}
+.mm-actions button.approve{background:#15803D;border-color:#15803D;color:#fff}
+.mm-actions button.reject{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+</style>
+<script id="jesus-media-moderation">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+var CATS=[["books","📚 Books"],["music","🎵 Music"],["documentaries","🎬 Documentaries"],
+["movies","🍿 Movies"],["videos","▶ Videos"],["podcast","🎙 Podcasts"],
+["worship","🙌 Worship"],["faith","✝ Faith"],["encouragement","💛 Encouragement"],
+["prophetic","🔥 Prophetic"]];
+var L={
+submit:{en:"＋ Submit media",fr:"＋ Soumettre un média",es:"＋ Enviar medio",pt:"＋ Enviar mídia"},
+title:{en:"Build the Christian Media library",fr:"Construis la bibliothèque Média chrétienne",es:"Construye la biblioteca de medios cristianos",pt:"Construa a biblioteca de mídia cristã"},
+note:{en:"Share good Christian media. Clear items are auto-approved and published; difficult items go to Endel for review.",
+fr:"Partage de bons médias chrétiens. Les éléments clairs sont approuvés automatiquement ; les cas difficiles vont à Endel.",
+es:"Comparte buen contenido cristiano. Lo claro se aprueba automáticamente; lo difícil va a Endel.",
+pt:"Compartilhe boa mídia cristã. Itens claros são aprovados automaticamente; casos difíceis vão para Endel."},
+category:{en:"Section / category",fr:"Section / catégorie",es:"Sección / categoría",pt:"Seção / categoria"},
+name:{en:"Your name",fr:"Ton nom",es:"Tu nombre",pt:"Seu nome"},
+itemTitle:{en:"Title",fr:"Titre",es:"Título",pt:"Título"},
+desc:{en:"Why is it good? (short description)",fr:"Pourquoi est-ce bon ? (courte description)",es:"¿Por qué es bueno? (descripción corta)",pt:"Por que é bom? (descrição curta)"},
+link:{en:"Media link (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon…)",fr:"Lien média (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon…)",es:"Enlace (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon…)",pt:"Link (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon…)"},
+image:{en:"Picture link (optional)",fr:"Lien d'image (optionnel)",es:"Enlace de imagen (opcional)",pt:"Link de imagem (opcional)"},
+send:{en:"✦ Submit for auto-check",fr:"✦ Soumettre pour vérification",es:"✦ Enviar para revisión automática",pt:"✦ Enviar para verificação"},
+sending:{en:"Checking…",fr:"Vérification…",es:"Revisando…",pt:"Verificando…"},
+mine:{en:"My submissions",fr:"Mes soumissions",es:"Mis envíos",pt:"Meus envios"},
+modTab:{en:"⚖ Moderation",fr:"⚖ Modération",es:"⚖ Moderación",pt:"⚖ Moderação"},
+queue:{en:"Media waiting for your review",fr:"Médias en attente de ta révision",es:"Medios esperando tu revisión",pt:"Mídias aguardando sua revisão"},
+empty:{en:"Queue empty. Clear Christian media auto-approves; only difficult items come to you.",
+fr:"File vide. Les médias chrétiens clairs sont approuvés automatiquement ; seuls les cas difficiles viennent à toi.",
+es:"Cola vacía. Lo claro se aprueba automáticamente; solo lo difícil llega a ti.",
+pt:"Fila vazia. Mídia cristã clara é aprovada automaticamente; só casos difíceis chegam a você."},
+approve:{en:"✓ Approve & publish",fr:"✓ Approuver et publier",es:"✓ Aprobar y publicar",pt:"✓ Aprovar e publicar"},
+reject:{en:"✕ Reject",fr:"✕ Rejeter",es:"✕ Rechazar",pt:"✕ Rejeitar"},
+edit:{en:"✎ Edit",fr:"✎ Modifier",es:"✎ Editar",pt:"✎ Editar"},
+loading:{en:"Loading…",fr:"Chargement…",es:"Cargando…",pt:"Carregando…"},
+activating:{en:"Media submissions are activating on the server. Try again after the server update.",
+fr:"Les soumissions s'activent sur le serveur. Réessaie après la mise à jour.",
+es:"Los envíos se están activando en el servidor. Inténtalo tras la actualización.",
+pt:"Os envios estão ativando no servidor. Tente após a atualização."}};
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";
+ return["en","fr","es","pt"].indexOf(l)>=0?l:"en";}
+function T(k){return L[k][lang()]||L[k].en;}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function token(){return localStorage.getItem("jesus-auth-token")||"";}
+function user(){try{return JSON.parse(localStorage.getItem("jesus-auth-user")||"null");}catch(e){return null;}}
+function isFounder(){return !!(window.JesusFounderStudio&&window.JesusFounderStudio.isFounder());}
+function api(path,opts){opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
+ if(token())opts.headers.Authorization="Bearer "+token();
+ return fetch(API+path,opts).then(function(r){return r.json().catch(function(){return{};}).then(function(j){
+  if(!r.ok&&!j.submission){var e=new Error(j.error||j.message||("HTTP "+r.status));e.status=r.status;e.data=j;throw e;}
+  j._status=r.status;return j;});});}
+function mediaSection(){var h=(location.hash||"").replace(/^#/,"");
+ return h.indexOf("media/")===0?h.slice(6):"";}
+function presetCategory(){
+ var sec=mediaSection();
+ if(sec==="podcasts")return"podcast";
+ return CATS.some(function(c){return c[0]===sec;})?sec:"faith";
+}
+
+/* ---------- User submit form in Christian Media ---------- */
+var panel=null;
+function ensurePanel(){
+ var media=document.getElementById("media");if(!media)return null;
+ if(panel&&document.body.contains(panel))return panel;
+ panel=document.createElement("div");panel.id="mm-panel";panel.className="mm-card";panel.hidden=true;
+ var wrap=media.querySelector(".wrap")||media;
+ var library=document.getElementById("media-library");
+ if(library&&library.parentNode===wrap)wrap.insertBefore(panel,library.nextSibling);
+ else wrap.appendChild(panel);
+ renderForm();
+ return panel;
+}
+function field(label,inner){return '<label class="mm-field"><span>'+esc(label)+'</span>'+inner+'</label>';}
+function renderForm(){
+ if(!panel)return;
+ var u=user();
+ panel.innerHTML="<h3>✦ "+esc(T("title"))+"</h3><p class='mm-note'>"+esc(T("note"))+"</p>"+
+ '<form id="mm-form">'+
+ field(T("category"),'<select name="category">'+CATS.map(function(c){
+   return '<option value="'+c[0]+'"'+(c[0]===presetCategory()?" selected":"")+'>'+c[1]+'</option>';}).join("")+"</select>")+
+ (u?"":field(T("name"),'<input name="author_name" maxlength="60" required>'))+
+ field(T("itemTitle"),'<input name="title" maxlength="200" required>')+
+ field(T("desc"),'<textarea name="text" rows="3" maxlength="2000" placeholder="Jesus…"></textarea>')+
+ field(T("link"),'<input name="media_url" inputmode="url" placeholder="https://…" required>')+
+ field(T("image"),'<input name="image_url" inputmode="url" placeholder="https://…">')+
+ '<button class="mm-btn" type="submit">'+esc(T("send"))+'</button>'+
+ '<div class="mm-status" role="status"></div></form><div id="mm-mine"></div>';
+ panel.querySelector("form").addEventListener("submit",submitMedia);
+ renderMine();
+}
+function renderMine(){
+ var host=panel&&panel.querySelector("#mm-mine");if(!host||!token())return;
+ api("/api/media/submissions/mine").then(function(d){
+  if(!d.submissions||!d.submissions.length){host.innerHTML="";return;}
+  host.innerHTML="<h4>"+esc(T("mine"))+"</h4>"+d.submissions.slice(0,10).map(function(x){
+   return '<div class="mm-row"><strong>'+esc(x.title||x.media_url)+'</strong> '+
+    '<span class="mm-badge soft">'+esc(x.status)+'</span><p>'+esc(x.category||"")+" · "+esc(x.reason||"")+"</p></div>";
+  }).join("");
+ }).catch(function(){host.innerHTML="";});
+}
+function submitMedia(ev){
+ ev.preventDefault();var f=ev.target;
+ var status=f.querySelector(".mm-status");status.className="mm-status";status.textContent=T("sending");
+ var payload={category:f.category.value,title:f.title.value.trim(),text:f.text.value.trim(),
+  media_url:f.media_url.value.trim(),image_url:f.image_url.value.trim()||null};
+ if(f.author_name)payload.author_name=f.author_name.value.trim();
+ api("/api/media/submissions",{method:"POST",body:JSON.stringify(payload)})
+ .then(function(d){
+  status.textContent=(d.auto_approved?"✓ ":"⏳ ")+(d.message||d.status);
+  if(d.auto_approved&&window.JesusFounderStudio)window.JesusFounderStudio.refresh();
+  f.reset();renderMine();refreshBadge();
+ }).catch(function(e){
+  status.className="mm-status error";
+  status.textContent=e.status===404?T("activating"):(e.message||"Error");
+  renderMine();
+ });
+}
+function ensureSubmitButton(){
+ var bar=document.querySelector("#media .media-library-bar");
+ if(!bar)return;
+ ensurePanel();
+ var btn=document.getElementById("mm-submit-btn");
+ if(!btn){
+  btn=document.createElement("button");btn.id="mm-submit-btn";btn.type="button";
+  btn.addEventListener("click",function(){
+   var p=ensurePanel();if(!p)return;
+   var opening=p.hidden;
+   if(opening)renderForm();
+   p.hidden=!opening;
+   if(opening)p.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  bar.appendChild(btn);
+ }
+ btn.textContent=T("submit");
+}
+
+/* ---------- Founder Studio Moderation queue ---------- */
+var modOpen=false,pendingCount=null;
+function ensureModTab(){
+ var section=document.getElementById("founder-studio");if(!section)return;
+ var tabs=section.querySelector(".fs-tabs");if(!tabs)return;
+ var btn=tabs.querySelector("[data-mm-tab]");
+ if(!btn){
+  btn=document.createElement("button");btn.type="button";btn.setAttribute("role","tab");
+  btn.setAttribute("data-mm-tab","");btn.setAttribute("aria-selected","false");
+  btn.addEventListener("click",function(){modOpen=true;renderQueue();});
+  tabs.appendChild(btn);
+ }
+ btn.hidden=!isFounder();
+ btn.textContent=T("modTab")+(pendingCount?" ("+pendingCount+")":"");
+ if(modOpen)btn.setAttribute("aria-selected","true");
+}
+function refreshBadge(){
+ if(!isFounder())return;
+ api("/api/founder/moderation?status=pending").then(function(d){
+  pendingCount=d.pending_count;ensureModTab();
+ }).catch(function(){});
+}
+function renderQueue(){
+ var section=document.getElementById("founder-studio");
+ if(!section||!isFounder())return;
+ ensureModTab();
+ section.querySelectorAll("[data-fs-tab],[data-cm-tab],[data-an-tab],[data-ts-tab]")
+  .forEach(function(b){b.setAttribute("aria-selected","false");});
+ var body=section.querySelector("#fs-body");if(!body)return;
+ body.innerHTML='<div class="mm-card"><h3>'+esc(T("modTab"))+'</h3><p class="mm-note">'+esc(T("loading"))+"</p></div>";
+ api("/api/founder/moderation?status=pending").then(function(d){
+  pendingCount=d.pending_count;ensureModTab();
+  var list=d.submissions||[];
+  body.innerHTML='<div class="mm-card"><h3>⚖ '+esc(T("queue"))+" ("+pendingCount+")</h3>"+
+   (list.length?list.map(function(x){
+    var checks=(x.checks||[]).map(function(c){
+     return (c.ok?"✓ ":"⚠ ")+esc(c.label);}).join("<br>");
+    return '<div class="mm-row" data-mm-id="'+x.id+'">'+
+     (x.image_url?'<img loading="lazy" alt="" src="'+esc(x.image_url)+'" style="width:100%;max-height:12rem;object-fit:cover;border-radius:14px">':"")+
+     "<strong>#"+x.id+" "+esc(x.title||x.media_url)+"</strong>"+
+     '<span class="mm-badge">'+esc(x.category||"")+'</span><span class="mm-badge soft">'+esc(x.media_platform||"link")+"</span>"+
+     "<p>"+esc(x.author_name||"")+" · "+esc(String(x.created_at||"").slice(0,10))+"</p>"+
+     (x.text?"<p>"+esc(x.text)+"</p>":"")+
+     '<p><a href="'+esc(x.media_url)+'" target="_blank" rel="noreferrer">'+esc(x.media_url)+"</a></p>"+
+     '<p><b>'+esc(x.reason||"")+"</b></p>"+
+     (checks?'<div class="mm-checks">'+checks+"</div>":"")+
+     '<div class="mm-actions"><button class="approve" data-mm-act="approve">'+esc(T("approve"))+'</button>'+
+     '<button data-mm-act="edit">'+esc(T("edit"))+'</button>'+
+     '<button class="reject" data-mm-act="reject">'+esc(T("reject"))+"</button></div></div>";
+   }).join(""):'<p class="mm-note">'+esc(T("empty"))+"</p>")+"</div>";
+  body.querySelectorAll("[data-mm-id]").forEach(function(row){
+   var id=row.getAttribute("data-mm-id");
+   var item=list.filter(function(x){return String(x.id)===id;})[0];
+   row.querySelectorAll("[data-mm-act]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+     var act=btn.getAttribute("data-mm-act");
+     if(act==="edit"){
+      var title=prompt(T("itemTitle"),item.title||"");if(title===null)return;
+      var text=prompt(T("desc"),item.text||"");if(text===null)return;
+      var cat=prompt(T("category")+" ("+CATS.map(function(c){return c[0];}).join(", ")+")",item.category||"faith");
+      if(cat===null)return;
+      api("/api/founder/moderation/"+id,{method:"PATCH",
+       body:JSON.stringify({action:"edit",title:title,text:text,category:cat})})
+      .then(renderQueue).catch(function(e){alert(e.message);});
+      return;
+     }
+     api("/api/founder/moderation/"+id+"/"+act,{method:"POST",body:"{}"})
+     .then(function(){
+      if(window.JesusFounderStudio)window.JesusFounderStudio.refresh();
+      renderQueue();
+     }).catch(function(e){alert(e.message);});
+    });
+   });
+  });
+ }).catch(function(e){
+  body.innerHTML='<div class="mm-card"><h3>'+esc(T("modTab"))+'</h3><p class="mm-note">'+
+   esc(e.status===404?T("activating"):e.message)+"</p></div>";
+ });
+}
+document.addEventListener("click",function(e){
+ if(e.target.closest&&e.target.closest("[data-fs-tab],[data-cm-tab],[data-an-tab],[data-ts-tab]")){
+  modOpen=false;
+  var b=document.querySelector("[data-mm-tab]");
+  if(b)b.setAttribute("aria-selected","false");
+ }
+},true);
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(function(){
+ ensureSubmitButton();ensureModTab();
+},250);}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",function(){
+ setTimeout(function(){ensureSubmitButton();ensureModTab();refreshBadge();if(panel&&!panel.hidden)renderForm();},80);});
+document.addEventListener("jesus-lang-changed",function(){
+ setTimeout(function(){ensureSubmitButton();ensureModTab();if(panel&&!panel.hidden)renderForm();},80);});
+window.addEventListener("hashchange",function(){
+ setTimeout(function(){ensureSubmitButton();ensureModTab();refreshBadge();},80);});
+ensureSubmitButton();ensureModTab();refreshBadge();
+setInterval(refreshBadge,60000);
+window.JesusMediaModeration={openSubmit:function(){var p=ensurePanel();if(p){renderForm();p.hidden=false;}},
+ openQueue:function(){modOpen=true;renderQueue();},refreshBadge:refreshBadge};
+})();
+</script>
+
 </body>
 </html>
