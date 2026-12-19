@@ -14841,5 +14841,297 @@ ensureTab();
 window.JesusAnalytics={track:track,open:function(){panelOpen=true;renderPanel();}};
 })();
 </script>
+<!-- jesus-taste-social: founder taste learning + linked social
+     accounts (Endel, 2026-12-19). Taste tab shows what the
+     algorithm learned from Endel's Likes/Amens/Saves/comments and
+     lets him adjust/reset it. Socials tab links YouTube,
+     Instagram, TikTok, Facebook, Spotify and Amazon Music:
+     auto-share toggle, sync now, and manual Share now for his own
+     content links. Founder login only; no passwords/tokens in the
+     browser. Preserve/re-append after every export/mirror. -->
+<style id="jesus-taste-social-style">
+.ts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem}
+.ts-card{border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:1rem}
+.ts-card h3,.ts-card h4{margin:.1rem 0 .6rem}
+.ts-note{color:var(--dim);font-size:.9rem;line-height:1.5}
+.ts-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 .8rem}
+.ts-chip{border:1px solid var(--border);border-radius:999px;padding:.3rem .65rem;font-size:.85rem;font-weight:700;background:var(--surface)}
+.ts-chip b{color:#9E0A1F}
+.ts-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.6rem;margin:.7rem 0}
+.ts-stat{border:1px solid var(--border);border-radius:14px;padding:.7rem}
+.ts-stat b{display:block;font-size:1.35rem}
+.ts-stat span{color:var(--dim);font-size:.82rem;font-weight:700}
+.ts-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.6rem 0}
+.ts-row input[type="text"],.ts-row input[type="url"],.ts-card input[type="text"],.ts-card input[type="url"],.ts-card select{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);padding:.65rem .75rem;font:inherit}
+.ts-card label{display:block;font-weight:750;font-size:.88rem;margin:.55rem 0 .25rem}
+.ts-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:.55rem .9rem;font:inherit;font-weight:800;cursor:pointer}
+.ts-btn.primary{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+.ts-btn:disabled{opacity:.55;cursor:wait}
+.ts-switch{display:flex;align-items:center;gap:.5rem;font-weight:800}
+.ts-switch input{width:1.25rem;height:1.25rem;accent-color:#9E0A1F}
+.ts-status{font-weight:800}
+.ts-status.ok{color:#15803D}.ts-status.wait{color:#B45309}.ts-status.err{color:#B91C1C}
+.ts-platform{display:flex;align-items:center;gap:.65rem}
+.ts-platform-icon{width:2.5rem;height:2.5rem;border-radius:50%;display:grid;place-items:center;background:#9E0A1F;color:#fff;font-weight:900;flex:0 0 auto}
+.ts-dests{display:flex;gap:.8rem;flex-wrap:wrap;margin:.4rem 0}
+.ts-dests label{display:flex;gap:.3rem;align-items:center;margin:0}
+</style>
+<script id="jesus-taste-social">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";return["en","fr","es","pt"].indexOf(l)>=0?l:"en";}
+function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function isFounder(){return !!(window.JesusFounderStudio&&window.JesusFounderStudio.isFounder());}
+function api(path,opts){opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
+ var token=localStorage.getItem("jesus-auth-token")||"";
+ if(token)opts.headers.Authorization="Bearer "+token;
+ return fetch(API+path,opts).then(function(r){return r.json().catch(function(){return{};}).then(function(j){
+  if(!r.ok){var e=new Error(j.error||("HTTP "+r.status));e.status=r.status;throw e;}return j;});});}
+var L={
+ tasteTab:{en:"♥ Taste",fr:"♥ Goût",es:"♥ Gusto",pt:"♥ Gosto"},
+ socialsTab:{en:"🔗 Socials",fr:"🔗 Réseaux",es:"🔗 Redes",pt:"🔗 Redes"},
+ tasteTitle:{en:"Algorithm taste — learning from you",fr:"Goût de l’algorithme — il apprend de toi",es:"Gusto del algoritmo — aprende de ti",pt:"Gosto do algoritmo — aprende de você"},
+ tasteNote:{en:"When you Like, Amen, Save or comment on a post, the algorithm learns its category, source, keywords and language, then shares more like it. The content rule and caps still win.",
+  fr:"Quand tu aimes, dis Amen, enregistres ou commentes, l’algorithme apprend la catégorie, la source, les mots-clés et la langue, puis partage plus de ce genre.",
+  es:"Cuando te gusta, dices Amén, guardas o comentas, el algoritmo aprende la categoría, fuente, palabras y lengua, y comparte más así.",
+  pt:"Quando você curte, diz Amém, salva ou comenta, o algoritmo aprende categoria, fonte, palavras e língua, e compartilha mais assim."},
+ likes:{en:"Likes",fr:"J’aime",es:"Me gusta",pt:"Curtidas"},
+ amens:{en:"Amens",fr:"Amens",es:"Amen",pt:"Améns"},
+ saves:{en:"Saves",fr:"Enregistrés",es:"Guardados",pt:"Salvos"},
+ comments:{en:"Comments",fr:"Commentaires",es:"Comentarios",pt:"Comentários"},
+ categories:{en:"Top categories",fr:"Catégories",es:"Categorías",pt:"Categorias"},
+ sources:{en:"Top sources",fr:"Sources",es:"Fuentes",pt:"Fontes"},
+ keywords:{en:"Keywords",fr:"Mots-clés",es:"Palabras clave",pt:"Palavras-chave"},
+ languages:{en:"Languages",fr:"Langues",es:"Lenguas",pt:"Línguas"},
+ none:{en:"Not learned yet — Like a post you love.",fr:"Pas encore appris — aime une publication.",es:"Aún no aprendido — marca Me gusta.",pt:"Ainda não aprendido — curta uma publicação."},
+ enabled:{en:"Taste learning on",fr:"Apprentissage activé",es:"Aprendizaje activado",pt:"Aprendizado ativado"},
+ strength:{en:"Strength",fr:"Force",es:"Fuerza",pt:"Força"},
+ boostCategory:{en:"Share more of this category",fr:"Partager plus de cette catégorie",es:"Compartir más de esta categoría",pt:"Compartilhar mais desta categoria"},
+ boostKeyword:{en:"Share more about this word",fr:"Partager plus sur ce mot",es:"Compartir más sobre esta palabra",pt:"Compartilhar mais sobre esta palavra"},
+ muteKeyword:{en:"Share less about this word",fr:"Partager moins sur ce mot",es:"Compartir menos sobre esta palabra",pt:"Compartilhar menos sobre esta palavra"},
+ apply:{en:"Apply",fr:"Appliquer",es:"Aplicar",pt:"Aplicar"},
+ reset:{en:"Reset learning",fr:"Réinitialiser",es:"Reiniciar",pt:"Reiniciar"},
+ resetConfirm:{en:"Reset taste learning? Your Likes and comments stay.",fr:"Réinitialiser l’apprentissage ? Tes J’aime et commentaires restent.",es:"¿Reiniciar el aprendizaje? Tus Me gusta quedan.",pt:"Reiniciar o aprendizado? Suas curtidas ficam."},
+ saved:{en:"Saved. The algorithm will use it on the next run.",fr:"Enregistré. L’algorithme l’utilisera au prochain passage.",es:"Guardado. El algoritmo lo usará pronto.",pt:"Salvo. O algoritmo usará em breve."},
+ socialsTitle:{en:"My linked social media",fr:"Mes réseaux sociaux liés",es:"Mis redes sociales vinculadas",pt:"Minhas redes sociais vinculadas"},
+ socialsNote:{en:"Connect your accounts, turn auto-share on, sync now, or paste your own content link and Share now. YouTube auto-syncs by public feed. Other platforms share by link today; official API auto-sync activates when its authorization is set in Railway. Never paste a password here.",
+  fr:"Connecte tes comptes, active le partage automatique, synchronise, ou colle le lien de ton contenu et Partage maintenant. YouTube se synchronise par flux public. Ne colle jamais un mot de passe ici.",
+  es:"Conecta tus cuentas, activa el uso compartido automático, sincroniza o pega tu enlace y Comparte ahora. Nunca pegues una contraseña aquí.",
+  pt:"Conecte suas contas, ative o compartilhamento automático, sincronize ou cole seu link e Compartilhe agora. Nunca cole uma senha aqui."},
+ syncAll:{en:"Sync all auto-share",fr:"Tout synchroniser",es:"Sincronizar todo",pt:"Sincronizar tudo"},
+ handle:{en:"Handle / name",fr:"Pseudo / nom",es:"Usuario / nombre",pt:"Usuário / nome"},
+ profile:{en:"Profile URL",fr:"URL du profil",es:"URL del perfil",pt:"URL do perfil"},
+ external:{en:"Channel / artist / Page ID",fr:"ID chaîne / artiste / Page",es:"ID de canal / artista / Página",pt:"ID do canal / artista / Página"},
+ category:{en:"Category",fr:"Catégorie",es:"Categoría",pt:"Categoria"},
+ autoShare:{en:"Auto-share",fr:"Partage automatique",es:"Compartir automáticamente",pt:"Compartilhar automaticamente"},
+ saveConnect:{en:"Save / Connect",fr:"Enregistrer / Connecter",es:"Guardar / Conectar",pt:"Salvar / Conectar"},
+ open:{en:"Open account",fr:"Ouvrir le compte",es:"Abrir cuenta",pt:"Abrir conta"},
+ syncNow:{en:"Sync now",fr:"Synchroniser",es:"Sincronizar ahora",pt:"Sincronizar agora"},
+ shareLink:{en:"Paste my content link",fr:"Coller le lien de mon contenu",es:"Pegar mi enlace",pt:"Colar meu link"},
+ shareNow:{en:"Share now",fr:"Partager maintenant",es:"Compartir ahora",pt:"Compartilhar agora"},
+ shared:{en:"shared",fr:"partagés",es:"compartidos",pt:"compartilhados"},
+ lastSync:{en:"Last sync",fr:"Dernière synchro",es:"Última sincronización",pt:"Última sincronização"},
+ autoReady:{en:"Auto-sync ready",fr:"Synchro automatique prête",es:"Sincronización automática lista",pt:"Sincronização automática pronta"},
+ manual:{en:"Manual share",fr:"Partage manuel",es:"Compartir manual",pt:"Compartilhamento manual"},
+ needsLink:{en:"Needs link",fr:"Lien requis",es:"Necesita enlace",pt:"Precisa de link"},
+ loading:{en:"Loading…",fr:"Chargement…",es:"Cargando…",pt:"Carregando…"},
+ error:{en:"Could not load. This activates after the server update.",fr:"Chargement impossible. Cela s’active après la mise à jour serveur.",es:"No se pudo cargar. Se activa tras la actualización.",pt:"Não foi possível carregar. Ativa após a atualização."},
+ feed:{en:"Feed",fr:"Fil",es:"Feed",pt:"Feed"},
+ community:{en:"Community",fr:"Communauté",es:"Comunidad",pt:"Comunidade"},
+ media:{en:"Media",fr:"Médias",es:"Medios",pt:"Mídia"}
+};
+function T(k){return (L[k]&&L[k][lang()])||(L[k]&&L[k].en)||k;}
+var CATS=["faith","encouragement","prophetic","worship","podcast","movies","documentaries","music","videos","books"];
+var PLATFORM_NAMES={youtube:"YouTube",instagram:"Instagram",tiktok:"TikTok",facebook:"Facebook",spotify:"Spotify","amazon-music":"Amazon Music"};
+var PLATFORM_LETTERS={youtube:"▶",instagram:"◎",tiktok:"♪",facebook:"f",spotify:"♫","amazon-music":"a"};
+var openPanel="";
+function bodyEl(){var s=document.getElementById("founder-studio");return s?s.querySelector("#fs-body"):null;}
+function status(msg,isError){
+ var s=document.getElementById("founder-studio");if(!s)return;
+ var el=s.querySelector("#fs-status");if(!el)return;
+ el.textContent=msg||"";el.className="fs-status"+(isError?" error":"");
+}
+function chips(list){
+ if(!list||!list.length)return '<span class="ts-note">'+esc(T("none"))+"</span>";
+ return list.map(function(x){return '<span class="ts-chip">'+esc(x.name)+' <b>'+esc(x.weight)+"</b></span>";}).join("");
+}
+function stat(value,label){return '<div class="ts-stat"><b>'+esc(value||0)+"</b><span>"+esc(label)+"</span></div>";}
+function renderTaste(){
+ var body=bodyEl();if(!body||!isFounder())return;
+ body.innerHTML='<div class="fs-card"><h3>'+esc(T("tasteTitle"))+'</h3><p class="ts-note">'+esc(T("loading"))+"</p></div>";
+ api("/api/founder/taste").then(function(data){
+  var t=data.taste,tot=t.totals||{},settings=t.settings||{};
+  body.innerHTML='<div class="fs-card"><h3>♥ '+esc(T("tasteTitle"))+'</h3><p class="ts-note">'+esc(T("tasteNote"))+"</p>"+
+   '<div class="ts-stats">'+stat(tot.likes,T("likes"))+stat(tot.amens,T("amens"))+stat(tot.saves,T("saves"))+stat(tot.comments,T("comments"))+"</div>"+
+   "<h4>"+esc(T("categories"))+'</h4><div class="ts-chips">'+chips(t.top_categories)+"</div>"+
+   "<h4>"+esc(T("sources"))+'</h4><div class="ts-chips">'+chips(t.top_sources)+"</div>"+
+   "<h4>"+esc(T("keywords"))+'</h4><div class="ts-chips">'+chips(t.top_keywords)+"</div>"+
+   "<h4>"+esc(T("languages"))+'</h4><div class="ts-chips">'+chips(t.top_languages)+"</div>"+
+   '<div class="ts-row"><label class="ts-switch"><input type="checkbox" id="ts-enabled"'+(t.enabled?" checked":"")+"> "+esc(T("enabled"))+"</label>"+
+   '<label>'+esc(T("strength"))+' <b id="ts-strength-value">'+esc(t.strength)+'</b><input type="range" id="ts-strength" min="0" max="3" step="0.25" value="'+esc(t.strength)+'"></label>'+
+   '<button type="button" class="ts-btn primary" id="ts-save">'+esc(T("apply"))+"</button>"+
+   '<button type="button" class="ts-btn" id="ts-reset">'+esc(T("reset"))+"</button></div>"+
+   '<div class="ts-grid"><div><label>'+esc(T("boostCategory"))+'</label><select id="ts-boost-category">'+
+    CATS.map(function(c){return '<option value="'+c+'">'+c+"</option>";}).join("")+
+   '</select><div class="ts-row"><button type="button" class="ts-btn" id="ts-boost-category-btn">'+esc(T("apply"))+"</button></div></div>"+
+   '<div><label>'+esc(T("boostKeyword"))+'</label><input type="text" id="ts-boost-keyword" maxlength="60" placeholder="healing / louange / familia">'+
+   '<div class="ts-row"><button type="button" class="ts-btn" id="ts-boost-keyword-btn">'+esc(T("apply"))+"</button></div></div>"+
+   '<div><label>'+esc(T("muteKeyword"))+'</label><input type="text" id="ts-mute-keyword" maxlength="60">'+
+   '<div class="ts-row"><button type="button" class="ts-btn" id="ts-mute-keyword-btn">'+esc(T("apply"))+"</button></div></div></div></div>";
+  var range=body.querySelector("#ts-strength");
+  range.addEventListener("input",function(){body.querySelector("#ts-strength-value").textContent=range.value;});
+  function save(patch){
+   status(T("loading"));
+   return api("/api/founder/taste",{method:"PUT",body:JSON.stringify(patch)})
+    .then(function(){status(T("saved"));renderTaste();})
+    .catch(function(e){status(e.message,true);});
+  }
+  body.querySelector("#ts-save").addEventListener("click",function(){
+   save({enabled:body.querySelector("#ts-enabled").checked,strength:Number(range.value)});
+  });
+  body.querySelector("#ts-reset").addEventListener("click",function(){
+   if(!confirm(T("resetConfirm")))return;
+   api("/api/founder/taste/reset",{method:"POST",body:JSON.stringify({clear_boosts:true})})
+    .then(function(){status(T("saved"));renderTaste();})
+    .catch(function(e){status(e.message,true);});
+  });
+  body.querySelector("#ts-boost-category-btn").addEventListener("click",function(){
+   var boosts=Object.assign({},settings.boost_categories||{});
+   var cat=body.querySelector("#ts-boost-category").value;
+   boosts[cat]=Math.min(3,Number(boosts[cat]||0)+1);
+   save({enabled:true,boost_categories:boosts});
+  });
+  body.querySelector("#ts-boost-keyword-btn").addEventListener("click",function(){
+   var word=body.querySelector("#ts-boost-keyword").value.trim().toLowerCase();if(!word)return;
+   var boosts=Object.assign({},settings.boost_keywords||{});
+   boosts[word]=Math.min(3,Number(boosts[word]||0)+1);
+   save({enabled:true,boost_keywords:boosts});
+  });
+  body.querySelector("#ts-mute-keyword-btn").addEventListener("click",function(){
+   var word=body.querySelector("#ts-mute-keyword").value.trim().toLowerCase();if(!word)return;
+   var muted=(settings.muted_keywords||[]).slice();
+   if(muted.indexOf(word)<0)muted.push(word);
+   save({muted_keywords:muted});
+  });
+ }).catch(function(){body.innerHTML='<div class="fs-card"><h3>'+esc(T("tasteTitle"))+'</h3><p class="ts-note">'+esc(T("error"))+"</p></div>";});
+}
+function accountCard(a){
+ var cap=a.capability||{};
+ var statusText=cap.auto_sync?T("autoReady"):(a.status==="needs_link"||a.status==="needs_url"?T("needsLink"):T("manual"));
+ var statusClass=cap.auto_sync?"ok":"wait";
+ var dests=a.destinations||["feed","community","media"];
+ return '<div class="ts-card" data-social-card="'+esc(a.platform)+'">'+
+  '<div class="ts-platform"><span class="ts-platform-icon">'+esc(PLATFORM_LETTERS[a.platform]||"•")+'</span><div><h3>'+esc(PLATFORM_NAMES[a.platform]||a.platform)+'</h3>'+
+  '<span class="ts-status '+statusClass+'">'+esc(statusText)+"</span></div></div>"+
+  '<p class="ts-note">'+esc(cap.note||"")+"</p>"+
+  '<label>'+esc(T("handle"))+'</label><input type="text" data-field="handle" maxlength="120" value="'+esc(a.handle||"")+'">'+
+  '<label>'+esc(T("profile"))+'</label><input type="url" data-field="profile_url" maxlength="500" value="'+esc(a.profile_url||"")+'" placeholder="https://…">'+
+  '<label>'+esc(T("external"))+'</label><input type="text" data-field="external_id" maxlength="160" value="'+esc(a.external_id||"")+'">'+
+  '<label>'+esc(T("category"))+'</label><select data-field="category">'+
+   CATS.map(function(c){return '<option value="'+c+'"'+(c===a.category?" selected":"")+">"+c+"</option>";}).join("")+"</select>"+
+  '<div class="ts-dests">'+["feed","community","media"].map(function(d){
+   return '<label><input type="checkbox" data-dest="'+d+'"'+(dests.indexOf(d)>=0?" checked":"")+"> "+esc(T(d))+"</label>";
+  }).join("")+"</div>"+
+  '<div class="ts-row"><label class="ts-switch"><input type="checkbox" data-field="auto_share"'+(a.auto_share?" checked":"")+"> "+esc(T("autoShare"))+"</label></div>"+
+  '<div class="ts-row"><button type="button" class="ts-btn primary" data-action="save">'+esc(T("saveConnect"))+"</button>"+
+  (a.profile_url?'<a class="ts-btn" target="_blank" rel="noopener" href="'+esc(a.profile_url)+'">'+esc(T("open"))+"</a>":"")+
+  '<button type="button" class="ts-btn" data-action="sync">'+esc(T("syncNow"))+"</button></div>"+
+  '<label>'+esc(T("shareLink"))+'</label><input type="url" data-field="share_url" maxlength="500" placeholder="https://…">'+
+  '<div class="ts-row"><button type="button" class="ts-btn primary" data-action="share">'+esc(T("shareNow"))+"</button></div>"+
+  '<p class="ts-note">'+esc(a.shared_count||0)+" "+esc(T("shared"))+
+   (a.last_synced_at?" · "+esc(T("lastSync"))+": "+esc(new Date(a.last_synced_at).toLocaleString()):"")+
+   (a.last_error?' · <span class="ts-status err">'+esc(a.last_error)+"</span>":"")+"</p></div>";
+}
+function renderSocials(){
+ var body=bodyEl();if(!body||!isFounder())return;
+ body.innerHTML='<div class="fs-card"><h3>'+esc(T("socialsTitle"))+'</h3><p class="ts-note">'+esc(T("loading"))+"</p></div>";
+ api("/api/founder/socials").then(function(data){
+  body.innerHTML='<div class="fs-card"><h3>🔗 '+esc(T("socialsTitle"))+'</h3><p class="ts-note">'+esc(T("socialsNote"))+"</p>"+
+   '<div class="ts-row"><button type="button" class="ts-btn primary" id="ts-sync-all">'+esc(T("syncAll"))+"</button></div>"+
+   '<div class="ts-grid">'+(data.accounts||[]).map(accountCard).join("")+"</div></div>";
+  body.querySelector("#ts-sync-all").addEventListener("click",function(){
+   status(T("loading"));
+   api("/api/founder/socials/sync-all",{method:"POST",body:JSON.stringify({auto_only:true,limit:5})})
+    .then(function(r){status("+"+(r.added||0)+" shared · "+(r.skipped||0)+" skipped");renderSocials();})
+    .catch(function(e){status(e.message,true);});
+  });
+  body.querySelectorAll("[data-social-card]").forEach(function(card){
+   var platform=card.getAttribute("data-social-card");
+   function field(name){var el=card.querySelector('[data-field="'+name+'"]');return el?el.value.trim():"";}
+   card.querySelector('[data-action="save"]').addEventListener("click",function(){
+    var destinations=[];
+    card.querySelectorAll("[data-dest]").forEach(function(el){if(el.checked)destinations.push(el.getAttribute("data-dest"));});
+    status(T("loading"));
+    api("/api/founder/socials/"+encodeURIComponent(platform),{method:"PUT",body:JSON.stringify({
+     handle:field("handle")||null,profile_url:field("profile_url")||null,
+     external_id:field("external_id")||null,category:field("category"),
+     auto_share:card.querySelector('[data-field="auto_share"]').checked,
+     destinations:destinations
+    })}).then(function(){status(T("saved"));renderSocials();})
+      .catch(function(e){status(e.message,true);});
+   });
+   card.querySelector('[data-action="sync"]').addEventListener("click",function(){
+    status(T("loading"));
+    api("/api/founder/socials/"+encodeURIComponent(platform)+"/sync",{method:"POST",body:JSON.stringify({limit:5})})
+     .then(function(r){
+      var result=r.result||{};
+      status(result.needs_setup?result.note:("+"+(result.added||0)+" shared · "+(result.skipped||0)+" skipped"),!!result.error);
+      renderSocials();
+     }).catch(function(e){status(e.message,true);});
+   });
+   card.querySelector('[data-action="share"]').addEventListener("click",function(){
+    var url=field("share_url");if(!url)return;
+    status(T("loading"));
+    api("/api/founder/socials/"+encodeURIComponent(platform)+"/sync",{method:"POST",body:JSON.stringify({url:url})})
+     .then(function(r){
+      var result=r.result||{};
+      status(result.added?"Shared on JESUS.":(result.error||"Already on JESUS."),!result.added&&!!result.error);
+      renderSocials();
+     }).catch(function(e){status(e.message,true);});
+   });
+  });
+ }).catch(function(){body.innerHTML='<div class="fs-card"><h3>'+esc(T("socialsTitle"))+'</h3><p class="ts-note">'+esc(T("error"))+"</p></div>";});
+}
+function ensureTabs(){
+ var section=document.getElementById("founder-studio");if(!section)return;
+ var tabs=section.querySelector(".fs-tabs");if(!tabs)return;
+ [["taste",T("tasteTab"),renderTaste],["socials",T("socialsTab"),renderSocials]].forEach(function(spec){
+  var btn=tabs.querySelector('[data-ts-tab="'+spec[0]+'"]');
+  if(!btn){
+   btn=document.createElement("button");btn.type="button";btn.setAttribute("role","tab");
+   btn.setAttribute("data-ts-tab",spec[0]);btn.setAttribute("aria-selected","false");
+   btn.addEventListener("click",function(){
+    openPanel=spec[0];
+    tabs.querySelectorAll("[data-fs-tab],[data-cm-tab],[data-an-tab],[data-ts-tab]").forEach(function(b){b.setAttribute("aria-selected",String(b===btn));});
+    spec[2]();
+   });
+   tabs.appendChild(btn);
+  }
+  btn.hidden=!isFounder();
+  btn.textContent=spec[1];
+  if(openPanel===spec[0])btn.setAttribute("aria-selected","true");
+ });
+ if(!tabs.dataset.tsWired){
+  tabs.dataset.tsWired="1";
+  tabs.addEventListener("click",function(event){
+   if(event.target.closest("[data-fs-tab],[data-cm-tab],[data-an-tab]")){
+    openPanel="";
+    tabs.querySelectorAll("[data-ts-tab]").forEach(function(b){b.setAttribute("aria-selected","false");});
+   }
+  });
+ }
+}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(ensureTabs,250);})
+ .observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",function(){setTimeout(ensureTabs,60);});
+window.addEventListener("hashchange",function(){setTimeout(ensureTabs,60);});
+ensureTabs();
+window.JesusTasteSocial={openTaste:function(){openPanel="taste";ensureTabs();renderTaste();},
+ openSocials:function(){openPanel="socials";ensureTabs();renderSocials();}};
+})();
+</script>
+
 </body>
 </html>
