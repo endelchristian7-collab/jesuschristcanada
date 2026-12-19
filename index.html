@@ -13284,5 +13284,136 @@ window.JesusMenu={open:function(){panel.hidden=false;btn.setAttribute("aria-expa
 })();
 </script>
 
+<!-- jesus-front-whatsapp layer (Endel 2026-12-19): About only in JESUS menu,
+     Give and Receive ONLY in JESUS menu (not front page/header), Feed posts first (compact icon actions),
+     pages more icon than text, Messages WhatsApp-style. Preserve/re-append after every
+     export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-front-whatsapp-style">
+/* 1) About/mission only on About page (menu entry stays) */
+footer.site .foot-mission,footer.site .foot-line{display:none!important}
+.jfw-hide-about{display:none!important}
+/* 3) Feed: compact hero, posts first */
+#feed .hero{padding:1.6rem 0 .4rem!important;min-height:0!important}
+#feed .hero h1{font-size:clamp(2.6rem,11vw,4.2rem)!important;margin:.1rem 0!important;line-height:1!important}
+#feed .hero .ornament{display:none!important}
+#feed .feed-block{padding-top:.6rem!important}
+#feed .bible-cta,#feed .feed-heading,#feed .composer-note{display:none!important}
+#feed .xmas-card{margin:.7rem auto 0!important;padding:.55rem .8rem!important}
+#feed .xmas-card img{width:2.6rem!important;height:2.6rem!important;border-radius:10px!important}
+#feed .xmas-card .xmas-track{display:none!important}
+#feed .xmas-card h3{font-size:.98rem!important}
+#feed .xmas-meta{font-size:.78rem!important}
+.jfw-actions{display:flex;justify-content:center;gap:.55rem;flex-wrap:wrap;margin:.9rem auto .2rem;max-width:34rem;padding:0 1rem}
+.jfw-act{display:flex;flex-direction:column;align-items:center;gap:.28rem;min-width:4.4rem;padding:.65rem .5rem;border-radius:18px;border:1px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none;font:700 .72rem/1.15 var(--font-body);box-shadow:var(--shadow-sm)}
+.jfw-act svg{width:1.55rem;height:1.55rem;color:#9E0A1F}
+.jfw-act.jfw-give{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+.jfw-act.jfw-give svg{color:#fff}
+.jfw-act:active{transform:scale(.97)}
+/* Give and Receive ONLY in JESUS menu: hide header pill + any front-page give links */
+nav.site a.support-pill{display:none!important}
+#feed a[href="#give-and-receive"],.hero a[href="#give-and-receive"]{display:none!important}
+/* Give and Receive prominent in JESUS menu */
+.menu-panel a[href="#give-and-receive"]{background:#9E0A1F!important;color:#fff!important;border-radius:14px;font-weight:800}
+.menu-panel a[href="#give-and-receive"] svg{color:#fff!important}
+/* 4) More icon, less text site-wide (essential content kept) */
+.page .section-lede,.page .kicker{display:none!important}
+#feed .hero .kicker{display:block!important}
+.platform-card p,.media-card p,.poor-way p{display:none!important}
+.section-title{font-size:clamp(1.35rem,5vw,1.8rem)!important}
+/* 5) Messages like WhatsApp */
+#messages .msg-shell{max-width:46rem;margin:0 auto}
+#messages .msg-name-card{border-radius:14px!important}
+#messages .msg-tabs{background:#075E54!important;border:0!important;border-radius:0!important;padding:0!important;gap:0!important;overflow:hidden}
+#messages .msg-tab{color:rgba(255,255,255,.75)!important;border-radius:0!important;padding:.65rem .2rem!important;border-bottom:3px solid transparent!important}
+#messages .msg-tab[aria-selected="true"]{background:transparent!important;color:#fff!important;border-bottom-color:#fff!important}
+#messages .jmd-search{border-radius:999px!important;background:var(--surface-alt)}
+#messages .msg-grid{border-radius:0!important;border-left:0!important;border-right:0!important}
+#messages .msg-card{padding:.65rem .9rem!important}
+#messages .msg-avatar{background:#00A884!important}
+#messages .jmd-dot{width:auto;height:auto;min-width:1.25rem;padding:.05rem .35rem;border-radius:999px;background:#25D366;color:#fff;font-size:.68rem;font-weight:800;text-align:center}
+#messages .msg-thread{border:0!important;border-radius:0!important;box-shadow:none!important}
+#messages .msg-thread-head{background:#075E54!important;color:#fff!important;border:0!important}
+#messages .msg-thread-head h3{color:#fff!important}
+#messages .msg-thread-head .msg-avatar{background:rgba(255,255,255,.25)!important}
+#messages .msg-thread-actions .btn{color:#fff!important;background:transparent!important;border:0!important}
+#messages .msg-messages{background:#ECE5DD!important;background-image:radial-gradient(rgba(0,0,0,.045) 1px,transparent 1.4px);background-size:18px 18px;padding:.8rem .7rem!important}
+html[data-theme="dark"] #messages .msg-messages{background:#0B141A!important;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.4px)}
+#messages .msg-bubble{position:relative;border:0!important;border-radius:8px!important;border-top-left-radius:0!important;background:#fff!important;color:#111!important;box-shadow:0 1px 1px rgba(0,0,0,.13);max-width:82%}
+#messages .msg-bubble.mine{background:#DCF8C6!important;color:#111!important;border-radius:8px!important;border-top-right-radius:0!important}
+html[data-theme="dark"] #messages .msg-bubble{background:#1F2C34!important;color:#E9EDEF!important}
+html[data-theme="dark"] #messages .msg-bubble.mine{background:#005C4B!important;color:#E9EDEF!important}
+#messages .msg-from{color:#00A884!important}
+#messages .jmd-date{background:#FDF3C6!important;color:#54656F!important;border:0!important;box-shadow:0 1px 1px rgba(0,0,0,.12);text-transform:uppercase;letter-spacing:.02em}
+html[data-theme="dark"] #messages .jmd-date{background:#182229!important;color:#8696A0!important}
+.jfw-ticks{color:#53BDEB;font-size:.72rem;letter-spacing:-.18em;margin-left:.3rem}
+#messages .msg-thread-composer,#messages .faith-form{background:transparent!important;border:0!important;padding:.5rem!important;gap:.4rem}
+#messages .msg-thread-composer textarea,#messages .faith-form .field{background:var(--surface)!important;border:0!important;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+#messages .msg-thread-composer button[type="submit"],#messages .faith-send{background:#00A884!important;color:#fff!important;border:0!important;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.jfw-mic{background:#00A884!important;color:#fff!important;border:0!important;border-radius:999px!important;width:2.8rem;height:2.8rem;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.jfw-mic svg{width:1.25rem;height:1.25rem}
+#messages .faith-shell{border:0!important;border-radius:0!important}
+@media(max-width:560px){.jfw-act{min-width:4rem}.jfw-actions{gap:.4rem}}
+</style>
+<script id="jesus-front-whatsapp">
+(function(){
+"use strict";
+var L={en:{bible:"Bible",give:"Give and Receive",invite:"Invite",xmas:"Christmas",mic:"Voice message"},
+fr:{bible:"Bible",give:"Donner et Recevoir",invite:"Inviter",xmas:"Noël",mic:"Message vocal"},
+es:{bible:"Biblia",give:"Dar y Recibir",invite:"Invitar",xmas:"Navidad",mic:"Mensaje de voz"},
+pt:{bible:"Bíblia",give:"Dar e Receber",invite:"Convidar",xmas:"Natal",mic:"Mensagem de voz"}};
+function lang(){var l=(document.documentElement.lang||localStorage.getItem("jesus-lang")||"en").slice(0,2);return L[l]?l:"en";}
+var I={
+bible:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-1.5-1.4-3.8-2-7-2v14c3.2 0 5.5.6 7 2 1.5-1.4 3.8-2 7-2V4c-3.2 0-5.5.6-7 2z"/><path d="M12 6v14"/></svg>',
+give:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.6A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.6c0 5.9-8 10.9-8 10.9z"/></svg>',
+invite:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+xmas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 4.6L19 8.3l-3.5 3.4.8 4.8L12 14.2l-4.3 2.3.8-4.8L5 8.3l4.8-.7L12 3z"/><path d="M12 17v4"/></svg>',
+mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'};
+function frontActions(){
+ var hero=document.querySelector("#feed .hero-content");if(!hero)return;
+ var old=hero.querySelector(".jfw-actions");
+ var sig=lang();if(old&&old.dataset.lang===sig)return;if(old)old.remove();
+ var t=L[sig],row=document.createElement("div");row.className="jfw-actions";row.dataset.lang=sig;
+ [["#bible","bible",""],["#invite","invite",""],["#devotional/christmas","xmas",""]].forEach(function(a){
+  var link=document.createElement("a");link.href=a[0];link.className="jfw-act"+a[2];
+  link.innerHTML=I[a[1]]+"<span></span>";link.querySelector("span").textContent=t[a[1]];
+  link.setAttribute("aria-label",t[a[1]]);row.appendChild(link);});
+ hero.appendChild(row);
+ /* old invite button in hero replaced by icon row */
+ hero.querySelectorAll(".inv-feed-btn").forEach(function(b){b.style.display="none";});
+}
+function aboutOnlyMenu(){
+ document.querySelectorAll('a[href="#about"]').forEach(function(a){
+  if(!a.closest(".menu-panel"))a.classList.add("jfw-hide-about");});
+ document.querySelectorAll("p,div").forEach(function(el){
+  if(el.closest("#about")||el.children.length)return;
+  if(/Christian social media platform with Bible reading at its heart/.test(el.textContent||""))
+   el.classList.add("jfw-hide-about");});
+}
+function whatsapp(){
+ document.querySelectorAll("#messages .jmd-dot").forEach(function(d){if(!d.textContent)d.textContent="1";});
+ document.querySelectorAll("#messages .msg-bubble.mine .msg-when").forEach(function(w){
+  if(w.querySelector(".jfw-ticks"))return;
+  var s=document.createElement("span");s.className="jfw-ticks";s.textContent="✓✓";s.setAttribute("aria-hidden","true");w.appendChild(s);});
+ document.querySelectorAll("#messages .msg-thread-composer").forEach(function(form){
+  if(form.querySelector(".jfw-mic"))return;
+  var input=form.querySelector("textarea"),mic=document.createElement("button");
+  mic.type="button";mic.className="jfw-mic";mic.innerHTML=I.mic;
+  mic.title=L[lang()].mic;mic.setAttribute("aria-label",L[lang()].mic);
+  mic.addEventListener("click",function(){
+   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(SR&&input){try{var r=new SR();r.lang=document.documentElement.lang||"en";
+    r.onresult=function(e){input.value=(input.value?input.value+" ":"")+e.results[0][0].transcript;input.focus();};
+    r.start();return;}catch(e){}}
+   if(input)input.focus();});
+  form.appendChild(mic);});
+}
+function run(){frontActions();aboutOnlyMenu();whatsapp();}
+new MutationObserver(function(){run();}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-lang-changed",run);
+run();
+window.JesusFrontWhatsapp={refresh:run};
+})();
+</script>
+
 </body>
 </html>
