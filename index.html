@@ -14357,5 +14357,161 @@ window.JesusFounderStudio={isFounder:isFounder,refresh:refreshPublic};
 })();
 </script>
 
+<!-- jesus-christmind: ChristMind builder AI in Founder Studio
+     (Endel, 2026-12-19). Founder-only chat executing real builder
+     commands via POST /api/founder/christmind; design settings
+     from GET /api/settings applied site-wide. Preserve/re-append
+     after every export/mirror until baked natively. -->
+<style id="jesus-christmind-style">
+.cm-wrap{display:grid;gap:.8rem}
+.cm-log{display:grid;gap:.55rem;max-height:52vh;overflow:auto;padding:.4rem .1rem}
+.cm-msg{max-width:88%;padding:.7rem .9rem;border-radius:18px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.cm-msg.me{justify-self:end;background:#9E0A1F;color:#fff;border-bottom-right-radius:6px}
+.cm-msg.bot{justify-self:start;background:var(--surface-alt,var(--surface));border:1px solid var(--border);color:var(--text);border-bottom-left-radius:6px}
+.cm-msg b.cm-name{display:block;font-size:.8rem;letter-spacing:.04em;margin-bottom:.2rem;opacity:.85}
+.cm-chips{display:flex;gap:.45rem;overflow-x:auto;padding:.1rem 0}
+.cm-chips button{flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:.5rem .85rem;font:inherit;font-weight:700;cursor:pointer}
+.cm-form{display:flex;gap:.5rem;align-items:flex-end}
+.cm-form textarea{flex:1;box-sizing:border-box;border:1px solid var(--border);border-radius:18px;background:var(--bg);color:var(--text);padding:.75rem .9rem;font:inherit;resize:vertical;min-height:3rem}
+.cm-send{border:0;border-radius:50%;width:3rem;height:3rem;flex:0 0 auto;background:#9E0A1F;color:#fff;font-size:1.25rem;cursor:pointer}
+.cm-confirm{border:0;border-radius:999px;background:#9E0A1F;color:#fff;padding:.6rem 1.1rem;font:inherit;font-weight:850;cursor:pointer;margin-top:.5rem}
+</style>
+<script id="jesus-christmind">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";return["en","fr","es","pt"].indexOf(l)>=0?l:"en";}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function isFounder(){return !!(window.JesusFounderStudio&&window.JesusFounderStudio.isFounder());}
+var L={
+ title:{en:"✦ ChristMind",fr:"✦ ChristMind",es:"✦ ChristMind",pt:"✦ ChristMind"},
+ hello:{en:"Peace, Endel. I am ChristMind, your builder. Tell me what to build: publish a reel or documentary, change the design, set the algorithm, pin content, show stats. Try a chip below or write your command.",
+  fr:"Paix, Endel. Je suis ChristMind, ton constructeur. Dis-moi quoi construire : publier un reel ou documentaire, changer le design, régler l’algorithme, épingler, statistiques.",
+  es:"Paz, Endel. Soy ChristMind, tu constructor. Dime qué construir.",
+  pt:"Paz, Endel. Sou ChristMind, seu construtor. Diga o que construir."},
+ ph:{en:"Ask ChristMind to build… e.g. Publish this documentary: https://…",
+  fr:"Demande à ChristMind… ex. Publie ce documentaire : https://…",
+  es:"Pide a ChristMind que construya…",pt:"Peça ao ChristMind para construir…"},
+ confirm:{en:"Confirm delete",fr:"Confirmer la suppression",es:"Confirmar eliminación",pt:"Confirmar exclusão"},
+ thinking:{en:"ChristMind is building…",fr:"ChristMind construit…",es:"ChristMind está construyendo…",pt:"ChristMind está construindo…"},
+ chips:{en:["Help","Show stats","Publish this documentary: ","Change accent to blue","Media algorithm every 10 minutes","Run discovery now","Pin latest"],
+  fr:["Aide","Statistiques","Publie ce documentaire : ","Change la couleur en bleu","Algorithme média chaque 10 minutes","Lance la découverte","Épingle le dernier"],
+  es:["Help","Show stats","Change accent to blue"],pt:["Help","Show stats","Change accent to blue"]}};
+function T(k){return L[k][lang()]||L[k].en;}
+
+var chatOpen=false,pendingConfirm=null;
+function ensureTab(){
+ var section=document.getElementById("founder-studio");if(!section)return;
+ var tabs=section.querySelector(".fs-tabs");if(!tabs)return;
+ var btn=tabs.querySelector("[data-cm-tab]");
+ if(!btn){
+  btn=document.createElement("button");btn.type="button";btn.setAttribute("role","tab");
+  btn.setAttribute("data-cm-tab","");btn.setAttribute("aria-selected","false");
+  btn.textContent=T("title");
+  btn.addEventListener("click",function(){chatOpen=true;renderChat();});
+  tabs.insertBefore(btn,tabs.firstChild);
+  tabs.querySelectorAll("[data-fs-tab]").forEach(function(b){
+   b.addEventListener("click",function(){chatOpen=false;
+    btn.setAttribute("aria-selected","false");});});
+ }
+ btn.hidden=!isFounder();
+ btn.textContent=T("title");
+ if(chatOpen)btn.setAttribute("aria-selected","true");
+}
+function bubble(who,text){
+ return '<div class="cm-msg '+(who==="me"?"me":"bot")+'">'+
+  (who==="bot"?'<b class="cm-name">✦ ChristMind</b>':'')+esc(text)+'</div>';
+}
+function renderChat(){
+ var section=document.getElementById("founder-studio");if(!section||!isFounder())return;
+ ensureTab();
+ section.querySelectorAll("[data-fs-tab]").forEach(function(b){b.setAttribute("aria-selected","false");});
+ var body=section.querySelector("#fs-body");if(!body)return;
+ body.innerHTML='<div class="fs-card cm-wrap"><h3>'+esc(T("title"))+'</h3>'+
+  '<div class="cm-log" id="cm-log">'+bubble("bot",T("hello"))+'</div>'+
+  '<div class="cm-chips">'+T("chips").map(function(c){
+   return '<button type="button" data-cm-chip="'+esc(c)+'">'+esc(c.trim())+'</button>';}).join("")+'</div>'+
+  '<form class="cm-form" id="cm-form"><textarea id="cm-input" rows="2" placeholder="'+esc(T("ph"))+'"></textarea>'+
+  '<button class="cm-send" type="submit" aria-label="Send">➤</button></form></div>';
+ var log=body.querySelector("#cm-log"),input=body.querySelector("#cm-input");
+ body.querySelectorAll("[data-cm-chip]").forEach(function(ch){
+  ch.addEventListener("click",function(){
+   var v=ch.getAttribute("data-cm-chip");
+   if(/:\s*$/.test(v)){input.value=v;input.focus();}
+   else send(v);});});
+ body.querySelector("#cm-form").addEventListener("submit",function(ev){
+  ev.preventDefault();var v=input.value.trim();if(!v)return;input.value="";send(v);});
+ function add(html){log.insertAdjacentHTML("beforeend",html);log.scrollTop=log.scrollHeight;}
+ function send(message,confirm){
+  add(bubble("me",message));
+  var wait=document.createElement("div");wait.innerHTML=bubble("bot",T("thinking"));
+  log.appendChild(wait.firstElementChild);log.scrollTop=log.scrollHeight;
+  fetch(API+"/api/founder/christmind",{method:"POST",
+   headers:{"Content-Type":"application/json",
+    Authorization:"Bearer "+(localStorage.getItem("jesus-auth-token")||"")},
+   body:JSON.stringify({message:message,language:lang(),confirm:!!confirm})})
+  .then(function(r){return r.json().then(function(j){
+    if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;});})
+  .then(function(j){
+   log.lastElementChild.remove();
+   add(bubble("bot",j.reply||"Done."));
+   if(j.needs_confirmation){
+    pendingConfirm=j.confirm_message||message;
+    var b=document.createElement("button");b.className="cm-confirm";
+    b.textContent="🗑 "+T("confirm");
+    b.addEventListener("click",function(){b.remove();send(pendingConfirm,true);});
+    log.appendChild(b);log.scrollTop=log.scrollHeight;
+   }
+   applyDesign(); /* design/algorithm/settings may have changed */
+   if(window.JesusFounderStudio&&window.JesusFounderStudio.refresh)
+    window.JesusFounderStudio.refresh();
+  }).catch(function(e){
+   log.lastElementChild.remove();
+   add(bubble("bot","⚠ "+(e.message||"Server builder is activating. Try again after the server update.")));
+  });
+ }
+ input.focus();
+}
+
+/* Design settings applied site-wide for everyone */
+var ACCENTS={red:"#9E0A1F",blue:"#1D4ED8",purple:"#7C3AED",green:"#15803D"};
+function applyDesign(){
+ return fetch(API+"/api/settings").then(function(r){return r.ok?r.json():{settings:{}};})
+ .then(function(j){
+  var d=(j.settings||{}).design||{};
+  var accent=ACCENTS[d.accent]||ACCENTS.red;
+  var old=document.getElementById("cm-design");if(old)old.remove();
+  var style=document.createElement("style");style.id="cm-design";
+  var iconScale=d.icon_size==="large"?1.25:d.icon_size==="small"?0.85:1;
+  var pad=d.feed_density==="compact"?"0.55rem":"1rem";
+  style.textContent=
+   ":root{--cm-accent:"+accent+"}"+
+   ".fs-btn,.cm-send,.cm-confirm,#fs-media-add,.fs-tabs button[aria-selected='true']{background:"+accent+"!important;border-color:"+accent+"!important}"+
+   ".fs-badge,#fs-announcement{background:"+accent+"!important}"+
+   ".cm-msg.me{background:"+accent+"!important}"+
+   "a{--cm-link:"+accent+"}"+
+   ".bottom-nav a.active,.bottom-nav a[aria-current]{color:"+accent+"!important}"+
+   ".menu-grid a:hover{border-color:"+accent+"!important}"+
+   ".post-card,.card{padding:"+pad+"}"+
+   (iconScale!==1?".bottom-nav svg,.menu-grid svg,.section-title svg{transform:scale("+iconScale+")}":"");
+  document.head.appendChild(style);
+  /* Default theme for new visitors only; user toggle wins. */
+  if(d.default_theme&&!localStorage.getItem("jesus-theme")){
+   document.documentElement.setAttribute("data-theme",d.default_theme);
+   document.documentElement.classList.toggle("dark",d.default_theme==="dark");
+  }
+ }).catch(function(){});
+}
+var timer=null;
+new MutationObserver(function(){
+ clearTimeout(timer);timer=setTimeout(ensureTab,250);
+}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",function(){setTimeout(ensureTab,60);});
+window.addEventListener("hashchange",function(){setTimeout(ensureTab,60);});
+ensureTab();applyDesign();
+window.JesusChristMind={open:function(){chatOpen=true;renderChat();},applyDesign:applyDesign};
+})();
+</script>
+
 </body>
 </html>
