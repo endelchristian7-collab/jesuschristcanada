@@ -60,7 +60,16 @@ async function main() {
  </entry>
 </feed>`;
   const app = createApp(db, {
-    fetchImpl: async () => ({ ok: true, text: async () => assistantRss }),
+    fetchImpl: async (url) => {
+      const u = String(url);
+      const json = (data) => ({ ok: true, json: async () => data, text: async () => JSON.stringify(data) });
+      if (u.includes('wikipedia.org')) return json(['cooking', ['Cooking', 'War cooking show'], ['Preparing food with heat.', 'blocked'], ['https://en.wikipedia.org/wiki/Cooking', 'https://en.wikipedia.org/wiki/War']]);
+      if (u.includes('api.duckduckgo.com')) return json({ Heading: 'Cooking', AbstractText: 'Cooking is preparing food.', AbstractURL: 'https://en.wikipedia.org/wiki/Cooking', AbstractSource: 'Wikipedia', RelatedTopics: [{ Text: 'Baking - cooking with dry heat', FirstURL: 'https://duckduckgo.com/Baking' }] });
+      if (u.includes('duckduckgo.com/ac')) return json(['cook', ['cooking recipes', 'cooking war videos']]);
+      if (u.includes('openlibrary.org')) return json({ docs: [{ title: 'The Joy of Cooking', author_name: ['Irma Rombauer'], first_publish_year: 1931, key: '/works/OL1W', cover_i: 123 }] });
+      if (u.includes('bible-api.com')) return json({ reference: 'John 3:16', text: 'For God so loved the world...' });
+      return { ok: true, text: async () => assistantRss };
+    },
   });
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -603,7 +612,21 @@ async function main() {
     r = await call('GET', '/api/search?q=thankful');
     check('search: community group matches', r.json.results.community.length >= 1);
     r = await call('GET', '/api/search?q=war%20and%20violence');
-    check('search: blocked query -> gentle refusal, no results', r.status === 200 && r.json.blocked === true && r.json.total === 0 && r.json.results.posts.length === 0 && /edif/i.test(r.json.message) && r.json.suggestions.length >= 1, JSON.stringify(r.json));
+    check('search: blocked query -> gentle refusal, no results', r.status === 200 && r.json.blocked === true && r.json.total === 0 && r.json.results.posts.length === 0 && /blocked/i.test(r.json.message) && r.json.suggestions.length >= 1, JSON.stringify(r.json));
+    r = await call('GET', '/api/search?q=cooking%20recipes&language=en');
+    check('search broad: general web results like Google', r.json.blocked === false && r.json.results.web.some((x) => x.title === 'Cooking') && r.json.instant && r.json.results.books.some((x) => x.title.includes('Joy of Cooking')), JSON.stringify(Object.keys(r.json.results)));
+    check('search broad: blocked web result filtered, groups present', !JSON.stringify(r.json.results).includes('War cooking') && ['web','videos','music','books','verses','posts'].every((k) => Array.isArray(r.json.results[k])));
+    check('search broad: suggestions returned, blocked filtered', r.json.suggestions.includes('cooking recipes') && !r.json.suggestions.some((x) => /war/.test(x)));
+    r = await call('GET', '/api/search?q=casino%20horoscope');
+    check('search broad: only sexual/political/violent blocked (casino/horoscope allowed)', r.json.blocked === false);
+    r = await call('GET', '/api/search?q=president%20election');
+    check('search broad: political query blocked', r.json.blocked === true && r.json.total === 0);
+    r = await call('GET', '/api/search?q=pornography');
+    check('search broad: sexual query blocked', r.json.blocked === true && r.json.total === 0);
+    r = await call('GET', '/api/search?q=John%203%3A16');
+    check('search broad: Bible reference verse result', r.json.results.verses.some((x) => /John 3:16/.test(x.title)));
+    r = await call('GET', '/api/search/suggest?q=cook');
+    check('search suggest endpoint', r.status === 200 && r.json.suggestions.includes('cooking recipes'));
     r = await call('GET', '/api/search');
     check('search: missing q -> 400', r.status === 400);
     r = await call('GET', `/api/search?q=${'x'.repeat(121)}`);

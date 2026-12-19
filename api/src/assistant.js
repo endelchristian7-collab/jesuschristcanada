@@ -3,12 +3,12 @@
 /**
  * JESUS Search + guided assistant (Endel, 2026-12-16).
  *
- * Standing content rule applies to everything here: NO violent, NO
- * sexual/explicit, NO political content — only edifying in faith,
- * Jesus exalted, full of hope, faith and the love of God. The
- * discovery BLOCKLIST / POSITIVE_KEYWORDS (EN/FR/ES/PT) are reused:
- * a blocked query gets a gentle refusal with edifying suggestions,
- * and any result/card matching the blocklist is filtered out.
+ * Search rule (Endel, 2026-12-19): search can encounter anything
+ * like Google; ONLY sexual/explicit, political and violent content
+ * is blocked (SEARCH_BLOCKLIST below, EN/FR/ES/PT). The assistant /
+ * Faith Chat answers stay focused on Jesus and faith, and discovery
+ * sharing keeps its stricter Christian rule. A blocked search query
+ * gets a gentle refusal; blocked results are filtered out.
  *
  * The assistant is an honest *guided* assistant: intent detection
  * (EN/FR/ES/PT) + curated KJV verses (public domain) + lawful
@@ -67,6 +67,50 @@ function scoreMatch(title, body, terms) {
 
 function isBlockedText(...parts) {
   return discovery.isBlockedContent({ title: parts.filter(Boolean).join(' ') });
+}
+
+// Search-only blocklist: exactly the three categories Endel named
+// (2026-12-19) — sexual/explicit, political, violent. General good
+// content (science, cooking, history, technology, weather...) is
+// allowed in search even though discovery sharing stays Christian.
+const SEARCH_BLOCKLIST = [
+  // Sexual / explicit
+  'explicit', 'nsfw', 'sexual', 'sex', 'porn', 'pornography',
+  'pornographic', 'erotic', 'erotica', 'nudity', 'nude', 'naked',
+  'sensual', 'seductive', 'seduction', 'adult film', 'adult movie',
+  'adult content', 'onlyfans', 'hookup', 'dating app', 'striptease',
+  'stripper', 'lingerie', 'sexy', 'lustful',
+  'sexuel', 'sexuelle', 'pornographie', 'pornographique', 'erotique',
+  'nudite', 'sensuel', 'sensuelle', 'seducteur', 'seductrice',
+  'contenu adulte', 'film adulte',
+  'pornografia', 'pornografico', 'erotico', 'desnudez', 'desnudo',
+  'desnuda', 'seductor', 'seductora', 'seduccion', 'contenido adulto',
+  'pelicula adulta', 'nudez', 'sedutor', 'sedutora', 'seducao',
+  'conteudo adulto', 'filme adulto',
+  // Political
+  'political', 'politics', 'election', 'elections', 'president',
+  'government', 'protest', 'campaign rally', 'trump', 'biden',
+  'politique', 'president', 'gouvernement', 'manifestation',
+  'politica', 'elecciones', 'presidente', 'gobierno', 'protesta',
+  'eleicao', 'eleicoes', 'governo', 'protesto',
+  // Violent
+  'holocaust', 'antisemitism', 'antisemitic', 'genocide', 'war',
+  'warfare', 'violence', 'violent', 'murder', 'killing', 'terrorism',
+  'terrorist', 'terror attack', 'hate', 'hatred', 'racism', 'racist',
+  'bombing', 'massacre', 'torture', 'shooting', 'shooter', 'gun',
+  'guns', 'weapon', 'weapons', 'crime', 'criminal', 'abuse',
+  'guerre', 'meurtre', 'terrorisme', 'terroriste', 'haine',
+  'racisme', 'raciste', 'arme', 'armes', 'abus', 'attentat',
+  'fusillade', 'antisemitisme',
+  'guerra', 'violencia', 'asesinato', 'terrorismo', 'terrorista',
+  'odio', 'racismo', 'racista', 'arma', 'armas', 'crimen', 'abuso',
+  'atentado', 'tiroteo', 'genocidio', 'antisemitismo', 'holocausto',
+  'assassinato', 'antissemitismo',
+];
+
+function isSearchBlockedText(...parts) {
+  const haystack = discovery.normalize(parts.filter(Boolean).join(' '));
+  return SEARCH_BLOCKLIST.some((word) => discovery.matchesKeyword(haystack, word));
 }
 
 // ------------------------------------------------------------------
@@ -745,7 +789,7 @@ async function searchPlatform(db, query, limitPerGroup = 20) {
   const results = {
     posts: rank(
       posts
-        .filter((p) => !isBlockedText(p.text, p.author_name))
+        .filter((p) => !isSearchBlockedText(p.text, p.author_name))
         .map((p) => ({
           type: 'post',
           id: p.id,
@@ -763,7 +807,7 @@ async function searchPlatform(db, query, limitPerGroup = 20) {
     ),
     portfolios: rank(
       portfolios
-        .filter((p) => !isBlockedText(p.name, p.bio))
+        .filter((p) => !isSearchBlockedText(p.name, p.bio))
         .map((p) => ({
           type: 'portfolio',
           id: p.id,
@@ -780,7 +824,7 @@ async function searchPlatform(db, query, limitPerGroup = 20) {
     ),
     churches: rank(
       churches
-        .filter((c) => !isBlockedText(c.name, c.city, c.country))
+        .filter((c) => !isSearchBlockedText(c.name, c.city, c.country))
         .map((c) => ({
           type: 'church',
           id: c.id,
@@ -797,7 +841,7 @@ async function searchPlatform(db, query, limitPerGroup = 20) {
     ),
     prayers: rank(
       prayers
-        .filter((p) => !isBlockedText(p.request, p.name))
+        .filter((p) => !isSearchBlockedText(p.request, p.name))
         .map((p) => ({
           type: 'prayer',
           id: p.id,
@@ -813,7 +857,7 @@ async function searchPlatform(db, query, limitPerGroup = 20) {
     ),
     community: rank(
       community
-        .filter((c) => !isBlockedText(c.message, c.name))
+        .filter((c) => !isSearchBlockedText(c.message, c.name))
         .map((c) => ({
           type: 'community',
           id: c.id,
@@ -830,7 +874,7 @@ async function searchPlatform(db, query, limitPerGroup = 20) {
     books: rank(
       books
         .listBooks()
-        .filter((b) => !isBlockedText(b.title, b.description, b.author))
+        .filter((b) => !isSearchBlockedText(b.title, b.description, b.author))
         .map((b) => ({
           type: 'book',
           id: b.id,
@@ -883,7 +927,7 @@ async function fetchChannelRss(fetchImpl, channelId, timeoutMs = 5000) {
  * the title/description must match the question terms or the intent.
  * Any network failure simply yields fewer cards.
  */
-async function findYouTubeCards(db, { terms, intent, fetchImpl = fetch, limit = 6 } = {}) {
+async function findYouTubeCards(db, { terms, intent, fetchImpl = fetch, limit = 6, requirePositive = true } = {}) {
   let sources = [];
   try {
     sources = db && db.listDiscoverySources ? await db.listDiscoverySources() : [];
@@ -916,7 +960,7 @@ async function findYouTubeCards(db, { terms, intent, fetchImpl = fetch, limit = 
     const { source, entries } = result.value;
     for (const entry of entries) {
       if (seen.has(entry.external_id)) continue;
-      if (isBlockedText(entry.title, entry.description, entry.author)) continue;
+      if ((requirePositive ? isBlockedText : isSearchBlockedText)(entry.title, entry.description, entry.author)) continue;
       const positive =
         discovery.hasPositiveChristianSignal({
           title: entry.title,
@@ -925,7 +969,7 @@ async function findYouTubeCards(db, { terms, intent, fetchImpl = fetch, limit = 
         }) ||
         source.trust === 'owner' ||
         (source.trust === 'trusted' && source.category === 'worship');
-      if (!positive) continue;
+      if (requirePositive && !positive) continue;
       const score = scoreMatch(entry.title, entry.description, matchTerms);
       if (score <= 0) continue;
       seen.add(entry.external_id);
@@ -1052,6 +1096,169 @@ async function discoveryPostCards(db, { terms, intent, limit = 4 }) {
       author: p.author_name || null,
       date: p.created_at || null,
     }));
+}
+
+
+// ------------------------------------------------------------------
+// Broad web search (Endel, 2026-12-19): encounter anything like
+// Google, blocking only sexual/explicit, political, violent.
+// Lawful public sources only, no scraping of search engines:
+// Wikipedia OpenSearch, DuckDuckGo Instant Answers + autocomplete,
+// Open Library, Bible API (reference lookup), trusted YouTube RSS,
+// curated Spotify seeds and the platform books catalog.
+// Every source degrades gracefully on network failure.
+// ------------------------------------------------------------------
+
+const SEARCH_REFUSAL = {
+  en: 'This search is blocked here — sexual, political and violent content is not shown on JESUS. Try another search, and be blessed.',
+  fr: 'Cette recherche est bloquée ici — les contenus sexuels, politiques et violents ne sont pas affichés sur JESUS. Essayez une autre recherche, et soyez béni.',
+  es: 'Esta búsqueda está bloqueada aquí: el contenido sexual, político y violento no se muestra en JESUS. Prueba otra búsqueda, y sé bendecido.',
+  pt: 'Esta busca está bloqueada aqui — conteúdo sexual, político e violento não é mostrado no JESUS. Tente outra busca, e seja abençoado.',
+};
+
+async function fetchJsonSafe(fetchImpl, url, timeoutMs = 6000) {
+  const res = await fetchImpl(url, {
+    headers: { 'User-Agent': 'JESUS-platform-search/1.0 (+https://jesuschristcanada.com)', Accept: 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function webCard(type, title, text, url, extra = {}) {
+  return {
+    type, title: truncate(title, 180) || null, text: truncate(text, 320),
+    url: url || null, media_url: url || null,
+    image_url: extra.image_url || null, thumbnail: extra.thumbnail || extra.image_url || null,
+    category: extra.category || null, author: extra.author || null,
+    date: extra.date || null, platform: extra.platform || null,
+    source: extra.source || extra.platform || null,
+  };
+}
+
+async function wikipediaCards(query, language, fetchImpl, limit = 8) {
+  const lang = LANGUAGES.includes(language) ? language : 'en';
+  const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrnamespace=0&gsrlimit=${limit}&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=320&format=json&origin=*`;
+  const data = await fetchJsonSafe(fetchImpl, url);
+  const pages = Object.values(data?.query?.pages || {})
+    .sort((a, b) => (a.index || 99) - (b.index || 99));
+  if (pages.length) {
+    return pages.map((pg) => webCard('web', pg.title, pg.extract || '',
+      `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(String(pg.title).replace(/ /g, '_'))}`,
+      { platform: 'wikipedia', source: 'Wikipedia', image_url: pg.thumbnail?.source || null }))
+      .filter((c) => c.url && !isSearchBlockedText(c.title, c.text));
+  }
+  // OpenSearch shape (also used by tests / fallback).
+  const titles = Array.isArray(data?.[1]) ? data[1] : [];
+  const descs = Array.isArray(data?.[2]) ? data[2] : [];
+  const urls = Array.isArray(data?.[3]) ? data[3] : [];
+  return titles.map((t, i) => webCard('web', t, descs[i] || '', urls[i], { platform: 'wikipedia', source: 'Wikipedia' }))
+    .filter((c) => c.url && !isSearchBlockedText(c.title, c.text));
+}
+
+async function duckDuckGoCards(query, fetchImpl) {
+  const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+  const data = await fetchJsonSafe(fetchImpl, url);
+  const cards = [];
+  let instant = null;
+  if (data?.AbstractText && data?.AbstractURL && !isSearchBlockedText(data.Heading, data.AbstractText)) {
+    instant = webCard('web', data.Heading || query, data.AbstractText, data.AbstractURL,
+      { platform: 'duckduckgo', source: data.AbstractSource || 'DuckDuckGo', image_url: data.Image || null });
+    cards.push(instant);
+  }
+  const topics = [];
+  const walk = (items) => { for (const it of items || []) { if (it?.Topics) walk(it.Topics); else if (it?.Text && it?.FirstURL) topics.push(it); } };
+  walk(data?.RelatedTopics);
+  for (const t of topics.slice(0, 8)) {
+    const title = String(t.Text).split(' - ')[0];
+    if (isSearchBlockedText(title, t.Text)) continue;
+    cards.push(webCard('web', title, t.Text, t.FirstURL, { platform: 'duckduckgo', source: 'DuckDuckGo' }));
+  }
+  return { instant, cards };
+}
+
+async function openLibraryCards(query, fetchImpl, limit = 6) {
+  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${limit}&fields=title,author_name,first_publish_year,key,cover_i`;
+  const data = await fetchJsonSafe(fetchImpl, url);
+  return (Array.isArray(data?.docs) ? data.docs : []).map((d) => webCard('book', d.title,
+    [d.author_name?.[0], d.first_publish_year].filter(Boolean).join(' · '),
+    d.key ? `https://openlibrary.org${d.key}` : null,
+    { platform: 'openlibrary', source: 'Open Library', author: d.author_name?.[0] || null,
+      image_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null }))
+    .filter((c) => c.url && !isSearchBlockedText(c.title, c.text, c.author));
+}
+
+async function bibleCards(query, fetchImpl) {
+  const cards = [];
+  // Reference lookup, e.g. "John 3:16", "Psalm 23", "1 Corinthians 13:4"
+  if (/^[1-3]?\s?[A-Za-zÀ-ÿ ]+\s+\d+(:\d+(-\d+)?)?$/.test(query.trim())) {
+    try {
+      const data = await fetchJsonSafe(fetchImpl,
+        `https://bible-api.com/${encodeURIComponent(query.trim())}?translation=kjv`);
+      if (data?.text && data?.reference) {
+        cards.push(webCard('verse', `${data.reference} (KJV)`, String(data.text).replace(/\s+/g, ' ').trim(),
+          null, { platform: 'bible', source: 'Bible', author: 'KJV' }));
+      }
+    } catch { /* not a reference */ }
+  }
+  // Curated verses matching the topic/intent.
+  const intent = detectIntent(query);
+  const terms = queryTerms(query);
+  for (const v of defFor(intent)?.verses || []) {
+    if (cards.length >= 3) break;
+    if (scoreMatch(v.reference, v.text, terms) > 0 || intent !== DEFAULT_INTENT) {
+      cards.push(webCard('verse', `${v.reference} (KJV)`, v.text, null,
+        { platform: 'bible', source: 'Bible', author: 'KJV' }));
+    }
+  }
+  return cards.filter((c) => !isSearchBlockedText(c.title, c.text));
+}
+
+async function searchSuggestions(query, fetchImpl = fetch) {
+  if (isSearchBlockedText(query)) return [];
+  try {
+    const data = await fetchJsonSafe(fetchImpl,
+      `https://duckduckgo.com/ac/?q=${encodeURIComponent(query)}&type=list`, 4000);
+    const list = Array.isArray(data?.[1]) ? data[1] : (Array.isArray(data) ? data.map((x) => x.phrase || x) : []);
+    return [...new Set(list.map((x) => String(x).trim()).filter(Boolean))]
+      .filter((x) => !isSearchBlockedText(x)).slice(0, 8);
+  } catch { return []; }
+}
+
+async function searchEverything(db, query, { language = 'en', limit = 20, fetchImpl = fetch } = {}) {
+  const terms = queryTerms(query);
+  const [platform, wiki, ddg, library, verses, videos, suggestions] = await Promise.all([
+    searchPlatform(db, query, limit).catch(() => ({ results: {}, total: 0 })),
+    wikipediaCards(query, language, fetchImpl).catch(() => []),
+    duckDuckGoCards(query, fetchImpl).catch(() => ({ instant: null, cards: [] })),
+    openLibraryCards(query, fetchImpl).catch(() => []),
+    bibleCards(query, fetchImpl).catch(() => []),
+    findYouTubeCards(db, { terms, intent: null, fetchImpl, limit: 8, requirePositive: false }).catch(() => []),
+    searchSuggestions(query, fetchImpl).catch(() => []),
+  ]);
+  const seen = new Set();
+  const dedupe = (cards) => (cards || []).filter((c) => {
+    if (!c || isSearchBlockedText(c.title, c.text, c.author)) return false;
+    const key = c.url || c.media_url || `${c.type}:${c.title}`;
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+  const music = dedupe(spotifyCards({ terms, intent: detectIntent(query), limit: 4 })
+    .map((c) => ({ ...c, type: 'music', text: c.author || '', source: 'Spotify' })));
+  const results = {
+    web: dedupe([...(ddg.cards || []), ...wiki]).slice(0, 12),
+    videos: dedupe(videos.map((c) => ({ ...c, text: c.author || '', source: 'YouTube' }))),
+    music,
+    books: dedupe([...(platform.results.books || []), ...library]).slice(0, 10),
+    verses: dedupe(verses),
+    posts: dedupe(platform.results.posts || []),
+    portfolios: dedupe(platform.results.portfolios || []),
+    churches: dedupe(platform.results.churches || []),
+    prayers: dedupe(platform.results.prayers || []),
+    community: dedupe(platform.results.community || []),
+  };
+  const total = Object.values(results).reduce((n, g) => n + g.length, 0);
+  return { results, total, instant: ddg.instant || null, suggestions };
 }
 
 // Future AI wiring point: when ASSISTANT_AI_API_KEY is set in the
@@ -1212,6 +1419,11 @@ module.exports = {
   isFollowUp,
   suggestions,
   searchPlatform,
+  searchEverything,
+  searchSuggestions,
+  isSearchBlockedText,
+  SEARCH_BLOCKLIST,
+  SEARCH_REFUSAL,
   findYouTubeCards,
   bookCards,
   spotifyCards,

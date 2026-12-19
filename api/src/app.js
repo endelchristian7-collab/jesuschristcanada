@@ -1346,13 +1346,25 @@ function createApp(db, options = {}) {
     })
   );
 
-  // ---- Search + guided assistant (Endel, 2026-12-16) ----
-  // Standing content rule: no violent, sexual/explicit or political
-  // content; only edifying in faith, Jesus exalted, hope/faith/love.
-  // A blocked query gets a gentle refusal; blocked results are
-  // filtered out. Blog posts and daily verses live in the frontend's
-  // static content (not the API DB), so the frontend searches those
-  // locally and merges them with these grouped results.
+  // ---- Search + guided assistant (Endel, 2026-12-16; broadened
+  // 2026-12-19): search encounters anything like Google — platform
+  // content plus lawful public web sources (Wikipedia, DuckDuckGo
+  // Instant Answers, Open Library, Bible API, trusted YouTube RSS,
+  // Spotify seeds, books catalog). ONLY sexual/explicit, political
+  // and violent content is blocked. Blog posts and daily verses are
+  // frontend static content; the frontend searches those locally
+  // and merges them with these groups.
+  app.get(
+    '/api/search/suggest',
+    searchLimit,
+    wrap(async (req, res) => {
+      const q = cleanText(req.query.q);
+      if (q.length < 2 || q.length > 120) return res.json({ suggestions: [] });
+      const suggestions = await assistant.searchSuggestions(q, options.fetchImpl || fetch);
+      res.json({ query: q, suggestions });
+    })
+  );
+
   app.get(
     '/api/search',
     searchLimit,
@@ -1366,26 +1378,34 @@ function createApp(db, options = {}) {
       let limit = Number.parseInt(req.query.limit, 10);
       if (!Number.isInteger(limit) || limit < 1) limit = 20;
       limit = Math.min(limit, 50);
-      const language = assistant.detectLanguage(q);
-      if (assistant.isBlockedText(q)) {
+      let language = cleanText(req.query.language).toLowerCase().slice(0, 2);
+      if (!assistant.LANGUAGES.includes(language)) language = assistant.detectLanguage(q);
+      const empty = {
+        web: [], videos: [], music: [], books: [], verses: [],
+        posts: [], portfolios: [], churches: [], prayers: [], community: [],
+      };
+      if (assistant.isSearchBlockedText(q)) {
         return res.json({
           blocked: true,
           query: q,
           total: 0,
-          message: assistant.REFUSAL[language],
-          results: {
-            posts: [], portfolios: [], churches: [],
-            prayers: [], community: [], books: [],
-          },
+          message: assistant.SEARCH_REFUSAL[language],
+          instant: null,
+          results: empty,
           suggestions: assistant.suggestions(language),
         });
       }
-      const { results, total } = await assistant.searchPlatform(db, q, limit);
+      const { results, total, instant, suggestions } = await assistant.searchEverything(db, q, {
+        language, limit, fetchImpl: options.fetchImpl || fetch,
+      });
       res.json({
         blocked: false,
         query: q,
+        language,
         total,
+        instant,
         results,
+        suggestions,
         note: 'Blog posts and daily verses are frontend static content; search those locally and merge with these groups.',
       });
     })
