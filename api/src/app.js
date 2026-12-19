@@ -2069,7 +2069,7 @@ function createApp(db, options = {}) {
   }
   const SETTING_KEYS = {
     welcome: 300, about_mission: 2000, announcement: 500,
-    section_titles: 4000,
+    section_titles: 4000, design: 1000, algorithm: 1000,
   };
   app.get('/api/settings', wrap(async (req, res) => {
     res.json({ settings: await db.getSettings() });
@@ -2081,7 +2081,48 @@ function createApp(db, options = {}) {
     if (!entries.length) return res.status(400).json({ error: 'No editable settings provided.' });
     for (const [key, raw] of entries) {
       let value;
-      if (key === 'section_titles') {
+      if (key === 'design' || key === 'algorithm') {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          return res.status(400).json({ error: `${key} must be an object.` });
+        }
+        const current = (await db.getSettings())[key] || {};
+        value = { ...current };
+        if (key === 'design') {
+          if ('accent' in raw) {
+            if (!['red', 'blue', 'purple', 'green'].includes(raw.accent)) return res.status(400).json({ error: 'accent must be red, blue, purple or green.' });
+            value.accent = raw.accent;
+          }
+          if ('default_theme' in raw) {
+            if (!['light', 'dark'].includes(raw.default_theme)) return res.status(400).json({ error: 'default_theme must be light or dark.' });
+            value.default_theme = raw.default_theme;
+          }
+          if ('icon_size' in raw) {
+            if (!['small', 'normal', 'large'].includes(raw.icon_size)) return res.status(400).json({ error: 'icon_size must be small, normal or large.' });
+            value.icon_size = raw.icon_size;
+          }
+          if ('feed_density' in raw) {
+            if (!['compact', 'comfortable'].includes(raw.feed_density)) return res.status(400).json({ error: 'feed_density must be compact or comfortable.' });
+            value.feed_density = raw.feed_density;
+          }
+        } else {
+          for (const field of ['feed_minutes', 'media_minutes']) {
+            if (field in raw) {
+              const n = Number(raw[field]);
+              if (!Number.isFinite(n) || n < 2 || n > 1440) return res.status(400).json({ error: `${field} must be 2..1440.` });
+              value[field] = Math.round(n);
+            }
+          }
+          if ('spotify_enabled' in raw) {
+            if (typeof raw.spotify_enabled !== 'boolean') return res.status(400).json({ error: 'spotify_enabled must be true or false.' });
+            value.spotify_enabled = raw.spotify_enabled;
+          }
+          if ('disabled_categories' in raw) {
+            if (!Array.isArray(raw.disabled_categories)) return res.status(400).json({ error: 'disabled_categories must be an array.' });
+            value.disabled_categories = raw.disabled_categories
+              .map((c) => discovery.normalizeStoredCategory(c)).filter(Boolean);
+          }
+        }
+      } else if (key === 'section_titles') {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
           return res.status(400).json({ error: 'section_titles must be an object.' });
         }
@@ -2274,6 +2315,248 @@ function createApp(db, options = {}) {
       ...socials, website: links.website, blog: links.blog, featured_links: [],
     });
     res.status(201).json({ ok: true, portfolio });
+  }));
+
+  // ---- ChristMind builder AI (Endel, 2026-12-19) ----
+  // Guided builder AI inside Founder Studio: natural commands in
+  // English/French execute REAL founder actions (publish, pin,
+  // design presets, algorithm setup, stats). Honest limit: no LLM
+  // key is configured, so this is a command engine, not ChatGPT;
+  // ASSISTANT_AI_API_KEY remains the future hook for a true model.
+  const DESIGN_ACCENTS = { red: '#9E0A1F', blue: '#1D4ED8', purple: '#7C3AED', green: '#15803D' };
+  async function mergeSetting(key, patch) {
+    const settings = await db.getSettings();
+    const next = { ...(settings[key] && typeof settings[key] === 'object' ? settings[key] : {}), ...patch };
+    await db.setSetting(key, next);
+    return next;
+  }
+  function cmNorm(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  async function christMind(req, body) {
+    const raw = cleanText(body.message).slice(0, 2000);
+    const lang = cleanText(body.language).toLowerCase().startsWith('fr') ||
+      /\b(bonjour|publie|ajoute|change|supprime|epingle|aide|merci)\b/.test(cmNorm(raw)) ? 'fr' : 'en';
+    const fr = lang === 'fr';
+    const t = cmNorm(raw);
+    const say = (en, frText, action, data) => ({
+      ok: true, reply: fr ? frText : en, action: action || 'chat',
+      data: data || null, language: lang,
+      suggestions: fr
+        ? ['Publie ce lien en documentaire: https://…', 'Change la couleur en bleu', 'Algorithme média chaque 5 minutes', 'Statistiques']
+        : ['Publish this as a documentary: https://…', 'Change accent to blue', 'Media algorithm every 5 minutes', 'Show stats'],
+    });
+    if (!raw) return say('Tell me what to build, Endel. Try "help".', 'Dis-moi quoi construire, Endel. Essaie « aide ».', 'help');
+    if (founderContentBlocked(raw) && !/^(help|aide|stats|statistiques)/.test(t)) {
+      // Publishing blocked content is refused; other commands pass.
+      if (/(publish|publie|add|ajoute|share|partage|post)/.test(t)) {
+        return say('I cannot publish that: no violent, political, or sexual/explicit content on JESUS. Jesus exalted, hope, faith and love.',
+          'Je ne peux pas publier cela : aucun contenu violent, politique ou sexuel/explicite sur JESUS.', 'blocked');
+      }
+    }
+    const urlMatch = raw.match(/https?:\/\/[^\s)]+/i);
+    const url = urlMatch ? urlMatch[0].replace(/[.,;]+$/, '') : null;
+    const afterColon = raw.includes(':') ? raw.slice(raw.indexOf(':') + 1).trim() : '';
+    const quoted = (raw.match(/["«](.+?)["»]/) || [])[1] || null;
+
+    // Help / explain platform
+    if (/\b(help|aide|what can you do|que peux|explain|explique|commands|commandes)\b/.test(t)) {
+      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; show stats and invite help. Example: "Publish this documentary: https://youtube.com/…"',
+        'Je suis ChristMind, ton constructeur dans le Studio du Fondateur. Je peux : publier un lien/texte (post, reel, documentaire, film, podcast, musique, blog, verset, annonce) ; épingler/mettre à la une/modifier/supprimer ; changer bienvenue, à propos, annonce et titres ; changer le design (couleur rouge/bleu/violet/vert, sombre/clair, taille des icônes, densité) ; régler l’algorithme (cadence Fil/Médias, catégories, Spotify, ajouter une source YouTube, lancer la découverte) ; ajouter une église ; statistiques et invitations.', 'help');
+    }
+    // Stats / invite
+    if (/\b(stats|statistics|statistiques|overview|invite|invitation|inviter)\b/.test(t)) {
+      const [posts, churches, portfolios, invites] = await Promise.all([
+        db.listPosts(500), db.listChurches(200), db.listPortfolios(200),
+        db.inviteStats ? db.inviteStats(5).catch(() => null) : null,
+      ]);
+      const settings = await db.getSettings();
+      const data = { posts: posts.length, churches: churches.length, portfolios: portfolios.length,
+        invites: invites && invites.totals ? invites.totals : null,
+        design: settings.design || null, algorithm: settings.algorithm || null };
+      return say(`Platform now: ${posts.length} posts, ${churches.length} churches, ${portfolios.length} portfolios${data.invites ? `, ${data.invites.clicks || 0} invite clicks, ${data.invites.registrations || 0} invited members` : ''}. Invite link: https://jesuschristcanada.com/#invite — share it on WhatsApp/Facebook or print the QR card.`,
+        `Plateforme : ${posts.length} publications, ${churches.length} églises, ${portfolios.length} portfolios. Lien d’invitation : https://jesuschristcanada.com/#invite`, 'stats', data);
+    }
+    // Run discovery now
+    if (/(run|launch|lance|demarre).*(discovery|decouverte|algorithm|algorithme)/.test(t) || /\bdiscovery now\b/.test(t)) {
+      const mode = /\b(feed|fil)\b/.test(t) ? 'feed' : 'media';
+      const summary = await discovery.runDiscovery(db, { mode });
+      return say(`Discovery ${mode} run done: ${summary.added} new shared, ${summary.skipped} skipped, ${summary.purged || 0} blocked removed.`,
+        `Découverte ${mode} terminée : ${summary.added} nouveaux partagés, ${summary.skipped} ignorés.`, 'discovery_run', summary);
+    }
+    // Algorithm cadence / spotify / categories / source
+    if (/(algorithm|algorithme|discovery|decouverte|spotify|cadence|every|chaque|category|categorie|source|youtube)/.test(t) &&
+        /(minute|hour|heure|spotify|category|categorie|source|channel|chaine|youtube|every|chaque|on|off|active|desactive)/.test(t)) {
+      const patch = {};
+      const mins = t.match(/(\d+)\s*(min|minute)/);
+      const hours = t.match(/(\d+)\s*(h|hour|heure)/);
+      const value = mins ? Number(mins[1]) : hours ? Number(hours[1]) * 60 : null;
+      if (value) {
+        if (/\b(feed|fil)\b/.test(t)) patch.feed_minutes = Math.min(1440, Math.max(5, value));
+        else patch.media_minutes = Math.min(1440, Math.max(2, value));
+      }
+      if (/spotify/.test(t)) patch.spotify_enabled = !/(off|stop|desactive|arrete|sans)/.test(t);
+      const catWords = { faith: 'faith', foi: 'faith', encouragement: 'encouragement', prophetic: 'prophetic', prophetique: 'prophetic', worship: 'worship', louange: 'worship', podcast: 'podcast', podcasts: 'podcast', movies: 'movies', films: 'movies', documentaries: 'documentaries', documentaires: 'documentaries' };
+      const catHit = Object.keys(catWords).find((w) => new RegExp(`\\b${w}\\b`).test(t));
+      if (catHit && /(off|disable|desactive|stop|on|enable|active)/.test(t) && !value) {
+        const settings = await db.getSettings();
+        const disabled = new Set((settings.algorithm || {}).disabled_categories || []);
+        if (/(off|disable|desactive|stop)/.test(t)) disabled.add(catWords[catHit]);
+        else disabled.delete(catWords[catHit]);
+        patch.disabled_categories = [...disabled];
+      }
+      const handle = (raw.match(/@[\w.]{2,60}/) || [])[0];
+      const channelId = (raw.match(/\bUC[\w-]{20,}\b/) || [])[0];
+      if ((handle || channelId) && /(source|channel|chaine|youtube|add|ajoute)/.test(t)) {
+        const source = await db.upsertDiscoverySource({
+          platform: 'youtube', handle: handle || channelId,
+          name: handle || channelId, external_id: channelId || null,
+          url: handle ? `https://www.youtube.com/${handle}` : null,
+          trust: 'trusted', category: catHit ? catWords[catHit] : 'faith',
+          enabled: Boolean(channelId),
+        });
+        return say(channelId
+          ? `Trusted YouTube source added and enabled: ${handle || channelId}. Discovery will share its good Christian content.`
+          : `Source ${handle} saved. To activate it I need its channel ID (starts with UC…), because discovery reads the channel feed. Send: "Add YouTube source ${handle} UC…"`,
+          channelId ? `Source YouTube ajoutée et activée : ${handle || channelId}.`
+            : `Source ${handle} enregistrée. Il me faut son ID de chaîne (UC…) pour l’activer.`, 'algorithm_source', { source });
+      }
+      if (Object.keys(patch).length) {
+        const algorithm = await mergeSetting('algorithm', patch);
+        return say(`Algorithm updated: Feed every ${algorithm.feed_minutes || 60} min, Media every ${algorithm.media_minutes || 10} min, Spotify ${algorithm.spotify_enabled === false ? 'off' : 'on'}${algorithm.disabled_categories && algorithm.disabled_categories.length ? `, categories off: ${algorithm.disabled_categories.join(', ')}` : ''}. It applies without redeploy.`,
+          `Algorithme mis à jour : Fil chaque ${algorithm.feed_minutes || 60} min, Médias chaque ${algorithm.media_minutes || 10} min, Spotify ${algorithm.spotify_enabled === false ? 'arrêté' : 'actif'}.`, 'algorithm', { algorithm });
+      }
+    }
+    // Design presets
+    const accentHit = Object.keys(DESIGN_ACCENTS).find((c) =>
+      new RegExp(`\\b(${c}|${{ red: 'rouge', blue: 'bleu', purple: 'violet', green: 'vert' }[c]})\\b`).test(t));
+    if (accentHit && /(accent|color|couleur|design|theme|rouge|bleu|violet|vert|red|blue|purple|green)/.test(t)) {
+      const design = await mergeSetting('design', { accent: accentHit });
+      return say(`Design updated: accent is now ${accentHit}. Everyone sees it on refresh.`,
+        `Design mis à jour : couleur ${accentHit}.`, 'design', { design });
+    }
+    if (/(dark|sombre|light|clair)/.test(t) && /(default|defaut|mode|theme|design)/.test(t)) {
+      const theme = /(dark|sombre)/.test(t) ? 'dark' : 'light';
+      const design = await mergeSetting('design', { default_theme: theme });
+      return say(`Design updated: ${theme} is the default for new visitors (their own toggle still wins).`,
+        `Design mis à jour : mode ${theme === 'dark' ? 'sombre' : 'clair'} par défaut.`, 'design', { design });
+    }
+    if (/(icon|icone)/.test(t) && /(big|large|grand|small|petit|size|taille)/.test(t)) {
+      const size = /(small|petit)/.test(t) ? 'small' : 'large';
+      const design = await mergeSetting('design', { icon_size: size });
+      return say(`Design updated: icons are ${size}.`, `Design mis à jour : icônes ${size === 'small' ? 'petites' : 'grandes'}.`, 'design', { design });
+    }
+    if (/(density|densite|compact|spacious|feed|fil)/.test(t) && /(compact|dense|spacious|large|density|densite)/.test(t)) {
+      const density = /compact|dense/.test(t) ? 'compact' : 'comfortable';
+      const design = await mergeSetting('design', { feed_density: density });
+      return say(`Design updated: Feed density ${density}.`, `Design mis à jour : densité du Fil ${density}.`, 'design', { design });
+    }
+    // Page texts
+    const textValue = quoted || (afterColon && !url ? afterColon : null);
+    if (textValue && /(welcome|bienvenue)/.test(t)) {
+      await db.setSetting('welcome', optionalText(textValue, 300));
+      return say(`Welcome message updated: "${textValue}"`, `Message de bienvenue mis à jour : « ${textValue} »`, 'settings');
+    }
+    if (textValue && /(announcement|annonce|banner|banniere)/.test(t) && !/(publish|publie)/.test(t)) {
+      await db.setSetting('announcement', optionalText(textValue, 500));
+      return say(`Announcement banner updated: "${textValue}"`, `Bannière mise à jour : « ${textValue} »`, 'settings');
+    }
+    if (textValue && /(about|mission|a propos)/.test(t)) {
+      await db.setSetting('about_mission', optionalText(textValue, 2000));
+      return say('About / mission updated for everyone.', 'À propos / mission mis à jour pour tout le monde.', 'settings');
+    }
+    if (textValue && /(title|titre|rename|renomme)/.test(t)) {
+      const section = ['feed', 'bible', 'media', 'messages', 'blog', 'community', 'churches']
+        .find((k) => new RegExp(`\\b${k}\\b`).test(t)) || 'media';
+      const settings = await db.getSettings();
+      const titles = { ...(settings.section_titles || {}), [section]: optionalText(textValue, 80) };
+      await db.setSetting('section_titles', titles);
+      return say(`Section title updated: ${section} is now "${textValue}".`, `Titre mis à jour : ${section} = « ${textValue} »`, 'settings');
+    }
+    // Add church
+    if (/(add|ajoute).*(church|eglise)/.test(t) && textValue) {
+      const parts = textValue.split(/\s+(?:in|a|à)\s+/i);
+      const name = optionalText(parts[0], 120);
+      const city = optionalText(parts[1] || 'Joliette', 120);
+      if (name) {
+        const church = await db.createChurch({ name, city });
+        return say(`Church added: ${name}, ${city}. Visible in Churches.`, `Église ajoutée : ${name}, ${city}.`, 'church', { church });
+      }
+    }
+    // Pin / feature / delete / edit a post (by id, title words, or latest)
+    const posts = await db.listPosts(100);
+    const idMatch = t.match(/#(\d+)\b/) || t.match(/\bid\s*(\d+)\b/);
+    let target = idMatch ? posts.find((p) => String(p.id) === idMatch[1]) : null;
+    if (!target && /(latest|last|dernier|recent)/.test(t)) target = posts[0];
+    if (!target && /(pin|epingle|feature|delete|supprime|edit|modifie)/.test(t)) {
+      const words = t.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+        .filter((w) => w.length > 3 && !['pin', 'feature', 'delete', 'edit', 'post', 'the', 'this', 'that', 'supprime', 'epingle', 'modifie'].includes(w));
+      target = posts.find((p) => words.some((w) => cmNorm(`${p.title || ''} ${p.text || ''}`).includes(w)));
+    }
+    if (/(delete|supprime|remove|retire)/.test(t) && target) {
+      if (body.confirm !== true) {
+        return { ...say(`Delete "${target.title || target.text || ('#' + target.id)}" for everyone? Tap Confirm delete.`,
+          `Supprimer « ${target.title || target.text || ('#' + target.id)} » pour tout le monde ? Touche Confirmer.`, 'confirm_delete', { post_id: target.id }),
+          needs_confirmation: true, confirm_message: raw };
+      }
+      await db.deleteResource('posts', target.id);
+      return say('Deleted. It is gone for everyone.', 'Supprimé pour tout le monde.', 'delete', { post_id: target.id });
+    }
+    if (target && /(pin|epingle|unpin)/.test(t)) {
+      const pinned = !/(unpin|desepingle)/.test(t);
+      await db.updateResource('posts', target.id, { pinned: pinned ? 1 : 0 });
+      return say(pinned ? 'Pinned at the top.' : 'Unpinned.', pinned ? 'Épinglé en haut.' : 'Désépinglé.', 'pin', { post_id: target.id, pinned });
+    }
+    if (target && /(feature|featured|une|highlight)/.test(t)) {
+      await db.updateResource('posts', target.id, { featured: 1 });
+      return say('Featured with a ★ badge.', 'Mis à la une avec ★.', 'feature', { post_id: target.id });
+    }
+    if (target && /(edit|modifie|change)/.test(t) && textValue) {
+      await db.updateResource('posts', target.id, { text: optionalText(textValue, 8000) });
+      return say('Post text updated for everyone.', 'Texte mis à jour pour tout le monde.', 'edit', { post_id: target.id });
+    }
+    // Publish link or text
+    if (url || /(publish|publie|post|share|partage|add|ajoute)/.test(t)) {
+      const kind = /(blog)/.test(t) ? 'blog'
+        : /(verse|verset)/.test(t) ? 'verse'
+        : /(announcement|annonce)/.test(t) ? 'announcement' : 'post';
+      const catMap = [
+        [/documentar|documentaire/, 'documentaries'], [/movie|film/, 'movies'],
+        [/podcast/, 'podcast'], [/music|musique|song|chanson|spotify/, 'music'],
+        [/worship|louange/, 'worship'], [/prophetic|prophetique/, 'prophetic'],
+        [/encouragement/, 'encouragement'], [/book|livre/, 'books'],
+        [/reel|video/, 'videos'], [/faith|foi/, 'faith'],
+      ];
+      const category = (catMap.find(([re]) => re.test(t)) || [])[1] || null;
+      const cleanTitle = quoted || (afterColon && !url ? afterColon : null);
+      const text = url ? (cleanTitle || '') : (textValue || raw.replace(/^(publish|publie|post|share|partage|add|ajoute)\b[:\s]*/i, ''));
+      if (!url && !text) {
+        return say('Send me the link or the text to publish. Example: "Publish this documentary: https://…"',
+          'Envoie-moi le lien ou le texte à publier.', 'publish_help');
+      }
+      const mediaPlatform = detectMediaPlatform(url);
+      const post = await db.createPost({
+        author_name: req.user.display_name, user_id: req.user.id,
+        title: url ? cleanTitle : null, kind, text: text || null,
+        image_url: null, image_data: null,
+        media_url: url, media_platform: mediaPlatform,
+        source: 'founder', source_id: null,
+        category: discovery.normalizeStoredCategory(category) ||
+          discovery.classifyCategory({ title: `${cleanTitle || ''} ${text || ''}`, platform: mediaPlatform }),
+        pinned: /(pin|epingle)/.test(t), featured: /(feature|une)/.test(t),
+        destinations: ['feed', 'community', 'media'],
+      });
+      return say(`Published for everyone${post.category ? ` in ${post.category}` : ''}. It stays on the platform. Say "pin latest" to pin it.`,
+        `Publié pour tout le monde${post.category ? ` dans ${post.category}` : ''}. Dis « épingle le dernier » pour l’épingler.`, 'publish', { post });
+    }
+    return say('I can build that with a clear command. Try "help", or: "Publish this reel: https://…", "Change accent to purple", "Media algorithm every 5 minutes", "Show stats".',
+      'Je peux le construire avec une commande claire. Essaie « aide », ou : « Publie ce reel : https://… », « Change la couleur en violet », « Statistiques ».', 'chat');
+  }
+  app.post('/api/founder/christmind', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const body = req.body || {};
+    if (!cleanText(body.message)) return res.status(400).json({ error: 'message is required.' });
+    res.json(await christMind(req, body));
   }));
 
   // ---- Admin moderation (founder edit + delete) ----

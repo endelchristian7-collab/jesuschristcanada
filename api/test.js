@@ -1183,6 +1183,51 @@ async function main() {
     r = await call('DELETE', `/api/founder/posts/${studioPostId}`, undefined, authH(founderToken));
     check('founder delete studio post -> 200', r.status === 200 && r.json.ok === true);
 
+    console.log('ChristMind builder AI');
+    r = await call('POST', '/api/founder/christmind', { message: 'help' });
+    check('christmind guest -> 401', r.status === 401);
+    r = await call('POST', '/api/founder/christmind', { message: 'help' }, authH(aliceToken));
+    check('christmind non-founder -> 403', r.status === 403);
+    r = await call('POST', '/api/founder/christmind', { message: 'help' }, authH(founderToken));
+    check('christmind help lists builder powers', r.status === 200 && /ChristMind/.test(r.json.reply) && /algorithm/i.test(r.json.reply));
+    r = await call('POST', '/api/founder/christmind',
+      { message: 'Publish this documentary: https://www.youtube.com/watch?v=christmind1' }, authH(founderToken));
+    check('christmind publishes documentary for everyone', r.status === 200 && r.json.action === 'publish' && r.json.data.post.category === 'documentaries', JSON.stringify(r.json));
+    const cmPostId = r.json.data.post.id;
+    r = await call('POST', '/api/founder/christmind', { message: 'pin latest' }, authH(founderToken));
+    check('christmind pin latest', r.status === 200 && r.json.action === 'pin' && r.json.data.pinned === true);
+    r = await call('POST', '/api/founder/christmind', { message: 'Change accent to blue' }, authH(founderToken));
+    check('christmind design accent blue', r.status === 200 && r.json.data.design.accent === 'blue');
+    r = await call('GET', '/api/settings');
+    check('christmind design public in settings', r.json.settings.design.accent === 'blue');
+    r = await call('POST', '/api/founder/christmind', { message: 'Media algorithm every 5 minutes' }, authH(founderToken));
+    check('christmind algorithm media 5 min', r.status === 200 && r.json.data.algorithm.media_minutes === 5);
+    r = await call('POST', '/api/founder/christmind', { message: 'Spotify off' }, authH(founderToken));
+    check('christmind spotify off', r.status === 200 && r.json.data.algorithm.spotify_enabled === false);
+    r = await call('POST', '/api/founder/christmind', { message: 'documentaries category off' }, authH(founderToken));
+    check('christmind category off', r.status === 200 && r.json.data.algorithm.disabled_categories.includes('documentaries'));
+    r = await call('POST', '/api/founder/christmind',
+      { message: 'Add YouTube source @christmindtest UC1234567890abcdefghij' }, authH(founderToken));
+    check('christmind adds trusted youtube source', r.status === 200 && r.json.action === 'algorithm_source' && r.json.data.source.enabled === true, JSON.stringify(r.json));
+    r = await call('POST', '/api/founder/christmind', { message: 'Show stats' }, authH(founderToken));
+    check('christmind stats', r.status === 200 && r.json.action === 'stats' && r.json.data.posts >= 1);
+    r = await call('POST', '/api/founder/christmind',
+      { message: 'Change welcome to: Welcome home family' }, authH(founderToken));
+    check('christmind welcome text', r.status === 200 && r.json.action === 'settings');
+    r = await call('POST', '/api/founder/christmind', { message: `delete #${cmPostId}` }, authH(founderToken));
+    check('christmind delete asks confirmation first', r.status === 200 && r.json.needs_confirmation === true);
+    r = await call('POST', '/api/founder/christmind',
+      { message: `delete #${cmPostId}`, confirm: true }, authH(founderToken));
+    check('christmind delete after confirm', r.status === 200 && r.json.action === 'delete');
+    r = await call('POST', '/api/founder/christmind',
+      { message: 'Publie ce reel: https://www.youtube.com/watch?v=christmind2', language: 'fr' }, authH(founderToken));
+    check('christmind French publish', r.status === 200 && r.json.action === 'publish' && /Publié/.test(r.json.reply), JSON.stringify(r.json));
+    // restore defaults for later checks / clean state
+    await call('PUT', '/api/founder/settings',
+      { design: { accent: 'red' }, algorithm: { media_minutes: 10, feed_minutes: 60, spotify_enabled: true, disabled_categories: [] } },
+      authH(founderToken));
+
+
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
       headers: { Origin: 'https://jesuschristcanada.com' },

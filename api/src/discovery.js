@@ -772,7 +772,12 @@ async function runDiscoveryInner(db, options, mode) {
   const fetchImpl = options.fetchImpl || fetch;
   const capPerSource = options.capPerSource ?? preset.capPerSource;
   const capTotal = options.capTotal ?? preset.capTotal;
-  const allowedCategories = options.categories ?? preset.categories;
+  const algorithm = options.algorithm || (db.getSettings ? ((await db.getSettings().catch(() => ({}))).algorithm || {}) : {});
+  const disabledCategories = new Set(Array.isArray(algorithm.disabled_categories) ? algorithm.disabled_categories : []);
+  let allowedCategories = options.categories ?? preset.categories;
+  if (disabledCategories.size) {
+    allowedCategories = (allowedCategories || CATEGORIES).filter((c) => !disabledCategories.has(c));
+  }
   await db.seedDiscoverySources(SEED_SOURCES);
   if (db.disableDiscoverySourcesByHandle) {
     await db.disableDiscoverySourcesByHandle(DISABLED_SOURCE_HANDLES).catch(() => {});
@@ -781,7 +786,8 @@ async function runDiscoveryInner(db, options, mode) {
   await backfillCategories(db).catch(() => 0);
   // Reserve this run's Spotify slot only when an unposted pool item
   // exists; an exhausted pool returns the full cap to videos.
-  const spotifyPerRun = Math.max(0, options.spotifyPerRun ?? preset.spotifyPerRun ?? 0);
+  const spotifyPerRun = algorithm.spotify_enabled === false ? 0
+    : Math.max(0, options.spotifyPerRun ?? preset.spotifyPerRun ?? 0);
   const spotifyNext = spotifyPerRun > 0 && capTotal > 0
     ? await nextSpotifyPoolItem(db).catch(() => null)
     : null;
@@ -913,7 +919,8 @@ function startDiscoveryScheduler(db, options = {}) {
   const setIntervalImpl = options.setIntervalImpl || setInterval;
   const startupDelayMs = options.startupDelayMs ?? 30 * 1000;
   let running = false;
-  const tick = (mode) => {
+  const lastRun = { feed: Date.now(), media: Date.now() };
+  const tick = (mode) => { lastRun[mode] = Date.now();
     if (running) return Promise.resolve(null);
     running = true;
     return Promise.resolve()
@@ -935,10 +942,25 @@ function startDiscoveryScheduler(db, options = {}) {
         running = false;
       });
   };
+  // ChristMind algorithm settings (DB, env-independent): a minute
+  // checker honors founder-set cadences without a redeploy; the
+  // original env timers remain as the baseline cadence.
+  const checkDue = async () => {
+    try {
+      const settings = db.getSettings ? await db.getSettings() : {};
+      const algo = settings.algorithm || {};
+      const feedMin = positiveNumber(algo.feed_minutes) || schedule.feedMinutes;
+      const mediaMin = positiveNumber(algo.media_minutes) || schedule.mediaMinutes;
+      const now = Date.now();
+      if (now - lastRun.media >= mediaMin * 60 * 1000) await tick('media');
+      else if (now - lastRun.feed >= feedMin * 60 * 1000) await tick('feed');
+    } catch (err) { logError(`Discovery schedule check failed: ${err.message}`); }
+  };
   const timers = [
     setTimeoutImpl(() => tick('media'), startupDelayMs),
     setIntervalImpl(() => tick('feed'), schedule.feedMinutes * 60 * 1000),
     setIntervalImpl(() => tick('media'), schedule.mediaMinutes * 60 * 1000),
+    setIntervalImpl(checkDue, 60 * 1000),
   ];
   for (const timer of timers) {
     if (timer && typeof timer.unref === 'function') timer.unref();
@@ -949,6 +971,7 @@ function startDiscoveryScheduler(db, options = {}) {
     mediaMinutes: schedule.mediaMinutes,
     timers,
     tick,
+    checkDue,
   };
 }
 
