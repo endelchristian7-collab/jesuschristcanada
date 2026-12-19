@@ -14513,5 +14513,183 @@ window.JesusChristMind={open:function(){chatOpen=true;renderChat();},applyDesign
 })();
 </script>
 
+<!-- jesus-password-reset: Forgot-password by email + #reset-password
+     page (Endel 2026-12-19). Request posts to
+     /api/auth/password-reset/request (generic answer, no account
+     enumeration); the emailed link lands on #reset-password?token=...
+     and posts to /api/auth/password-reset/confirm (1-hour, single-use
+     token, sessions revoked server-side). EN/FR/ES/PT, light/dark,
+     icon-simple. Preserve/re-append this layer in every mirror/export
+     until baked natively into both artifacts. -->
+<style id="jesus-password-reset-style">
+  #auth-forgot{display:none}
+  .pwreset-link{display:block;width:100%;margin-top:.9rem;padding:.55rem;border:0;background:none;color:var(--red,#9E0A1F);font-weight:800;font-size:.98rem;cursor:pointer;text-align:center}
+  .pwreset-panel{margin-top:.4rem}
+  .pwreset-panel h3{margin:.2rem 0 .4rem;font-size:1.15rem}
+  .pwreset-panel p{color:var(--dim);line-height:1.55;margin:.3rem 0 .9rem}
+  .pwreset-back{display:block;width:100%;margin-top:.7rem;padding:.55rem;border:0;background:none;color:var(--dim);font-weight:700;cursor:pointer;text-align:center}
+  .pwreset-overlay{position:fixed;inset:0;z-index:130;background:rgba(10,10,12,.55);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:4vh 1rem calc(4vh + env(safe-area-inset-bottom,0px))}
+  .pwreset-overlay[hidden]{display:none}
+  .pwreset-sheet{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow-lg);width:min(34rem,100%);padding:1.4rem 1.4rem 1.6rem}
+  .pwreset-sheet h2{margin:.1rem 0 .4rem;font-size:1.45rem}
+  .pwreset-mark{background:var(--red,#9E0A1F);color:#fff;font-weight:800;letter-spacing:.04em;text-align:center;padding:.8rem;border-radius:14px;margin-bottom:1rem;font-size:1.3rem}
+</style>
+<script>
+(function(){
+  "use strict";
+  var API="https://api.jesuschristcanada.com";
+  var STR={
+    en:{forgot:"Forgot your password?",title:"Reset your password",intro:"Enter the email you log in with. We will email you a link to choose a new password. The link expires in 1 hour.",email:"Email",send:"Email me a reset link",back:"Back to login",working:"Please wait…",sent:"If an account exists for that email, a password reset link has been sent. Please check your inbox and spam folder.",notConfigured:"Email reset is being activated. Please contact the founder and we will help you: endelchristian7@gmail.com",needEmail:"Please enter your email address.",failed:"Something went wrong. Please try again in a few minutes.",newTitle:"Choose a new password",newIntro:"Enter a new password for your JESUS account (at least 8 characters).",newPassword:"New password",confirmPassword:"Confirm new password",reset:"Set new password",short:"Password must be at least 8 characters.",mismatch:"The two passwords do not match.",invalid:"This reset link is invalid or has expired. Please request a new link from the login page.",done:"Your password has been changed. God bless you — you can now log in with your new password.",login:"Login",close:"Close"},
+    fr:{forgot:"Mot de passe oublié ?",title:"Réinitialiser votre mot de passe",intro:"Entrez le courriel avec lequel vous vous connectez. Nous vous enverrons un lien pour choisir un nouveau mot de passe. Le lien expire dans 1 heure.",email:"Courriel",send:"M'envoyer un lien de réinitialisation",back:"Retour à la connexion",working:"Un instant…",sent:"Si un compte existe pour ce courriel, un lien de réinitialisation a été envoyé. Vérifiez votre boîte de réception et vos pourriels.",notConfigured:"La réinitialisation par courriel est en cours d'activation. Contactez le fondateur, nous vous aiderons : endelchristian7@gmail.com",needEmail:"Entrez votre adresse courriel.",failed:"Une erreur est survenue. Réessayez dans quelques minutes.",newTitle:"Choisissez un nouveau mot de passe",newIntro:"Entrez un nouveau mot de passe pour votre compte JESUS (au moins 8 caractères).",newPassword:"Nouveau mot de passe",confirmPassword:"Confirmez le nouveau mot de passe",reset:"Définir le nouveau mot de passe",short:"Le mot de passe doit contenir au moins 8 caractères.",mismatch:"Les deux mots de passe ne correspondent pas.",invalid:"Ce lien de réinitialisation est invalide ou expiré. Demandez un nouveau lien depuis la page de connexion.",done:"Votre mot de passe a été changé. Que Dieu vous bénisse — vous pouvez maintenant vous connecter avec votre nouveau mot de passe.",login:"Se connecter",close:"Fermer"},
+    es:{forgot:"¿Olvidaste tu contraseña?",title:"Restablecer tu contraseña",intro:"Escribe el correo con el que inicias sesión. Te enviaremos un enlace para elegir una nueva contraseña. El enlace caduca en 1 hora.",email:"Correo electrónico",send:"Enviarme un enlace",back:"Volver a iniciar sesión",working:"Un momento…",sent:"Si existe una cuenta con ese correo, se ha enviado un enlace para restablecer la contraseña. Revisa tu bandeja de entrada y el correo no deseado.",notConfigured:"El restablecimiento por correo se está activando. Contacta al fundador y te ayudaremos: endelchristian7@gmail.com",needEmail:"Escribe tu correo electrónico.",failed:"Algo salió mal. Inténtalo de nuevo en unos minutos.",newTitle:"Elige una nueva contraseña",newIntro:"Escribe una nueva contraseña para tu cuenta de JESUS (al menos 8 caracteres).",newPassword:"Nueva contraseña",confirmPassword:"Confirma la nueva contraseña",reset:"Guardar nueva contraseña",short:"La contraseña debe tener al menos 8 caracteres.",mismatch:"Las dos contraseñas no coinciden.",invalid:"Este enlace es inválido o ha caducado. Pide un nuevo enlace desde la página de inicio de sesión.",done:"Tu contraseña ha cambiado. Dios te bendiga: ahora puedes iniciar sesión con tu nueva contraseña.",login:"Iniciar sesión",close:"Cerrar"},
+    pt:{forgot:"Esqueceu a senha?",title:"Redefinir sua senha",intro:"Digite o e-mail com o qual você entra. Enviaremos um link para escolher uma nova senha. O link expira em 1 hora.",email:"E-mail",send:"Enviar link de redefinição",back:"Voltar para entrar",working:"Um momento…",sent:"Se existir uma conta com esse e-mail, um link de redefinição foi enviado. Verifique sua caixa de entrada e o spam.",notConfigured:"A redefinição por e-mail está sendo ativada. Fale com o fundador e ajudaremos você: endelchristian7@gmail.com",needEmail:"Digite seu e-mail.",failed:"Algo deu errado. Tente novamente em alguns minutos.",newTitle:"Escolha uma nova senha",newIntro:"Digite uma nova senha para sua conta JESUS (pelo menos 8 caracteres).",newPassword:"Nova senha",confirmPassword:"Confirme a nova senha",reset:"Definir nova senha",short:"A senha deve ter pelo menos 8 caracteres.",mismatch:"As duas senhas não coincidem.",invalid:"Este link é inválido ou expirou. Peça um novo link na página de entrada.",done:"Sua senha foi alterada. Deus abençoe você — agora você pode entrar com a nova senha.",login:"Entrar",close:"Fechar"}
+  };
+  function lang(){return (window.JesusI18n&&window.JesusI18n.lang())||"en";}
+  function S(){return STR[lang()]||STR.en;}
+  function $(id){return document.getElementById(id);}
+  function post(path,body){
+    return fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+      .then(function(res){return res.text().then(function(text){
+        var data=null;try{data=text?JSON.parse(text):null;}catch(e){}
+        if(!res.ok){var err=new Error((data&&data.error)||("HTTP "+res.status));err.status=res.status;throw err;}
+        return data||{};
+      });});
+  }
+
+  /* ---------- Forgot-password panel inside the login sheet ---------- */
+  var forgotBtn=document.createElement("button");
+  forgotBtn.type="button";forgotBtn.className="pwreset-link";forgotBtn.id="pwreset-forgot-btn";
+  var panel=document.createElement("div");
+  panel.className="pwreset-panel";panel.id="pwreset-panel";panel.hidden=true;
+  panel.innerHTML='<h3 id="pwreset-title"></h3><p id="pwreset-intro"></p>'+
+    '<form id="pwreset-form" novalidate>'+
+    '<label class="auth-field"><span id="pwreset-email-label"></span>'+
+    '<input id="pwreset-email" type="email" autocomplete="email" required></label>'+
+    '<button type="submit" class="auth-submit" id="pwreset-send"></button>'+
+    '<p class="auth-status" id="pwreset-status" role="status"></p></form>'+
+    '<button type="button" class="pwreset-back" id="pwreset-back"></button>';
+  function mountForgot(){
+    var wrap=$("auth-form-wrap"),note=$("auth-forgot");
+    if(!wrap||!note)return false;
+    if(!forgotBtn.parentNode)wrap.appendChild(forgotBtn);
+    if(!panel.parentNode)wrap.appendChild(panel);
+    return true;
+  }
+  function setPanelStatus(msg,isError){
+    var el=$("pwreset-status");if(!el)return;
+    el.textContent=msg||"";el.className="auth-status"+(isError?" error":"");
+  }
+  function showPanel(show){
+    panel.hidden=!show;
+    forgotBtn.hidden=show;
+    var form=$("auth-form"),tabs=document.querySelector(".auth-tabs");
+    if(form)form.hidden=show;
+    if(tabs)tabs.hidden=show;
+    if(show){setPanelStatus("");var e=$("pwreset-email");if(e){var loginEmail=$("auth-email");if(loginEmail&&loginEmail.value)e.value=loginEmail.value;e.focus();}}
+  }
+  forgotBtn.addEventListener("click",function(){showPanel(true);});
+  panel.querySelector("#pwreset-back").addEventListener("click",function(){showPanel(false);});
+  panel.querySelector("#pwreset-form").addEventListener("submit",function(e){
+    e.preventDefault();
+    var s=S(),email=$("pwreset-email").value.trim();
+    if(!email||email.indexOf("@")===-1){setPanelStatus(s.needEmail,true);return;}
+    var btn=$("pwreset-send");btn.disabled=true;setPanelStatus(s.working);
+    post("/api/auth/password-reset/request",{email:email,language:lang()}).then(function(data){
+      btn.disabled=false;
+      setPanelStatus(data&&data.email_sending_configured===false?s.notConfigured:s.sent,false);
+    }).catch(function(){btn.disabled=false;setPanelStatus(s.failed,true);});
+  });
+
+  /* ---------- #reset-password?token=... page ---------- */
+  var overlay=document.createElement("div");
+  overlay.className="pwreset-overlay";overlay.id="pwreset-overlay";overlay.hidden=true;
+  overlay.innerHTML='<div class="pwreset-sheet" role="dialog" aria-modal="true" aria-labelledby="pwreset-new-title">'+
+    '<button type="button" class="auth-close" id="pwreset-close" aria-label="Close">×</button>'+
+    '<div class="pwreset-mark">JESUS</div>'+
+    '<h2 id="pwreset-new-title"></h2><p class="auth-sub" id="pwreset-new-intro"></p>'+
+    '<form id="pwreset-new-form" novalidate>'+
+    '<label class="auth-field"><span id="pwreset-new-label"></span>'+
+    '<input id="pwreset-new-password" type="password" autocomplete="new-password" minlength="8" required></label>'+
+    '<label class="auth-field"><span id="pwreset-confirm-label"></span>'+
+    '<input id="pwreset-confirm-password" type="password" autocomplete="new-password" minlength="8" required></label>'+
+    '<button type="submit" class="auth-submit" id="pwreset-reset-btn"></button>'+
+    '<p class="auth-status" id="pwreset-new-status" role="status"></p></form>'+
+    '<button type="button" class="auth-submit" id="pwreset-login-btn" hidden></button></div>';
+  document.body.appendChild(overlay);
+  var resetToken="";
+  function setNewStatus(msg,isError){
+    var el=$("pwreset-new-status");el.textContent=msg||"";
+    el.className="auth-status"+(isError?" error":"");
+  }
+  function closeReset(){
+    overlay.hidden=true;
+    if(/^#reset-password/.test(location.hash)){
+      try{history.replaceState(null,"",location.pathname+location.search+"#feed");}
+      catch(e){location.hash="#feed";}
+    }
+  }
+  $("pwreset-close").addEventListener("click",closeReset);
+  overlay.addEventListener("click",function(e){if(e.target===overlay)closeReset();});
+  $("pwreset-login-btn").addEventListener("click",function(){
+    closeReset();
+    var b=$("auth-header-btn");if(b)b.click();
+  });
+  $("pwreset-new-form").addEventListener("submit",function(e){
+    e.preventDefault();
+    var s=S(),pw=$("pwreset-new-password").value,pw2=$("pwreset-confirm-password").value;
+    if(!resetToken){setNewStatus(s.invalid,true);return;}
+    if(pw.length<8){setNewStatus(s.short,true);return;}
+    if(pw!==pw2){setNewStatus(s.mismatch,true);return;}
+    var btn=$("pwreset-reset-btn");btn.disabled=true;setNewStatus(s.working);
+    post("/api/auth/password-reset/confirm",{token:resetToken,new_password:pw}).then(function(){
+      btn.disabled=false;
+      resetToken="";
+      try{history.replaceState(null,"",location.pathname+location.search+"#feed");}catch(err){}
+      $("pwreset-new-form").hidden=true;
+      $("pwreset-login-btn").hidden=false;
+      setNewStatus(s.done,false);
+    }).catch(function(err){
+      btn.disabled=false;
+      setNewStatus(err&&err.status===400?s.invalid:s.failed,true);
+    });
+  });
+  function checkHash(){
+    var m=/^#reset-password(?:\?token=([^&]+))?/.exec(location.hash||"");
+    if(!m)return;
+    resetToken=m[1]?decodeURIComponent(m[1]):"";
+    paint();
+    $("pwreset-new-form").hidden=false;
+    $("pwreset-login-btn").hidden=true;
+    setNewStatus(resetToken?"":S().invalid,!resetToken);
+    overlay.hidden=false;
+    var f=$("pwreset-new-password");if(f&&resetToken)f.focus();
+  }
+
+  function paint(){
+    var s=S();
+    forgotBtn.textContent=s.forgot;
+    $("pwreset-title").textContent=s.title;
+    $("pwreset-intro").textContent=s.intro;
+    $("pwreset-email-label").textContent=s.email;
+    $("pwreset-send").textContent=s.send;
+    $("pwreset-back").textContent=s.back;
+    $("pwreset-new-title").textContent=s.newTitle;
+    $("pwreset-new-intro").textContent=s.newIntro;
+    $("pwreset-new-label").textContent=s.newPassword;
+    $("pwreset-confirm-label").textContent=s.confirmPassword;
+    $("pwreset-reset-btn").textContent=s.reset;
+    $("pwreset-login-btn").textContent=s.login;
+    $("pwreset-close").setAttribute("aria-label",s.close);
+  }
+  function init(){
+    if(mountForgot()){paint();checkHash();}
+    else setTimeout(init,300);
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
+  else init();
+  window.addEventListener("hashchange",checkHash);
+  document.addEventListener("jesus-lang-changed",paint);
+})();
+</script>
 </body>
 </html>
