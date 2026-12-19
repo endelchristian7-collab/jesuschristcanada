@@ -15192,5 +15192,155 @@ window.JesusTasteSocial={openTaste:function(){openPanel="taste";ensureTabs();ren
 })();
 </script>
 
+<!-- jesus-bible-smart (Endel 2026-12-19): tap verse select,
+     highlight colors, share verse, create verse post, notes,
+     My Bible in Profile. Account API sync, guest local. -->
+<style id="jesus-bible-smart-style">
+#reader-text .rv{cursor:pointer;border-radius:6px;padding:0 .12em;transition:background .15s}
+#reader-text .rv.jbs-selected{outline:2px solid #9E0A1F;outline-offset:1px}
+.jbs-hl-yellow{background:rgba(250,204,21,.45)}.jbs-hl-green{background:rgba(74,222,128,.4)}
+.jbs-hl-blue{background:rgba(96,165,250,.4)}.jbs-hl-pink{background:rgba(244,114,182,.4)}
+.jbs-hl-purple{background:rgba(192,132,252,.4)}.jbs-hl-orange{background:rgba(251,146,60,.45)}
+#jbs-toolbar{position:fixed;left:50%;transform:translateX(-50%);bottom:6.2rem;z-index:240;width:min(94vw,30rem);
+ background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-radius:18px;
+ box-shadow:0 16px 40px rgba(0,0,0,.25);padding:.8rem}
+#jbs-toolbar[hidden]{display:none}
+#jbs-toolbar .jbs-ref{font-weight:900;color:#9E0A1F}
+#jbs-toolbar .jbs-text{font-size:.92rem;max-height:5rem;overflow:auto;margin:.3rem 0}
+.jbs-colors{display:flex;gap:.45rem;margin:.5rem 0}
+.jbs-color{width:2rem;height:2rem;border-radius:50%;border:2px solid rgba(0,0,0,.15);cursor:pointer}
+.jbs-actions{display:flex;flex-wrap:wrap;gap:.45rem}
+.jbs-btn{border:1px solid var(--border,#ddd);background:var(--surface,#fff);color:inherit;border-radius:999px;
+ padding:.5rem .85rem;font:inherit;font-weight:800;cursor:pointer}
+.jbs-btn.primary{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+#jbs-note{width:100%;box-sizing:border-box;border:1px solid var(--border,#ddd);border-radius:12px;
+ background:var(--surface,#fff);color:inherit;padding:.6rem;font:inherit;margin:.4rem 0}
+.jbs-card{border:1px solid var(--border,#ddd);border-radius:16px;background:var(--surface,#fff);padding:1rem;margin:1rem 0}
+.jbs-item{border-top:1px solid var(--border,#eee);padding:.65rem 0}
+.jbs-dot{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;margin-right:.4rem;vertical-align:-1px}
+</style>
+<script id="jesus-bible-smart">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+var COLORS={yellow:"#FACC15",green:"#4ADE80",blue:"#60A5FA",pink:"#F472B6",purple:"#C084FC",orange:"#FB923C"};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function token(){return localStorage.getItem("jesus-auth-token")||"";}
+function api(path,opts){opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
+ if(token())opts.headers.Authorization="Bearer "+token();
+ return fetch(API+path,opts).then(function(r){return r.json().catch(function(){return{};}).then(function(j){
+  if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;});});}
+function localNotes(){try{return JSON.parse(localStorage.getItem("jesus-bible-notes")||"[]");}catch(e){return[];}}
+function saveLocal(list){localStorage.setItem("jesus-bible-notes",JSON.stringify(list));}
+var notes=localNotes(),selected=null;
+function key(n){return [n.book,n.chapter,n.verse,n.version].join("|");}
+function merge(list){var map={};notes.concat(list||[]).forEach(function(n){map[key(n)]=n;});notes=Object.values(map);saveLocal(notes);}
+function loadNotes(){
+ if(!token()){paintHighlights();renderMyBible();return;}
+ api("/api/bible/notes").then(function(d){merge(d.notes);paintHighlights();renderMyBible();})
+ .catch(function(){paintHighlights();renderMyBible();});
+}
+function currentRef(span){
+ var title=(document.getElementById("reader-title")||{}).textContent||"";
+ var bookSel=document.getElementById("reader-book"),chapSel=document.getElementById("reader-chapter"),verSel=document.getElementById("reader-version");
+ var verse=Number(span.getAttribute("data-verse")||(span.querySelector("sup")||{}).textContent||0)||null;
+ var book=bookSel&&bookSel.options[bookSel.selectedIndex]?bookSel.options[bookSel.selectedIndex].textContent.trim():title.replace(/\s+\d+$/,"");
+ var chapter=chapSel?Number(chapSel.value):Number((title.match(/(\d+)$/)||[])[1]||1);
+ var version=verSel?verSel.value:"kjv";
+ var text=span.textContent.replace(/^\s*\d+\s*/,"").trim();
+ return {book:book,chapter:chapter,verse:verse,version:version,verse_text:text,
+  ref:book+" "+chapter+(verse?":"+verse:"")};
+}
+function paintHighlights(){
+ document.querySelectorAll("#reader-text .rv").forEach(function(span){
+  Object.keys(COLORS).forEach(function(c){span.classList.remove("jbs-hl-"+c);});
+  var r=currentRef(span);
+  var n=notes.find(function(x){return key(x)===key(r);});
+  if(n&&n.color)span.classList.add("jbs-hl-"+n.color);
+ });
+}
+var bar=document.createElement("div");bar.id="jbs-toolbar";bar.hidden=true;
+bar.innerHTML='<div class="jbs-ref"></div><div class="jbs-text"></div>'+
+ '<div class="jbs-colors">'+Object.keys(COLORS).map(function(c){
+  return '<button type="button" class="jbs-color" data-color="'+c+'" style="background:'+COLORS[c]+'" aria-label="'+c+'"></button>';}).join("")+"</div>"+
+ '<textarea id="jbs-note" rows="2" placeholder="✎ Note…"></textarea>'+
+ '<div class="jbs-actions"><button type="button" class="jbs-btn primary" data-act="save">💾 Save</button>'+
+ '<button type="button" class="jbs-btn" data-act="share">↗ Share verse</button>'+
+ '<button type="button" class="jbs-btn primary" data-act="post">✦ Create verse post</button>'+
+ '<button type="button" class="jbs-btn" data-act="close">✕</button></div>'+
+ '<div class="jbs-status" style="font-weight:800;margin-top:.4rem"></div>';
+document.body.appendChild(bar);
+function status(m){bar.querySelector(".jbs-status").textContent=m||"";}
+document.addEventListener("click",function(e){
+ var span=e.target.closest&&e.target.closest("#reader-text .rv");
+ if(!span)return;
+ document.querySelectorAll("#reader-text .rv.jbs-selected").forEach(function(x){x.classList.remove("jbs-selected");});
+ span.classList.add("jbs-selected");
+ selected=currentRef(span);
+ var existing=notes.find(function(x){return key(x)===key(selected);});
+ selected.color=existing?existing.color:null;
+ bar.querySelector(".jbs-ref").textContent="✝ "+selected.ref;
+ bar.querySelector(".jbs-text").textContent=selected.verse_text;
+ bar.querySelector("#jbs-note").value=existing?(existing.note||""):"";
+ status("");bar.hidden=false;
+});
+bar.addEventListener("click",function(e){
+ var colorBtn=e.target.closest("[data-color]");
+ if(colorBtn&&selected){selected.color=colorBtn.getAttribute("data-color");saveNote();return;}
+ var btn=e.target.closest("[data-act]");if(!btn||!selected)return;
+ var act=btn.getAttribute("data-act");
+ if(act==="close"){bar.hidden=true;return;}
+ if(act==="save"){saveNote();return;}
+ if(act==="share"){
+  var shareText='"'+selected.verse_text+'" — '+selected.ref+"\nhttps://jesuschristcanada.com/#bible";
+  if(navigator.share)navigator.share({title:selected.ref,text:shareText}).catch(function(){});
+  else if(navigator.clipboard)navigator.clipboard.writeText(shareText).then(function(){status("Copied ✓");});
+  return;
+ }
+ if(act==="post"){
+  status("Creating…");
+  var payload=Object.assign({},selected,{destinations:["feed","community"]});
+  var done=function(){status("Verse post published ✓");};
+  if(token())api("/api/bible/verse-post",{method:"POST",body:JSON.stringify(payload)}).then(done)
+   .catch(function(){ // server updating: use general publish
+     api("/api/posts",{method:"POST",body:JSON.stringify({author_name:"",text:'"'+selected.verse_text+'" — '+selected.ref})}).then(done).catch(function(err){status(err.message);});
+   });
+  else status("Log in to publish your verse post.");
+ }
+});
+function saveNote(){
+ if(!selected)return;
+ var n=Object.assign({},selected,{note:bar.querySelector("#jbs-note").value.trim()||null});
+ delete n.ref;
+ merge([n]);paintHighlights();renderMyBible();status("Saved ✓");
+ if(token())api("/api/bible/notes",{method:"POST",body:JSON.stringify(n)})
+  .then(function(d){merge([d.note]);status("Saved to your account ✓");})
+  .catch(function(){status("Saved on this device ✓");});
+}
+function renderMyBible(){
+ var host=document.getElementById("jbs-my-bible");
+ if(!host){
+  var profile=document.querySelector('[data-page="profile"],#profile,.profile-page,#auth-profile,[data-page="about"] .wrap,[data-page="about"]');
+  if(!profile)return;
+  host=document.createElement("div");host.id="jbs-my-bible";host.className="jbs-card";
+  profile.appendChild(host);
+ }
+ host.innerHTML="<h3>✝ My Bible</h3>"+
+  (notes.length?notes.slice().sort(function(a,b){return String(b.updated_at||"").localeCompare(String(a.updated_at||""));}).map(function(n){
+   return '<div class="jbs-item">'+(n.color?'<span class="jbs-dot" style="background:'+COLORS[n.color]+'"></span>':"")+
+    "<b>"+esc(n.book+" "+n.chapter+(n.verse?":"+n.verse:""))+"</b>"+
+    (n.verse_text?'<div>'+esc(n.verse_text)+"</div>":"")+
+    (n.note?'<div style="opacity:.8">✎ '+esc(n.note)+"</div>":"")+"</div>";
+  }).join(""):'<p style="opacity:.75">Tap a verse in Bible Reading to highlight, note, share or create a verse post.</p>');
+}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(function(){paintHighlights();renderMyBible();},300);})
+ .observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",loadNotes);
+window.addEventListener("hashchange",function(){setTimeout(renderMyBible,200);});
+loadNotes();
+window.JesusBibleSmart={notes:function(){return notes;},load:loadNotes};
+})();
+</script>
 </body>
 </html>
