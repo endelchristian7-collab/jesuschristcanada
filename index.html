@@ -13742,5 +13742,235 @@ window.JesusMessagesTabsTop={refresh:run};
 })();
 </script>
 
+<!-- jesus-search-google layer (Endel 2026-12-19): Search encounters
+     anything like Google; ONLY sexual/explicit, political and violent
+     content is blocked. Grouped web/videos/music/books/verses/platform
+     results, icon filters, suggestions, recent searches, EN/FR/ES/PT.
+     Uses /api/search broad groups; until Railway redeploys, falls back
+     to lawful public sources directly (Wikipedia, DuckDuckGo Instant
+     Answers, Open Library, Bible API). Preserve/re-append after every
+     export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-search-google-style">
+#search .jsg-filters{display:flex;gap:.45rem;overflow-x:auto;padding:.6rem 0;scrollbar-width:none}
+#search .jsg-filters::-webkit-scrollbar{display:none}
+#search .jsg-filter{flex:0 0 auto;display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--border,#ddd);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:.45rem .8rem;font:inherit;font-size:.9rem;cursor:pointer}
+#search .jsg-filter[aria-pressed="true"]{background:#9E0A1F;color:#fff;border-color:#9E0A1F}
+#search .jsg-filter svg{width:16px;height:16px}
+#search .jsg-recent{display:flex;flex-wrap:wrap;gap:.45rem;padding:.4rem 0}
+#search .jsg-chip{border:1px solid var(--border,#ddd);background:transparent;color:inherit;border-radius:999px;padding:.35rem .75rem;font:inherit;font-size:.88rem;cursor:pointer}
+#search .jsg-suggest{position:relative}
+#search .jsg-suggest-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:var(--surface,#fff);color:inherit;border:1px solid var(--border,#ddd);border-radius:14px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+#search .jsg-suggest-list button{display:flex;width:100%;gap:.6rem;align-items:center;text-align:left;background:none;border:0;color:inherit;padding:.65rem .9rem;font:inherit;cursor:pointer}
+#search .jsg-suggest-list button:hover{background:rgba(158,10,31,.08)}
+#search .jsg-group{margin:1.1rem 0}
+#search .jsg-group h3{display:flex;align-items:center;gap:.45rem;margin:.2rem 0 .6rem;font-size:1rem}
+#search .jsg-group h3 svg{width:18px;height:18px;color:#9E0A1F}
+#search .jsg-card{display:flex;gap:.8rem;padding:.8rem 0;border-bottom:1px solid var(--border,#e5e5e5);text-decoration:none;color:inherit}
+#search .jsg-card img{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:0 0 auto;background:#eee}
+#search .jsg-card .jsg-ic{width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;background:rgba(158,10,31,.1);color:#9E0A1F}
+#search .jsg-card .jsg-ic svg{width:22px;height:22px}
+#search .jsg-title{font-weight:700;line-height:1.25}
+#search .jsg-text{opacity:.78;font-size:.92rem;line-height:1.4;margin-top:.2rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#search .jsg-src{opacity:.6;font-size:.8rem;margin-top:.25rem;word-break:break-all}
+#search .jsg-instant{border:1px solid var(--border,#ddd);border-radius:16px;padding:1rem;margin:.8rem 0}
+</style>
+<script id="jesus-search-google">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+var L={
+ en:{all:"All",web:"Web",videos:"Videos",music:"Music",books:"Books",verses:"Verses",platform:"On JESUS",recent:"Recent",searching:"Searching…",none:"No results. Try other words.",blocked:"This search is blocked here — sexual, political and violent content is not shown on JESUS. Try another search, and be blessed.",ph:"Search anything…",note:"Search anything. Only sexual, political and violent content is blocked."},
+ fr:{all:"Tout",web:"Web",videos:"Vidéos",music:"Musique",books:"Livres",verses:"Versets",platform:"Sur JESUS",recent:"Récents",searching:"Recherche…",none:"Aucun résultat. Essayez d'autres mots.",blocked:"Cette recherche est bloquée ici — les contenus sexuels, politiques et violents ne sont pas affichés sur JESUS. Essayez une autre recherche, et soyez béni.",ph:"Rechercher n'importe quoi…",note:"Recherchez n'importe quoi. Seuls les contenus sexuels, politiques et violents sont bloqués."},
+ es:{all:"Todo",web:"Web",videos:"Videos",music:"Música",books:"Libros",verses:"Versículos",platform:"En JESUS",recent:"Recientes",searching:"Buscando…",none:"Sin resultados. Prueba otras palabras.",blocked:"Esta búsqueda está bloqueada aquí: el contenido sexual, político y violento no se muestra en JESUS. Prueba otra búsqueda, y sé bendecido.",ph:"Busca cualquier cosa…",note:"Busca cualquier cosa. Solo se bloquea el contenido sexual, político y violento."},
+ pt:{all:"Tudo",web:"Web",videos:"Vídeos",music:"Música",books:"Livros",verses:"Versículos",platform:"No JESUS",recent:"Recentes",searching:"Buscando…",none:"Sem resultados. Tente outras palavras.",blocked:"Esta busca está bloqueada aqui — conteúdo sexual, político e violento não é mostrado no JESUS. Tente outra busca, e seja abençoado.",ph:"Busque qualquer coisa…",note:"Busque qualquer coisa. Só conteúdo sexual, político e violento é bloqueado."}
+};
+function lang(){try{var v=(localStorage.getItem("jesus-lang")||document.documentElement.lang||"en").slice(0,2);return L[v]?v:"en";}catch(e){return "en";}}
+function T(k){return L[lang()][k]||L.en[k];}
+var BLOCK=["explicit","nsfw","sexual","sex","porn","pornography","erotic","nudity","nude","naked","sensual","seductive","adult film","adult content","onlyfans","hookup","striptease","lingerie","sexy","sexuel","sexuelle","pornographie","erotique","nudite","sensuel","contenu adulte","pornografia","erotico","desnudez","desnudo","contenido adulto","nudez","conteudo adulto","political","politics","election","elections","president","government","protest","trump","biden","politique","gouvernement","manifestation","politica","elecciones","presidente","gobierno","protesta","eleicao","governo","protesto","holocaust","antisemitism","genocide","war","warfare","violence","violent","murder","killing","terrorism","terrorist","hate","racism","bombing","massacre","torture","shooting","gun","guns","weapon","weapons","crime","criminal","abuse","guerre","meurtre","terrorisme","haine","racisme","arme","armes","attentat","fusillade","guerra","violencia","asesinato","terrorismo","odio","racismo","arma","armas","crimen","abuso","atentado","tiroteo","genocidio","holocausto","assassinato"];
+function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function blocked(){var h=" "+norm([].join.call(arguments," ")).replace(/[^a-z0-9]+/g," ")+" ";
+ return BLOCK.some(function(w){return h.indexOf(" "+norm(w)+" ")>=0;});}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+var ICONS={
+ all:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+ web:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg>',
+ videos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>',
+ music:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+ books:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
+ verses:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18M7 8.5h10"/></svg>',
+ platform:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+ clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
+};
+var form=document.getElementById("search-form"),input=document.getElementById("search-input"),out=document.getElementById("search-out");
+if(!form||!input||!out)return;
+var note=document.getElementById("search-note");
+var filtersEl=document.createElement("div");filtersEl.className="jsg-filters";filtersEl.setAttribute("role","group");
+var recentEl=document.createElement("div");recentEl.className="jsg-recent";
+form.after(filtersEl);filtersEl.after(recentEl);
+var wrap=document.createElement("div");wrap.className="jsg-suggest";
+input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+var sugEl=document.createElement("div");sugEl.className="jsg-suggest-list";sugEl.hidden=true;wrap.appendChild(sugEl);
+var GROUPS=["web","videos","music","books","verses","platform"];
+var currentFilter="all",lastData=null,seq=0;
+function renderFilters(){
+ filtersEl.innerHTML=["all"].concat(GROUPS).map(function(g){
+  return '<button type="button" class="jsg-filter" data-jsg-filter="'+g+'" aria-pressed="'+(currentFilter===g)+'">'+ICONS[g]+esc(T(g))+"</button>";
+ }).join("");
+ filtersEl.querySelectorAll("[data-jsg-filter]").forEach(function(b){
+  b.addEventListener("click",function(){currentFilter=b.getAttribute("data-jsg-filter");renderFilters();renderResults();});
+ });
+}
+function recent(){try{return JSON.parse(localStorage.getItem("jesus-search-recent")||"[]");}catch(e){return[];}}
+function saveRecent(q){try{var r=[q].concat(recent().filter(function(x){return norm(x)!==norm(q);})).slice(0,8);
+ localStorage.setItem("jesus-search-recent",JSON.stringify(r));}catch(e){}renderRecent();}
+function renderRecent(){
+ var r=recent();
+ recentEl.innerHTML=r.length?'<span style="align-self:center;opacity:.65;font-size:.85rem">'+esc(T("recent"))+"</span>"+
+  r.map(function(q){return '<button type="button" class="jsg-chip" data-jsg-recent="'+esc(q)+'">'+esc(q)+"</button>";}).join(""):"";
+ recentEl.querySelectorAll("[data-jsg-recent]").forEach(function(b){
+  b.addEventListener("click",function(){input.value=b.getAttribute("data-jsg-recent");run(input.value);});
+ });
+}
+function cardHtml(c,group){
+ if(!c||blocked(c.title,c.text,c.author))return "";
+ var url=c.url||c.media_url||"";
+ var img=c.thumbnail||c.image_url||"";
+ var title=c.title||c.text||"";
+ var text=c.title?c.text:"";
+ var src=c.source||c.platform||c.author||"";
+ var inner=(img?'<img loading="lazy" decoding="async" src="'+esc(img)+'" alt="">':'<span class="jsg-ic">'+ICONS[group==="platform"?"platform":group]+'</span>')+
+  '<span><span class="jsg-title">'+esc(title)+'</span>'+
+  (text?'<span class="jsg-text">'+esc(text)+"</span>":"")+
+  (src?'<span class="jsg-src">'+esc(src)+"</span>":"")+"</span>";
+ if(url)return '<a class="jsg-card" href="'+esc(url)+'" '+(url.charAt(0)==="#"?"":'target="_blank" rel="noopener"')+">"+inner+"</a>";
+ return '<div class="jsg-card">'+inner+"</div>";
+}
+function localPlatform(q){
+ var terms=norm(q).split(/\s+/).filter(Boolean),seen={},res=[];
+ document.querySelectorAll("main article,main .blog-post,main .prayer-card,main .book-card,main .deep-card").forEach(function(n){
+  if(res.length>=10||(n.closest&&n.closest("#search")))return;
+  var h=n.querySelector("h1,h2,h3,h4");if(!h)return;
+  var title=h.textContent.trim(),text=(n.textContent||"").replace(/\s+/g," ").trim();
+  if(!title||blocked(title)||!terms.every(function(t){return norm(title+" "+text).indexOf(t)>=0;}))return;
+  if(seen[norm(title)])return;seen[norm(title)]=1;
+  var page=n.closest?n.closest("[data-page]"):null;
+  res.push({title:title,text:text.slice(0,240),url:page?"#"+page.getAttribute("data-page"):"#feed",source:"JESUS"});
+ });
+ return res;
+}
+function renderResults(){
+ if(!lastData)return;
+ var html="";
+ if(lastData.instant&&(currentFilter==="all"||currentFilter==="web")){
+  html+='<div class="jsg-instant">'+cardHtml(lastData.instant,"web")+"</div>";
+ }
+ var any=false;
+ GROUPS.forEach(function(g){
+  if(currentFilter!=="all"&&currentFilter!==g)return;
+  var cards=(lastData.groups[g]||[]).map(function(c){return cardHtml(c,g);}).filter(Boolean);
+  if(!cards.length)return;any=true;
+  html+='<div class="jsg-group"><h3>'+ICONS[g]+esc(T(g))+"</h3>"+cards.join("")+"</div>";
+ });
+ out.innerHTML=html||'<p class="search-status">'+esc(T("none"))+"</p>";
+}
+function jget(url){return fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
+function directWeb(q){
+ var lg=lang();
+ var wiki=jget("https://"+lg+".wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(q)+"&gsrnamespace=0&gsrlimit=8&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=320&format=json&origin=*")
+  .then(function(d){return Object.values((d.query&&d.query.pages)||{}).sort(function(a,b){return(a.index||99)-(b.index||99);})
+   .map(function(p){return{title:p.title,text:p.extract||"",url:"https://"+lg+".wikipedia.org/wiki/"+encodeURIComponent(p.title.replace(/ /g,"_")),source:"Wikipedia",image_url:p.thumbnail&&p.thumbnail.source};});})
+  .catch(function(){return[];});
+ var ddg=jget("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1")
+  .then(function(d){var cards=[],instant=null;
+   if(d.AbstractText&&d.AbstractURL){instant={title:d.Heading||q,text:d.AbstractText,url:d.AbstractURL,source:d.AbstractSource||"DuckDuckGo",image_url:d.Image};cards.push(instant);}
+   (function walk(items){(items||[]).forEach(function(it){if(it.Topics)walk(it.Topics);
+    else if(it.Text&&it.FirstURL)cards.push({title:it.Text.split(" - ")[0],text:it.Text,url:it.FirstURL,source:"DuckDuckGo"});});})(d.RelatedTopics);
+   return{instant:instant,cards:cards.slice(0,9)};})
+  .catch(function(){return{instant:null,cards:[]};});
+ var books=jget("https://openlibrary.org/search.json?q="+encodeURIComponent(q)+"&limit=6&fields=title,author_name,first_publish_year,key,cover_i")
+  .then(function(d){return(d.docs||[]).map(function(x){return{title:x.title,text:[x.author_name&&x.author_name[0],x.first_publish_year].filter(Boolean).join(" · "),url:x.key?"https://openlibrary.org"+x.key:"",source:"Open Library",image_url:x.cover_i?"https://covers.openlibrary.org/b/id/"+x.cover_i+"-M.jpg":""};});})
+  .catch(function(){return[];});
+ var verses=/^[1-3]?\s?[A-Za-zÀ-ÿ ]+\s+\d+(:\d+(-\d+)?)?$/.test(q.trim())?
+  jget("https://bible-api.com/"+encodeURIComponent(q.trim())+"?translation=kjv")
+   .then(function(d){return d.text?[{title:d.reference+" (KJV)",text:d.text.replace(/\s+/g," ").trim(),source:"Bible"}]:[];})
+   .catch(function(){return[];}):Promise.resolve([]);
+ return Promise.all([wiki,ddg,books,verses]).then(function(r){
+  return{web:r[1].cards.concat(r[0]),instant:r[1].instant,books:r[2],verses:r[3]};});
+}
+function run(q){
+ q=String(q||"").trim();if(q.length<2)return;
+ sugEl.hidden=true;
+ if(blocked(q)){lastData=null;out.innerHTML='<p class="search-status is-gentle">'+esc(T("blocked"))+"</p>";return;}
+ var my=++seq;saveRecent(q);
+ out.innerHTML='<p class="search-status">'+esc(T("searching"))+"</p>";
+ var platformLocal=localPlatform(q);
+ jget(API+"/api/search?q="+encodeURIComponent(q)+"&language="+lang()).then(function(d){
+  if(my!==seq)return;
+  if(d.blocked){out.innerHTML='<p class="search-status is-gentle">'+esc(d.message||T("blocked"))+"</p>";return;}
+  var r=d.results||{};
+  var groups={web:r.web||[],videos:r.videos||[],music:r.music||[],books:r.books||[],verses:r.verses||[],
+   platform:(r.posts||[]).concat(r.portfolios||[],r.churches||[],r.prayers||[],r.community||[],platformLocal)};
+  if(r.web||r.videos||r.verses){lastData={groups:groups,instant:d.instant||null};renderResults();return;}
+  // Server not redeployed yet: broad web directly from public sources.
+  return directWeb(q).then(function(w){
+   if(my!==seq)return;
+   groups.web=w.web;groups.books=groups.books.concat(w.books);groups.verses=w.verses;
+   lastData={groups:groups,instant:w.instant};renderResults();
+  });
+ }).catch(function(){
+  if(my!==seq)return;
+  directWeb(q).then(function(w){
+   if(my!==seq)return;
+   lastData={groups:{web:w.web,videos:[],music:[],books:w.books,verses:w.verses,platform:platformLocal},instant:w.instant};
+   renderResults();
+  });
+ });
+}
+form.addEventListener("submit",function(e){e.preventDefault();e.stopImmediatePropagation();run(input.value);},true);
+var sugTimer=null;
+input.addEventListener("input",function(){
+ clearTimeout(sugTimer);
+ var q=input.value.trim();
+ if(q.length<2||blocked(q)){sugEl.hidden=true;return;}
+ sugTimer=setTimeout(function(){
+  jget(API+"/api/search/suggest?q="+encodeURIComponent(q)).then(function(d){return d.suggestions||[];})
+  .catch(function(){return jget("https://duckduckgo.com/ac/?q="+encodeURIComponent(q)+"&type=list")
+    .then(function(d){return Array.isArray(d)&&Array.isArray(d[1])?d[1]:[];}).catch(function(){return[];});})
+  .then(function(list){
+   list=(list||[]).filter(function(x){return x&&!blocked(x);}).slice(0,8);
+   if(!list.length||document.activeElement!==input){sugEl.hidden=true;return;}
+   sugEl.innerHTML=list.map(function(x){return '<button type="button" data-jsg-sug="'+esc(x)+'">'+ICONS.all+esc(x)+"</button>";}).join("");
+   sugEl.hidden=false;
+   sugEl.querySelectorAll("[data-jsg-sug]").forEach(function(b){
+    b.addEventListener("click",function(){input.value=b.getAttribute("data-jsg-sug");run(input.value);});
+   });
+  });
+ },250);
+});
+document.addEventListener("click",function(e){if(!wrap.contains(e.target))sugEl.hidden=true;});
+function applyLang(){input.placeholder=T("ph");input.setAttribute("aria-label",T("ph"));if(note)note.textContent=T("note");renderFilters();renderRecent();}
+document.addEventListener("jesus-lang-changed",applyLang);
+applyLang();
+window.JesusSearchGoogle={run:run,blocked:blocked};
+})();
+</script>
+
+<!-- jesus-top-spacing layer (Endel 2026-12-19 screenshots): all pages
+     contents start on top, not too far from top. Large top padding/gap
+     under header removed on Bible/Media/Messages/all sections; title
+     close under top bar. Bottom nav spacing preserved. Preserve/
+     re-append after every export/mirror until baked natively. -->
+<style id="jesus-top-spacing-style">
+main{padding-top:0!important}
+section.block,section.block.page{padding-top:.65rem!important;padding-bottom:6.5rem!important;scroll-margin-top:4rem!important}
+section.block .wrap,section.block .reveal{margin-top:0!important;padding-top:0!important}
+section.block .kicker{margin-top:0!important}
+section.block .section-title{margin-top:.1rem!important}
+#feed{padding-top:.35rem!important}
+@media (min-width:900px){
+ section.block,section.block.page{padding-top:1rem!important}
+}
+</style>
+
 </body>
 </html>
