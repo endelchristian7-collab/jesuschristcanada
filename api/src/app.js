@@ -309,6 +309,11 @@ function createApp(db, options = {}) {
     max: 30,
     message: 'Too many conversations. Please wait a few minutes and try again.',
   });
+  const pageViewLimit = rateLimit({
+    windowMs: 60 * 1000,
+    max: 120,
+    message: 'Too many requests. Please try again later.',
+  });
   const inviteClickLimit = rateLimit({
     windowMs: 60 * 1000,
     max: 30,
@@ -2348,6 +2353,44 @@ function createApp(db, options = {}) {
     res.status(201).json({ ok: true, portfolio });
   }));
 
+  // ---- Visitor analytics (Endel, 2026-12-19) ----
+  // Privacy-friendly page views: the visitor id is a salted hash
+  // of IP + user-agent; raw IP/UA are never stored, no cookies,
+  // no private data. Path is a normalized section hash only
+  // (query strings / tokens are stripped by the frontend and
+  // re-validated here).
+  app.post(
+    '/api/analytics/pageview',
+    pageViewLimit,
+    wrap(async (req, res) => {
+      const body = req.body || {};
+      let path = cleanText(body.path).slice(0, 80);
+      if (!/^#[a-z0-9][a-z0-9/_-]*$/i.test(path) && path !== '/') path = '#feed';
+      let referrerHost = null;
+      try {
+        if (body.referrer) referrerHost = new URL(String(body.referrer)).hostname.slice(0, 120);
+      } catch { referrerHost = null; }
+      const salt = process.env.ANALYTICS_SALT || 'jesus-analytics-v1';
+      const visitorHash = crypto.createHash('sha256')
+        .update(`${salt}|${req.ip || ''}|${req.headers['user-agent'] || ''}`)
+        .digest('hex').slice(0, 32);
+      await db.recordPageView({ path, visitor_hash: visitorHash, referrer_host: referrerHost });
+      res.json({ ok: true });
+    })
+  );
+  // Founder Studio analytics: views/uniques today-7d-30d, daily
+  // series, top pages, invite clicks/registrations, users/posts
+  // growth, plus the full platform counts. Founder session only.
+  app.get(
+    '/api/founder/analytics',
+    wrap(async (req, res) => {
+      if (!requireFounderSession(req, res)) return;
+      const analytics = await db.platformAnalytics();
+      const settings = await db.getSettings();
+      res.json({ ok: true, analytics, algorithm: settings.algorithm || null });
+    })
+  );
+
   // ---- ChristMind builder AI (Endel, 2026-12-19) ----
   // Guided builder AI inside Founder Studio: natural commands in
   // English/French execute REAL founder actions (publish, pin,
@@ -2367,15 +2410,15 @@ function createApp(db, options = {}) {
   async function christMind(req, body) {
     const raw = cleanText(body.message).slice(0, 2000);
     const lang = cleanText(body.language).toLowerCase().startsWith('fr') ||
-      /\b(bonjour|publie|ajoute|change|supprime|epingle|aide|merci)\b/.test(cmNorm(raw)) ? 'fr' : 'en';
+      /\b(bonjour|publie|ajoute|change|supprime|epingle|aide|merci|combien|membres|gens|cliquent|statistiques|activite|populaires|decouverte|plateforme)\b/.test(cmNorm(raw)) ? 'fr' : 'en';
     const fr = lang === 'fr';
     const t = cmNorm(raw);
     const say = (en, frText, action, data) => ({
       ok: true, reply: fr ? frText : en, action: action || 'chat',
       data: data || null, language: lang,
       suggestions: fr
-        ? ['Publie ce lien en documentaire: https://…', 'Change la couleur en bleu', 'Algorithme média chaque 5 minutes', 'Statistiques']
-        : ['Publish this as a documentary: https://…', 'Change accent to blue', 'Media algorithm every 5 minutes', 'Show stats'],
+        ? ['Les gens cliquent-ils sur la plateforme ?', 'Combien de membres ?', 'Publications populaires', 'Publie ce lien en documentaire: https://…']
+        : ['Are people clicking the platform?', 'How many members?', 'Top posts', 'Publish this as a documentary: https://…'],
     });
     if (!raw) return say('Tell me what to build, Endel. Try "help".', 'Dis-moi quoi construire, Endel. Essaie « aide ».', 'help');
     if (founderContentBlocked(raw) && !/^(help|aide|stats|statistiques)/.test(t)) {
@@ -2392,21 +2435,108 @@ function createApp(db, options = {}) {
 
     // Help / explain platform
     if (/\b(help|aide|what can you do|que peux|explain|explique|commands|commandes)\b/.test(t)) {
-      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; show stats and invite help. Example: "Publish this documentary: https://youtube.com/…"',
+      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; answer with real analytics (invite clicks, members, top posts, recent activity, discovery status). Example: "Publish this documentary: https://youtube.com/…"',
         'Je suis ChristMind, ton constructeur dans le Studio du Fondateur. Je peux : publier un lien/texte (post, reel, documentaire, film, podcast, musique, blog, verset, annonce) ; épingler/mettre à la une/modifier/supprimer ; changer bienvenue, à propos, annonce et titres ; changer le design (couleur rouge/bleu/violet/vert, sombre/clair, taille des icônes, densité) ; régler l’algorithme (cadence Fil/Médias, catégories, Spotify, ajouter une source YouTube, lancer la découverte) ; ajouter une église ; statistiques et invitations.', 'help');
     }
-    // Stats / invite
-    if (/\b(stats|statistics|statistiques|overview|invite|invitation|inviter)\b/.test(t)) {
-      const [posts, churches, portfolios, invites] = await Promise.all([
-        db.listPosts(500), db.listChurches(200), db.listPortfolios(200),
-        db.inviteStats ? db.inviteStats(5).catch(() => null) : null,
-      ]);
+    // Greeting / thanks — direct, warm, then useful next steps.
+    if (/^(hi|hello|hey|bonjour|salut|peace|shalom)\b/.test(t) && t.length < 40) {
+      return say('Peace, Endel. I am ChristMind, your builder. Ask me directly: "Are people clicking the platform?", "How many members?", "Top posts", or tell me what to build.',
+        'Paix, Endel. Je suis ChristMind, ton constructeur. Demande-moi directement : « Les gens cliquent-ils sur la plateforme ? », « Combien de membres ? », « Publications populaires », ou dis-moi quoi construire.', 'chat');
+    }
+    if (/\b(thank|thanks|merci)\b/.test(t) && t.length < 60) {
+      return say('You are welcome, Endel. Thank God. What shall we build next?',
+        'Avec plaisir, Endel. Merci à Dieu. Que construisons-nous ensuite ?', 'chat');
+    }
+    // Analytics — real numbers, direct answers (Endel, 2026-12-19).
+    // Questions about people/clicks/members/activity/top/recent/
+    // discovery status are answered from db.platformAnalytics();
+    // private contents are never read. Action commands (publish,
+    // delete, design, algorithm changes with values) fall through.
+    const isQuestion = /\?/.test(raw) ||
+      /^(are|is|how|what|who|when|show|tell|give|combien|est-ce|quels?|quelles?|montre|dis)/.test(t);
+    const analyticsTopic =
+      /(click|clique|visitor|visiteur|traffic|trafic|people|gens|audience|member|membre|user|utilisateur|account|compte|how many|combien|activit|top post|popular|populaire|most liked|recent|dernier|latest|nouveau|discovery status|algorithm status|etat de l algorithme|messages|reactions|likes|comments|commentaires|stats|statistics|statistiques|overview|how is|comment va|doing|invite|invitation|growth|croissance|views|vues)/.test(t);
+    const isActionCommand = Boolean(url) ||
+      /^(publish|publie|delete|supprime|pin|epingle|feature|edit|modifie|change|set|add|ajoute|run|lance|remove|retire)\b/.test(t);
+    if (analyticsTopic && !isActionCommand && (isQuestion || /\b(stats|statistics|statistiques|overview|top|recent|activity|activite)\b/.test(t))) {
+      const a = await db.platformAnalytics();
       const settings = await db.getSettings();
-      const data = { posts: posts.length, churches: churches.length, portfolios: portfolios.length,
-        invites: invites && invites.totals ? invites.totals : null,
-        design: settings.design || null, algorithm: settings.algorithm || null };
-      return say(`Platform now: ${posts.length} posts, ${churches.length} churches, ${portfolios.length} portfolios${data.invites ? `, ${data.invites.clicks || 0} invite clicks, ${data.invites.registrations || 0} invited members` : ''}. Invite link: https://jesuschristcanada.com/#invite — share it on WhatsApp/Facebook or print the QR card.`,
-        `Plateforme : ${posts.length} publications, ${churches.length} églises, ${portfolios.length} portfolios. Lien d’invitation : https://jesuschristcanada.com/#invite`, 'stats', data);
+      const algo = settings.algorithm || {};
+      const topList = a.top_posts.filter((p) => p.title)
+        .map((p, i) => `${i + 1}. "${p.title}" — ${p.reactions} reactions, ${p.comments} comments`).join('\n');
+      const recentList = a.recent_posts.filter((p) => p.title)
+        .map((p) => `• "${p.title}"${p.category ? ` (${p.category})` : ''}`).join('\n');
+      const memberList = a.recent_members.map((m) => m.display_name).join(', ');
+      const followUps = fr
+        ? ['Combien de membres ?', 'Publications populaires', 'Activité récente', 'État de la découverte']
+        : ['How many members?', 'Top posts', 'Recent activity', 'Discovery status'];
+      const answer = (en, frText, action) => ({
+        ...say(en, frText, action || 'analytics', { analytics: a, algorithm: algo }),
+        suggestions: followUps,
+      });
+      if (/(click|clique|visitor|visiteur|traffic|trafic|people|gens|audience)/.test(t)) {
+        return answer(
+          `Direct answer: ${a.views.today_24h} page views in the last 24h from ${a.views.unique_24h} unique visitors; ${a.views.last_7d} views / ${a.views.unique_7d} uniques in 7 days; ${a.views.last_30d} views / ${a.views.unique_30d} uniques in 30 days. Invite links: ${a.invites.clicks} clicks, ${a.invites.registrations} joined. Members: ${a.users.total} (${a.users.new_7d} new in 7 days). Top page: ${a.views.top_pages[0] ? `${a.views.top_pages[0].path} (${a.views.top_pages[0].views} views)` : 'counting starts now'}.`,
+          `Réponse directe : ${a.views.today_24h} vues de pages en 24 h par ${a.views.unique_24h} visiteurs uniques ; ${a.views.last_7d} vues / ${a.views.unique_7d} uniques en 7 jours ; ${a.views.last_30d} vues / ${a.views.unique_30d} uniques en 30 jours. Invitations : ${a.invites.clicks} clics, ${a.invites.registrations} inscriptions. Membres : ${a.users.total} (${a.users.new_7d} nouveaux en 7 jours). Page principale : ${a.views.top_pages[0] ? `${a.views.top_pages[0].path} (${a.views.top_pages[0].views} vues)` : 'comptage qui commence'}.`,
+          'analytics_clicks');
+      }
+      if (/(member|membre|user|utilisateur|account|compte|joined|inscrit)/.test(t)) {
+        return answer(
+          `${a.users.total} member accounts. New: ${a.users.new_24h} in 24h, ${a.users.new_7d} in 7 days, ${a.users.new_30d} in 30 days. ${a.users.referred} joined through an invite. Latest members: ${memberList || 'none yet'}.`,
+          `${a.users.total} comptes membres. Nouveaux : ${a.users.new_24h} en 24 h, ${a.users.new_7d} en 7 jours, ${a.users.new_30d} en 30 jours. ${a.users.referred} ont rejoint par invitation. Derniers membres : ${memberList || 'aucun'}.`,
+          'analytics_users');
+      }
+      if (/(top|popular|populaire|most liked|best|meilleur)/.test(t)) {
+        return answer(
+          topList ? `Top posts by reactions:\n${topList}\nTotal engagement: ${a.reactions.likes} likes, ${a.reactions.amens} amens, ${a.reactions.saves} saves, ${a.comments.total} comments.`
+            : `No reacted posts yet. Totals: ${a.reactions.total} reactions, ${a.comments.total} comments across ${a.posts.total} posts.`,
+          topList ? `Publications populaires :\n${topList}\nTotal : ${a.reactions.likes} j’aime, ${a.reactions.amens} amens, ${a.reactions.saves} enregistrements, ${a.comments.total} commentaires.`
+            : `Aucune publication avec réactions pour l’instant. Total : ${a.reactions.total} réactions, ${a.comments.total} commentaires, ${a.posts.total} publications.`,
+          'analytics_top');
+      }
+      if (/(recent|dernier|latest|nouveau|activit)/.test(t)) {
+        return answer(
+          `Recent activity: ${a.posts.new_24h} new posts in 24h (${a.posts.new_7d} in 7 days), ${a.users.new_7d} new members in 7 days, ${a.messages.new_24h} messages in 24h, ${a.comments.new_7d} comments in 7 days.\nLatest posts:\n${recentList || '• none yet'}`,
+          `Activité récente : ${a.posts.new_24h} nouvelles publications en 24 h (${a.posts.new_7d} en 7 jours), ${a.users.new_7d} nouveaux membres en 7 jours, ${a.messages.new_24h} messages en 24 h, ${a.comments.new_7d} commentaires en 7 jours.\nDernières publications :\n${recentList || '• aucune'}`,
+          'analytics_recent');
+      }
+      if (/(discovery|decouverte|algorithm|algorithme)/.test(t)) {
+        return answer(
+          `Algorithm status: Feed every ${algo.feed_minutes || 60} min, Media every ${algo.media_minutes || 10} min, Spotify ${algo.spotify_enabled === false ? 'off' : 'on'}. ${a.discovery.enabled_sources}/${a.discovery.sources} sources enabled, ${a.posts.discovery} discovery posts shared, last source run ${a.discovery.last_run_at || 'not recorded yet'}, ${a.discovery.sources_with_errors} sources with errors. Say "run discovery now" to feed Media immediately.`,
+          `État de l’algorithme : Fil chaque ${algo.feed_minutes || 60} min, Médias chaque ${algo.media_minutes || 10} min, Spotify ${algo.spotify_enabled === false ? 'arrêté' : 'actif'}. ${a.discovery.enabled_sources}/${a.discovery.sources} sources actives, ${a.posts.discovery} publications découvertes partagées, dernière exécution ${a.discovery.last_run_at || 'non enregistrée'}, ${a.discovery.sources_with_errors} sources en erreur. Dis « lance la découverte » pour nourrir les Médias maintenant.`,
+          'analytics_discovery');
+      }
+      if (/(message)/.test(t)) {
+        return answer(
+          `${a.messages.total} messages total (${a.messages.new_24h} in 24h, ${a.messages.new_7d} in 7 days) across ${a.conversations.groups} groups, ${a.conversations.teams} teams and ${a.conversations.dms} private DMs. I count them only — I never read private contents.`,
+          `${a.messages.total} messages au total (${a.messages.new_24h} en 24 h, ${a.messages.new_7d} en 7 jours) dans ${a.conversations.groups} groupes, ${a.conversations.teams} équipes et ${a.conversations.dms} messages privés. Je les compte seulement — je ne lis jamais les contenus privés.`,
+          'analytics_messages');
+      }
+      if (/(invite|invitation|inviter)/.test(t)) {
+        const inviters = a.top_inviters.filter((i) => i.inviter_name)
+          .map((i) => `${i.inviter_name}: ${i.clicks} clicks, ${i.registrations} joined`).join('\n');
+        return answer(
+          `Invites: ${a.invites.clicks} clicks, ${a.invites.registrations} joined, ${a.invites.codes} invite codes.${inviters ? `\nTop inviters:\n${inviters}` : ''}\nYour invite tools: https://jesuschristcanada.com/#invite`,
+          `Invitations : ${a.invites.clicks} clics, ${a.invites.registrations} inscriptions, ${a.invites.codes} codes.${inviters ? `\nMeilleurs inviteurs :\n${inviters}` : ''}\nTes outils d’invitation : https://jesuschristcanada.com/#invite`,
+          'analytics_invites');
+      }
+      // Overview / stats / how is the platform doing
+      return answer(
+        `JESUS platform now, with real numbers:\n• Members: ${a.users.total} (${a.users.new_7d} new in 7 days)\n• Visitors: ${a.views.today_24h} views/${a.views.unique_24h} uniques in 24h, ${a.views.last_7d}/${a.views.unique_7d} in 7 days\n• Invite clicks: ${a.invites.clicks}, joined by invite: ${a.invites.registrations}\n• Posts: ${a.posts.total} (${a.posts.media} media, ${a.posts.discovery} discovery, ${a.posts.new_24h} new in 24h)\n• Engagement: ${a.reactions.likes} likes, ${a.reactions.amens} amens, ${a.reactions.saves} saves, ${a.comments.total} comments\n• Messages: ${a.messages.total} (${a.messages.new_24h} in 24h) — counts only, never contents\n• Churches: ${a.churches}, portfolios: ${a.portfolios}, prayer requests: ${a.prayer_requests.total}\n• Discovery: ${a.discovery.enabled_sources}/${a.discovery.sources} sources on, last run ${a.discovery.last_run_at || 'not recorded'}\nAsk me "top posts", "recent activity" or "are people clicking?" for detail.`,
+        `Plateforme JESUS maintenant, avec de vrais chiffres :\n• Membres : ${a.users.total} (${a.users.new_7d} nouveaux en 7 jours)\n• Visiteurs : ${a.views.today_24h} vues/${a.views.unique_24h} uniques en 24 h, ${a.views.last_7d}/${a.views.unique_7d} en 7 jours\n• Clics d’invitation : ${a.invites.clicks}, inscriptions par invitation : ${a.invites.registrations}\n• Publications : ${a.posts.total} (${a.posts.media} médias, ${a.posts.discovery} découvertes, ${a.posts.new_24h} nouvelles en 24 h)\n• Engagement : ${a.reactions.likes} j’aime, ${a.reactions.amens} amens, ${a.reactions.saves} enregistrements, ${a.comments.total} commentaires\n• Messages : ${a.messages.total} (${a.messages.new_24h} en 24 h) — comptes seulement, jamais les contenus\n• Églises : ${a.churches}, portfolios : ${a.portfolios}, demandes de prière : ${a.prayer_requests.total}\n• Découverte : ${a.discovery.enabled_sources}/${a.discovery.sources} sources actives, dernière exécution ${a.discovery.last_run_at || 'non enregistrée'}`,
+        'analytics');
+    }
+    // What should I do next — recommendation from the numbers.
+    if (/(what should|next step|recommend|suggest|que faire|prochaine etape|conseil)/.test(t)) {
+      const a = await db.platformAnalytics();
+      const tips = [];
+      if (a.invites.clicks < 10) tips.push('share your invite link/QR on WhatsApp and Facebook — invite clicks are still low');
+      if (a.users.new_7d === 0) tips.push('invite your church and first members this week');
+      if (a.posts.new_24h === 0) tips.push('publish a reel or documentary today, or say "run discovery now"');
+      if (a.churches < 3) tips.push('add churches with "Add church: Name in City"');
+      if (!tips.length) tips.push('keep feeding Media, pin the best post, and invite more churches');
+      return say(`Next best steps: ${tips.join('; ')}. (${a.users.total} members, ${a.invites.clicks} invite clicks, ${a.posts.total} posts.)`,
+        `Prochaines étapes : ${tips.join(' ; ')}. (${a.users.total} membres, ${a.invites.clicks} clics d’invitation, ${a.posts.total} publications.)`, 'recommend');
     }
     // Run discovery now
     if (/(run|launch|lance|demarre).*(discovery|decouverte|algorithm|algorithme)/.test(t) || /\bdiscovery now\b/.test(t)) {

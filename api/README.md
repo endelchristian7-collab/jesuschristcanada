@@ -38,6 +38,8 @@ welcome message from "JESUS platform"). See **Login accounts** below.
 | GET | `/api/auth/activity` | Bearer token → my `{ user, posts, reactions, prayers, portfolios, portfolio, comments, community_posts, conversations }`, private to the account |
 | POST | `/api/auth/password-reset/request` | `{ email, language? }` → always the same generic `200` (no account enumeration, token never returned). When an email provider is configured (below), a 1-hour, single-use reset link `SITE_URL/#reset-password?token=...` is emailed to the account address; `email_sending_configured` reports whether a provider is set |
 | POST | `/api/auth/password-reset/confirm` | `{ token, new_password }` → sets the password, revokes all sessions; invalid/expired/reused token → `400` |
+| POST | `/api/analytics/pageview` | Privacy-friendly page view `{ path, referrer? }` (hashed visitor, no cookies/raw IP) |
+| GET | `/api/founder/analytics` | Founder session: views/uniques, top pages, growth, platform counts |
 | GET | `/api/invites/me` | Bearer auth → my invite `{ code, link: "https://jesuschristcanada.com/?ref=CODE", clicks, registrations, inviter_name, created_at }`, created on first call (one code per account, display-name slug + random suffix, e.g. `alice-faith-k7m2`); no email exposed |
 | POST | `/api/invites/click` | Public, rate-limited (30/min/IP): `{ code }` (aliases `ref`, `invite_code`) counts a click when the code exists; always the same generic `{ ok: true }`, so codes cannot be probed |
 | GET | `/api/invites/stats` | Founder only (founder session or `x-admin-key`): `{ totals: { invites, clicks, registrations }, top_inviters: [{ code, inviter_user_id, inviter_name, clicks, registrations, created_at }] }` — display names/codes only, never emails |

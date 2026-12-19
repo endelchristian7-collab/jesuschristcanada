@@ -275,6 +275,15 @@ const DDL = {
        value TEXT NOT NULL,
        updated_at TEXT NOT NULL
      )`,
+    // Privacy-friendly visitor analytics (2026-12-19): hashed
+    // visitor id only, never raw IP/user-agent, no cookies.
+    `CREATE TABLE IF NOT EXISTS page_views (
+       id SERIAL PRIMARY KEY,
+       path TEXT NOT NULL,
+       visitor_hash TEXT NOT NULL,
+       referrer_host TEXT,
+       created_at TEXT NOT NULL
+     )`,
     `CREATE TABLE IF NOT EXISTS sessions (
        id SERIAL PRIMARY KEY,
        token_hash TEXT NOT NULL UNIQUE,
@@ -470,6 +479,13 @@ const DDL = {
        key TEXT PRIMARY KEY,
        value TEXT NOT NULL,
        updated_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS page_views (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       path TEXT NOT NULL,
+       visitor_hash TEXT NOT NULL,
+       referrer_host TEXT,
+       created_at TEXT NOT NULL
      )`,
     `CREATE TABLE IF NOT EXISTS sessions (
        id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1611,6 +1627,199 @@ function buildAdapter(kind, query, runDdl) {
           clicks: Number(r.clicks || 0),
           registrations: Number(r.registrations || 0),
           created_at: r.created_at,
+        })),
+      };
+    },
+
+    // ---- Platform analytics for ChristMind (Endel, 2026-12-19) ----
+    // Real numbers only, counts and public titles/names. Private
+    // contents (DM/faith-chat/support texts, emails, tokens) are
+    // NEVER read here. There is no page-view tracking on the
+    // platform, so "clicks" means invite-link clicks.
+    async recordPageView({ path, visitor_hash, referrer_host }) {
+      await query(
+        `INSERT INTO page_views (path, visitor_hash, referrer_host, created_at)
+         VALUES (?, ?, ?, ?)`,
+        [path, visitor_hash, referrer_host || null, nowIso()]
+      );
+    },
+    async platformAnalytics() {
+      const now = Date.now();
+      const since = (ms) => new Date(now - ms).toISOString();
+      const H24 = since(24 * 60 * 60 * 1000);
+      const D7 = since(7 * 24 * 60 * 60 * 1000);
+      const D30 = since(30 * 24 * 60 * 60 * 1000);
+      const one = async (sql, params = []) => {
+        const rows = await query(sql, params);
+        const row = rows[0] || {};
+        const out = {};
+        for (const [k, v] of Object.entries(row)) {
+          out[k] = v === null || v === undefined ? v : (Number.isNaN(Number(v)) ? v : Number(v));
+        }
+        return out;
+      };
+      const [users, invites, posts, reactions, comments, messages,
+        conversations, community, prayers, churches, portfolios,
+        discovery, sessions, donations] = await Promise.all([
+        one(`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_24h,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_7d,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_30d,
+               SUM(CASE WHEN referred_by IS NOT NULL THEN 1 ELSE 0 END) AS referred
+             FROM users`, [H24, D7, D30]),
+        one(`SELECT COUNT(*) AS codes,
+               COALESCE(SUM(clicks), 0) AS clicks,
+               COALESCE(SUM(registrations), 0) AS registrations
+             FROM invites`),
+        one(`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN media_url IS NOT NULL THEN 1 ELSE 0 END) AS media,
+               SUM(CASE WHEN source = 'discovery' THEN 1 ELSE 0 END) AS discovery,
+               SUM(CASE WHEN source = 'founder' THEN 1 ELSE 0 END) AS founder,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_24h,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_7d,
+               MAX(created_at) AS latest_at
+             FROM posts`, [H24, D7]),
+        one(`SELECT COALESCE(SUM(count), 0) AS total,
+               COALESCE(SUM(CASE WHEN kind = 'like' THEN count ELSE 0 END), 0) AS likes,
+               COALESCE(SUM(CASE WHEN kind = 'amen' THEN count ELSE 0 END), 0) AS amens,
+               COALESCE(SUM(CASE WHEN kind = 'save' THEN count ELSE 0 END), 0) AS saves
+             FROM post_reactions`),
+        one(`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_7d
+             FROM post_comments`, [D7]),
+        one(`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_24h,
+               SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_7d,
+               MAX(created_at) AS latest_at
+             FROM messages`, [H24, D7]),
+        one(`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN kind = 'group' THEN 1 ELSE 0 END) AS groups,
+               SUM(CASE WHEN kind = 'team' THEN 1 ELSE 0 END) AS teams,
+               SUM(CASE WHEN kind = 'dm' THEN 1 ELSE 0 END) AS dms
+             FROM conversations`),
+        one(`SELECT COUNT(*) AS total FROM community_posts`),
+        one(`SELECT COUNT(*) AS total,
+               COALESCE(SUM(praying_count), 0) AS praying
+             FROM prayer_requests`),
+        one(`SELECT COUNT(*) AS total FROM churches`),
+        one(`SELECT COUNT(*) AS total FROM portfolios`),
+        one(`SELECT COUNT(*) AS sources,
+               SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled_sources,
+               SUM(CASE WHEN last_error IS NOT NULL THEN 1 ELSE 0 END) AS sources_with_errors,
+               MAX(last_run_at) AS last_run_at
+             FROM discovery_sources`),
+        one(`SELECT COUNT(*) AS active FROM sessions WHERE expires_at > ?`,
+          [new Date(now).toISOString()]),
+        one(`SELECT COUNT(*) AS total FROM donations`),
+      ]);
+      const [byCategory, byPlatform, topPosts, recentPosts, recentMembers, topInviters,
+        viewTotals, viewDaily, topPages, usersDaily, postsDaily] =
+        await Promise.all([
+          query(`SELECT category, COUNT(*) AS n FROM posts
+                  WHERE category IS NOT NULL GROUP BY category ORDER BY n DESC`),
+          query(`SELECT media_platform, COUNT(*) AS n FROM posts
+                  WHERE media_platform IS NOT NULL
+                  GROUP BY media_platform ORDER BY n DESC`),
+          query(`SELECT p.id, p.title, p.text, p.author_name, p.category,
+                        p.media_platform, p.created_at,
+                        COALESCE((SELECT SUM(r.count) FROM post_reactions r
+                                   WHERE r.post_key = 'post-' || CAST(p.id AS TEXT)), 0) AS reactions,
+                        (SELECT COUNT(*) FROM post_comments c
+                          WHERE c.post_key = 'post-' || CAST(p.id AS TEXT)) AS comments
+                   FROM posts p
+                  ORDER BY reactions DESC, comments DESC, p.id DESC LIMIT 5`),
+          query(`SELECT id, title, text, author_name, category,
+                        media_platform, source, created_at
+                   FROM posts ORDER BY id DESC LIMIT 5`),
+          query(`SELECT display_name, created_at FROM users
+                  ORDER BY id DESC LIMIT 5`),
+          query(`SELECT inviter_name, clicks, registrations FROM invites
+                  ORDER BY registrations DESC, clicks DESC, id ASC LIMIT 5`),
+          one(`SELECT COUNT(*) AS total,
+                 SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today_24h,
+                 SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS last_7d,
+                 SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS last_30d,
+                 COUNT(DISTINCT visitor_hash) AS unique_total,
+                 COUNT(DISTINCT CASE WHEN created_at >= ? THEN visitor_hash END) AS unique_24h,
+                 COUNT(DISTINCT CASE WHEN created_at >= ? THEN visitor_hash END) AS unique_7d,
+                 COUNT(DISTINCT CASE WHEN created_at >= ? THEN visitor_hash END) AS unique_30d
+               FROM page_views`, [H24, D7, D30, H24, D7, D30]),
+          query(`SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS views,
+                        COUNT(DISTINCT visitor_hash) AS uniques
+                   FROM page_views WHERE created_at >= ?
+                  GROUP BY day ORDER BY day ASC`, [D30]),
+          query(`SELECT path, COUNT(*) AS views,
+                        COUNT(DISTINCT visitor_hash) AS uniques
+                   FROM page_views WHERE created_at >= ?
+                  GROUP BY path ORDER BY views DESC LIMIT 10`, [D30]),
+          query(`SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n
+                   FROM users WHERE created_at >= ?
+                  GROUP BY day ORDER BY day ASC`, [D30]),
+          query(`SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n
+                   FROM posts WHERE created_at >= ?
+                  GROUP BY day ORDER BY day ASC`, [D30]),
+        ]);
+      const cleanPost = (p) => ({
+        id: p.id,
+        title: (p.title || p.text || '').slice(0, 120) || null,
+        author_name: p.author_name || null,
+        category: p.category || null,
+        media_platform: p.media_platform || null,
+        created_at: p.created_at,
+        ...(p.reactions !== undefined
+          ? { reactions: Number(p.reactions || 0), comments: Number(p.comments || 0) }
+          : {}),
+        ...(p.source !== undefined ? { source: p.source || null } : {}),
+      });
+      const num = (obj) => {
+        const out = {};
+        for (const [k, v] of Object.entries(obj || {})) {
+          out[k] = v === null || v === undefined ? null : Number(v) || 0;
+          if (typeof v === 'string' && Number.isNaN(Number(v))) out[k] = v;
+        }
+        return out;
+      };
+      return {
+        generated_at: new Date(now).toISOString(),
+        page_views_tracked: true,
+        views: {
+          ...num(viewTotals),
+          daily: viewDaily.map((r) => ({
+            day: r.day, views: Number(r.views || 0), uniques: Number(r.uniques || 0),
+          })),
+          top_pages: topPages.map((r) => ({
+            path: r.path, views: Number(r.views || 0), uniques: Number(r.uniques || 0),
+          })),
+        },
+        growth: {
+          users_daily: usersDaily.map((r) => ({ day: r.day, count: Number(r.n || 0) })),
+          posts_daily: postsDaily.map((r) => ({ day: r.day, count: Number(r.n || 0) })),
+        },
+        users: num(users),
+        invites: num(invites),
+        posts: { ...num(posts), latest_at: posts.latest_at || null },
+        reactions: num(reactions),
+        comments: num(comments),
+        messages: { ...num(messages), latest_at: messages.latest_at || null },
+        conversations: num(conversations),
+        community_posts: Number(community.total || 0),
+        prayer_requests: num(prayers),
+        churches: Number(churches.total || 0),
+        portfolios: Number(portfolios.total || 0),
+        discovery: { ...num(discovery), last_run_at: discovery.last_run_at || null },
+        active_sessions: Number(sessions.active || 0),
+        donations: Number(donations.total || 0),
+        posts_by_category: byCategory.map((r) => ({ category: r.category, count: Number(r.n || 0) })),
+        posts_by_platform: byPlatform.map((r) => ({ platform: r.media_platform, count: Number(r.n || 0) })),
+        top_posts: topPosts.map(cleanPost),
+        recent_posts: recentPosts.map(cleanPost),
+        recent_members: recentMembers.map((r) => ({
+          display_name: r.display_name, created_at: r.created_at,
+        })),
+        top_inviters: topInviters.map((r) => ({
+          inviter_name: r.inviter_name || null,
+          clicks: Number(r.clicks || 0),
+          registrations: Number(r.registrations || 0),
         })),
       };
     },
