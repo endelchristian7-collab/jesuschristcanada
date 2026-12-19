@@ -265,7 +265,7 @@ function createApp(db, options = {}) {
 
   // Publishing/portfolio forms may carry one small picture upload (capped in
   // cleanImageData); every other endpoint keeps the tight 32 KB limit.
-  app.use(['/api/posts', '/api/portfolios'], express.json({ limit: '700kb' }));
+  app.use(['/api/posts', '/api/portfolios', '/api/founder'], express.json({ limit: '700kb' }));
   // Saved school/reading state rides on PATCH /api/auth/me.
   app.use('/api/auth', express.json({ limit: '64kb' }));
   app.use(express.json({ limit: '32kb' }));
@@ -1309,8 +1309,10 @@ function createApp(db, options = {}) {
           error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.`,
         });
       }
+      const destination = ['feed','community','media'].includes(cleanText(req.query.destination).toLowerCase())
+        ? cleanText(req.query.destination).toLowerCase() : null;
       res.json({
-        posts: await db.listPosts(100, mediaOnly, filter),
+        posts: await db.listPosts(100, mediaOnly, filter, destination),
         category,
         categories: discovery.LIBRARY_CATEGORIES,
       });
@@ -2038,6 +2040,241 @@ function createApp(db, options = {}) {
       });
     })
   );
+
+
+  // ---- Founder Studio builder power (Endel, 2026-12-19) ----
+  // Founder LOGIN session only (no founder button, no key unlock):
+  // publish anything good to Feed/Community/Media, blog/verse/
+  // announcement, pin/featured, page texts, churches/portfolios.
+  function requireFounderSession(req, res) {
+    if (auth.isFounderUser(req.user)) return true;
+    if (req.user) {
+      res.status(403).json({ error: 'Founder access required.', code: 'founder_required' });
+    } else {
+      res.status(401).json({ error: 'Log in as the founder account.', code: 'founder_login_required' });
+    }
+    return false;
+  }
+  const FOUNDER_KINDS = ['post', 'blog', 'verse', 'announcement'];
+  const FOUNDER_DESTINATIONS = ['feed', 'community', 'media'];
+  function cleanDestinations(value, fallback) {
+    if (value === undefined) return fallback;
+    if (!Array.isArray(value)) return undefined;
+    const out = [...new Set(value.map((v) => cleanText(v).toLowerCase())
+      .filter((v) => FOUNDER_DESTINATIONS.includes(v)))];
+    return out.length ? out : undefined;
+  }
+  function founderContentBlocked(...parts) {
+    return discovery.isBlockedContent({ title: parts.filter(Boolean).join(' ') });
+  }
+  const SETTING_KEYS = {
+    welcome: 300, about_mission: 2000, announcement: 500,
+    section_titles: 4000,
+  };
+  app.get('/api/settings', wrap(async (req, res) => {
+    res.json({ settings: await db.getSettings() });
+  }));
+  app.put('/api/founder/settings', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const body = req.body || {};
+    const entries = Object.entries(body).filter(([k]) => k in SETTING_KEYS);
+    if (!entries.length) return res.status(400).json({ error: 'No editable settings provided.' });
+    for (const [key, raw] of entries) {
+      let value;
+      if (key === 'section_titles') {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          return res.status(400).json({ error: 'section_titles must be an object.' });
+        }
+        value = {};
+        for (const [section, title] of Object.entries(raw).slice(0, 30)) {
+          const cleanSection = cleanText(section).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+          const cleanTitle = optionalText(title, 80);
+          if (cleanSection && cleanTitle) value[cleanSection] = cleanTitle;
+        }
+        if (JSON.stringify(value).length > SETTING_KEYS[key]) {
+          return res.status(400).json({ error: 'section_titles is too long.' });
+        }
+      } else {
+        value = optionalText(raw, SETTING_KEYS[key]);
+        if (raw && !value) return res.status(400).json({ error: `${key} is invalid.` });
+      }
+      if (founderContentBlocked(JSON.stringify(value))) {
+        return res.status(422).json({ error: 'This text does not fit the platform content rule.' });
+      }
+      await db.setSetting(key, value);
+    }
+    res.json({ ok: true, settings: await db.getSettings() });
+  }));
+  app.get('/api/founder/overview', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const [posts, churches, portfolios, settings] = await Promise.all([
+      db.listPosts(100), db.listChurches(200), db.listPortfolios(200), db.getSettings(),
+    ]);
+    res.json({
+      ok: true, founder: true,
+      counts: { posts: posts.length, churches: churches.length, portfolios: portfolios.length },
+      posts, churches, portfolios, settings,
+      categories: discovery.LIBRARY_CATEGORIES,
+    });
+  }));
+  app.post('/api/founder/publish', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const body = req.body || {};
+    const kind = cleanText(body.kind || 'post').toLowerCase();
+    if (!FOUNDER_KINDS.includes(kind)) {
+      return res.status(400).json({ error: `kind must be one of: ${FOUNDER_KINDS.join(', ')}.` });
+    }
+    const title = optionalText(body.title, 200);
+    const text = optionalText(body.text || body.message, 8000);
+    const imageUrl = cleanUrl(body.image_url);
+    if (imageUrl === undefined) return res.status(400).json({ error: 'image_url must be a valid http(s) URL.' });
+    const imageData = cleanImageData(body.image_data);
+    if (imageData === undefined) return res.status(400).json({ error: 'image_data must be a jpeg/png/webp/gif data URI under about 400 KB.' });
+    const mediaUrl = cleanUrl(body.media_url || body.video_url || body.url);
+    if (mediaUrl === undefined) return res.status(400).json({ error: 'media_url must be a valid http(s) URL.' });
+    if (!title && !text && !imageUrl && !imageData && !mediaUrl) {
+      return res.status(400).json({ error: 'Add a title, text, picture or media link.' });
+    }
+    if ((kind === 'blog' || kind === 'verse') && !title && !text) {
+      return res.status(400).json({ error: 'Blog and verse need a title or text.' });
+    }
+    const requestedCategory = discovery.normalizeStoredCategory(body.category);
+    if (requestedCategory === undefined) {
+      return res.status(400).json({ error: `category must be one of: ${discovery.LIBRARY_CATEGORIES.join(', ')}.` });
+    }
+    const destinations = cleanDestinations(body.destinations,
+      kind === 'blog' ? ['feed', 'community'] : FOUNDER_DESTINATIONS);
+    if (!destinations) return res.status(400).json({ error: 'destinations must include feed, community and/or media.' });
+    if (founderContentBlocked(title, text, mediaUrl, imageUrl)) {
+      return res.status(422).json({ error: 'This content does not fit the platform: no violence, political, sexual or explicit content; Jesus exalted, hope, faith and love of God.' });
+    }
+    const mediaPlatform = detectMediaPlatform(mediaUrl);
+    const post = await db.createPost({
+      author_name: req.user.display_name,
+      user_id: req.user.id,
+      title, kind, text,
+      image_url: imageUrl, image_data: imageData,
+      media_url: mediaUrl, media_platform: mediaPlatform,
+      source: 'founder', source_id: null,
+      category: requestedCategory ||
+        discovery.classifyCategory({ title: `${title || ''} ${text || ''}`, platform: mediaPlatform }),
+      pinned: body.pinned === true, featured: body.featured === true,
+      destinations,
+    });
+    res.status(201).json({ ok: true, post });
+  }));
+  app.patch('/api/founder/posts/:id', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid id.' });
+    const current = await db.getResource('posts', id);
+    if (!current) return res.status(404).json({ error: 'Not found.' });
+    const body = req.body || {};
+    const fields = {};
+    if ('title' in body) fields.title = optionalText(body.title, 200);
+    if ('text' in body) fields.text = optionalText(body.text, 8000);
+    if ('kind' in body) {
+      const kind = cleanText(body.kind).toLowerCase();
+      if (!FOUNDER_KINDS.includes(kind)) return res.status(400).json({ error: 'Invalid kind.' });
+      fields.kind = kind;
+    }
+    if ('category' in body) {
+      const category = discovery.normalizeStoredCategory(body.category);
+      if (category === undefined) return res.status(400).json({ error: 'Invalid category.' });
+      fields.category = category;
+    }
+    if ('media_url' in body) {
+      const mediaUrl = cleanUrl(body.media_url);
+      if (mediaUrl === undefined) return res.status(400).json({ error: 'media_url must be a valid http(s) URL.' });
+      fields.media_url = mediaUrl;
+      fields.media_platform = mediaUrl ? detectMediaPlatform(mediaUrl) : null;
+    }
+    if ('image_url' in body) {
+      const imageUrl = cleanUrl(body.image_url);
+      if (imageUrl === undefined) return res.status(400).json({ error: 'image_url must be a valid http(s) URL.' });
+      fields.image_url = imageUrl;
+    }
+    if ('pinned' in body) {
+      if (typeof body.pinned !== 'boolean') return res.status(400).json({ error: 'pinned must be true or false.' });
+      fields.pinned = body.pinned ? 1 : 0;
+    }
+    if ('featured' in body) {
+      if (typeof body.featured !== 'boolean') return res.status(400).json({ error: 'featured must be true or false.' });
+      fields.featured = body.featured ? 1 : 0;
+    }
+    if ('destinations' in body) {
+      const destinations = cleanDestinations(body.destinations, null);
+      if (!destinations) return res.status(400).json({ error: 'Invalid destinations.' });
+      fields.destinations = destinations.join(',');
+    }
+    if (!Object.keys(fields).length) return res.status(400).json({ error: 'No editable fields provided.' });
+    if (founderContentBlocked(
+      'title' in fields ? fields.title : current.title,
+      'text' in fields ? fields.text : current.text,
+      'media_url' in fields ? fields.media_url : current.media_url)) {
+      return res.status(422).json({ error: 'This content does not fit the platform content rule.' });
+    }
+    const updated = await db.updateResource('posts', id, fields);
+    res.json({ ok: true, item: sanitizeAdminRow(updated) });
+  }));
+  app.delete('/api/founder/posts/:id', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid id.' });
+    if (!(await db.deleteResource('posts', id))) return res.status(404).json({ error: 'Not found.' });
+    res.json({ ok: true });
+  }));
+  app.post('/api/founder/churches', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const body = req.body || {};
+    const name = cleanText(body.name); const city = cleanText(body.city);
+    if (!name || name.length > 120 || !city || city.length > 120) {
+      return res.status(400).json({ error: 'Church name and city are required.' });
+    }
+    const website = body.website ? cleanUrl(body.website) : null;
+    if (website === undefined) return res.status(400).json({ error: 'website must be a valid http(s) URL.' });
+    const contactEmail = optionalText(body.contact_email, 160);
+    if (contactEmail && !EMAIL_RE.test(contactEmail)) return res.status(400).json({ error: 'contact_email must be a valid email.' });
+    if (founderContentBlocked(name, body.address, body.service_times)) {
+      return res.status(422).json({ error: 'This content does not fit the platform content rule.' });
+    }
+    const church = await db.createChurch({
+      name, city,
+      province: optionalText(body.province, 80), country: optionalText(body.country, 80),
+      address: optionalText(body.address, 300), service_times: optionalText(body.service_times, 300),
+      contact_email: contactEmail, website,
+    });
+    res.status(201).json({ ok: true, church });
+  }));
+  app.post('/api/founder/portfolios', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const body = req.body || {};
+    const name = cleanText(body.name);
+    if (!name || name.length > 120) return res.status(400).json({ error: 'Portfolio name is required.' });
+    const pictureUrl = body.picture_url ? cleanUrl(body.picture_url) : null;
+    if (pictureUrl === undefined) return res.status(400).json({ error: 'picture_url must be a valid http(s) URL.' });
+    const links = {};
+    for (const field of ['website', 'blog']) {
+      links[field] = body[field] ? cleanUrl(body[field]) : null;
+      if (links[field] === undefined) return res.status(400).json({ error: `${field} must be a valid http(s) URL.` });
+    }
+    const socials = {
+      instagram: cleanSocial(body.instagram, 'https://instagram.com/'),
+      facebook: cleanSocial(body.facebook, 'https://facebook.com/'),
+      tiktok: cleanSocial(body.tiktok, 'https://www.tiktok.com/@'),
+      youtube: cleanSocial(body.youtube, 'https://youtube.com/@'),
+    };
+    if (Object.values(socials).includes(undefined)) return res.status(400).json({ error: 'Social links must be valid URLs or handles.' });
+    if (founderContentBlocked(name, body.bio)) {
+      return res.status(422).json({ error: 'This content does not fit the platform content rule.' });
+    }
+    const portfolio = await db.createPortfolio({
+      name, user_id: null, bio: optionalText(body.bio, 2000),
+      picture_url: pictureUrl, picture_data: null,
+      ...socials, website: links.website, blog: links.blog, featured_links: [],
+    });
+    res.status(201).json({ ok: true, portfolio });
+  }));
 
   // ---- Admin moderation (founder edit + delete) ----
   // Endel as founder edits/deletes platform content himself. Every

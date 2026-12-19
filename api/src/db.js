@@ -30,7 +30,7 @@ const TABLES = {
 // Anything not listed here can never be changed through the admin
 // edit endpoint (ids, timestamps, counts, seeds, dedupe keys...).
 const EDITABLE_FIELDS = {
-  posts: ['author_name', 'text', 'category', 'image_url', 'media_url', 'media_platform'],
+  posts: ['author_name', 'title', 'kind', 'text', 'category', 'image_url', 'media_url', 'media_platform', 'pinned', 'featured', 'destinations'],
   community: ['name', 'message'],
   prayers: ['name', 'request'],
   churches: ['name', 'city', 'province', 'country', 'address', 'service_times', 'contact_email', 'website'],
@@ -270,6 +270,11 @@ const DDL = {
        registrations INTEGER NOT NULL DEFAULT 0,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS site_settings (
+       key TEXT PRIMARY KEY,
+       value TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`,
     `CREATE TABLE IF NOT EXISTS sessions (
        id SERIAL PRIMARY KEY,
        token_hash TEXT NOT NULL UNIQUE,
@@ -461,6 +466,11 @@ const DDL = {
        registrations INTEGER NOT NULL DEFAULT 0,
        created_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS site_settings (
+       key TEXT PRIMARY KEY,
+       value TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`,
     `CREATE TABLE IF NOT EXISTS sessions (
        id INTEGER PRIMARY KEY AUTOINCREMENT,
        token_hash TEXT NOT NULL UNIQUE,
@@ -518,6 +528,12 @@ function buildAdapter(kind, query, runDdl) {
         // Invite attribution (2026-12-17): the invite code this
         // account registered through, or NULL.
         `ALTER TABLE users ADD COLUMN referred_by TEXT`,
+        // Founder Studio builder power (2026-12-19).
+        `ALTER TABLE posts ADD COLUMN title TEXT`,
+        `ALTER TABLE posts ADD COLUMN kind TEXT NOT NULL DEFAULT 'post'`,
+        `ALTER TABLE posts ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE posts ADD COLUMN featured INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE posts ADD COLUMN destinations TEXT NOT NULL DEFAULT 'feed,community,media'`, 
       ]) {
         try { await query(stmt); } catch { /* already migrated */ }
       }
@@ -928,7 +944,7 @@ function buildAdapter(kind, query, runDdl) {
     // { categories: [...], platforms: [...] } (aliases like music /
     // videos from discovery.resolveCategoryFilter) matching on
     // category OR media platform.
-    async listPosts(limit = 100, mediaOnly = false, category = null) {
+    async listPosts(limit = 100, mediaOnly = false, category = null, destination = null) {
       const conditions = [];
       const params = [];
       if (mediaOnly) {
@@ -949,16 +965,26 @@ function buildAdapter(kind, query, runDdl) {
         conditions.push(`category = ?`);
         params.push(category);
       }
+      if (destination) {
+        conditions.push(`(destinations IS NULL OR destinations LIKE ?)`);
+        params.push(`%${destination}%`);
+      }
       const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const rows = await query(
-        `SELECT id, author_name, user_id, text, image_url,
+        `SELECT id, author_name, user_id, title, kind, text, image_url,
                 CASE WHEN image_data IS NULL THEN 0 ELSE 1 END AS has_image,
-                media_url, media_platform, source, source_id, category, created_at
-           FROM posts ${where} ORDER BY id DESC LIMIT ?`,
+                media_url, media_platform, source, source_id, category,
+                pinned, featured, destinations, created_at
+           FROM posts ${where}
+           ORDER BY COALESCE(pinned,0) DESC, COALESCE(featured,0) DESC, id DESC LIMIT ?`,
         [...params, limit]
       );
       return rows.map((r) => ({
         ...r,
+        kind: r.kind || 'post',
+        pinned: Boolean(Number(r.pinned || 0)),
+        featured: Boolean(Number(r.featured || 0)),
+        destinations: String(r.destinations || 'feed,community,media').split(',').filter(Boolean),
         has_image: Boolean(Number(r.has_image)),
         image_path: Number(r.has_image) ? `/api/posts/${r.id}/image` : null,
       }));
@@ -966,11 +992,11 @@ function buildAdapter(kind, query, runDdl) {
     async createPost(p) {
       const rows = await query(
         `INSERT INTO posts
-           (author_name, user_id, text, image_url, image_data, media_url, media_platform, source, source_id, category, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
-        [p.author_name, p.user_id || null, p.text, p.image_url, p.image_data, p.media_url, p.media_platform, p.source || null, p.source_id || null, p.category || null, nowIso()]
+           (author_name, user_id, title, kind, text, image_url, image_data, media_url, media_platform, source, source_id, category, pinned, featured, destinations, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+        [p.author_name, p.user_id || null, p.title || null, p.kind || 'post', p.text, p.image_url, p.image_data, p.media_url, p.media_platform, p.source || null, p.source_id || null, p.category || null, p.pinned ? 1 : 0, p.featured ? 1 : 0, Array.isArray(p.destinations) ? p.destinations.join(',') : (p.destinations || 'feed,community,media'), nowIso()]
       );
-      const all = await this.listPosts(1);
+      const all = await this.listPosts(200);
       return all.find((r) => r.id === rows[0].id) || { id: rows[0].id, created_at: rows[0].created_at };
     },
     async getPostImage(id) {
@@ -1584,6 +1610,26 @@ function buildAdapter(kind, query, runDdl) {
           created_at: r.created_at,
         })),
       };
+    },
+
+    // ---- Site settings (Founder Studio page texts) ----
+    async getSettings() {
+      const rows = await query(`SELECT key, value, updated_at FROM site_settings`);
+      const out = {};
+      for (const r of rows) {
+        try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; }
+      }
+      return out;
+    },
+    async setSetting(key, value) {
+      const encoded = JSON.stringify(value);
+      const existing = await query(`SELECT key FROM site_settings WHERE key = ?`, [key]);
+      if (existing.length) {
+        await query(`UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?`, [encoded, nowIso(), key]);
+      } else {
+        await query(`INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)`, [key, encoded, nowIso()]);
+      }
+      return value;
     },
 
     // ---- Admin moderation (founder edit + delete) ----

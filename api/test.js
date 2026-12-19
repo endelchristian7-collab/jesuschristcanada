@@ -1103,6 +1103,86 @@ async function main() {
     r = await call('GET', '/api/invites/stats', undefined, { 'x-admin-key': 'wrong-key' });
     check('invite stats with wrong key -> 401', r.status === 401);
 
+
+    console.log('Founder Studio builder power');
+    r = await call('POST', '/api/founder/publish', { title: 'Guest attempt', text: 'Faith in Jesus' });
+    check('founder publish guest -> 401 login required', r.status === 401 && r.json.code === 'founder_login_required');
+    r = await call('POST', '/api/founder/publish', { title: 'Member attempt', text: 'Faith in Jesus' }, authH(aliceToken));
+    check('founder publish non-founder -> 403', r.status === 403 && r.json.code === 'founder_required');
+    r = await call('POST', '/api/founder/publish',
+      { title: 'Key attempt', text: 'Faith in Jesus' }, { 'x-admin-key': 'test-admin-key' });
+    check('founder publish admin key alone -> 401 (login only)', r.status === 401);
+    r = await call('POST', '/api/founder/publish', {
+      kind: 'post', category: 'documentaries', title: 'Founder documentary',
+      text: 'A documentary of faith and hope in Jesus',
+      media_url: 'https://www.youtube.com/watch?v=abc123XYZ',
+      destinations: ['feed', 'media'], pinned: true, featured: true,
+    }, authH(founderToken));
+    check('founder publish documentary pinned/featured -> 201',
+      r.status === 201 && r.json.post.source === 'founder' &&
+      r.json.post.category === 'documentaries' && r.json.post.pinned === true &&
+      r.json.post.featured === true && r.json.post.destinations.join(',') === 'feed,media',
+      JSON.stringify(r.json));
+    const studioPostId = r.json.post.id;
+    r = await call('GET', '/api/posts?destination=media&category=documentaries');
+    check('founder media visible in Media destination, pinned first',
+      r.status === 200 && r.json.posts[0] && r.json.posts[0].id === studioPostId);
+    r = await call('GET', '/api/posts?destination=community');
+    check('founder media not in Community when not chosen',
+      r.status === 200 && !r.json.posts.some((x) => x.id === studioPostId));
+    r = await call('POST', '/api/founder/publish', {
+      kind: 'blog', title: 'Founder blog blessing', text: 'Jesus is Lord, walk in faith and love.',
+      destinations: ['feed'],
+    }, authH(founderToken));
+    check('founder publish blog -> 201 kind blog', r.status === 201 && r.json.post.kind === 'blog');
+    r = await call('POST', '/api/founder/publish', {
+      kind: 'verse', title: 'Psalm 19:1', text: 'The heavens declare the glory of God.',
+    }, authH(founderToken));
+    check('founder publish verse -> 201 kind verse', r.status === 201 && r.json.post.kind === 'verse');
+    r = await call('POST', '/api/founder/publish', {
+      title: 'War violence explicit', media_url: 'https://www.youtube.com/watch?v=abc123XYZ',
+    }, authH(founderToken));
+    check('founder publish blocked content -> 422', r.status === 422);
+    r = await call('PATCH', `/api/founder/posts/${studioPostId}`,
+      { pinned: false, destinations: ['feed', 'community', 'media'] }, authH(aliceToken));
+    check('founder patch non-founder -> 403', r.status === 403);
+    r = await call('PATCH', `/api/founder/posts/${studioPostId}`,
+      { pinned: false, destinations: ['feed', 'community', 'media'] }, authH(founderToken));
+    check('founder patch pin/destinations -> 200',
+      r.status === 200 && Number(r.json.item.pinned) === 0 &&
+      r.json.item.destinations === 'feed,community,media', JSON.stringify(r.json));
+    r = await call('PUT', '/api/founder/settings',
+      { welcome: 'Welcome home' }, authH(aliceToken));
+    check('founder settings non-founder -> 403', r.status === 403);
+    r = await call('PUT', '/api/founder/settings', {
+      welcome: 'Welcome to the House of JESUS',
+      about_mission: 'Jesus exalted, faith hope and love.',
+      section_titles: { media: 'Christian Media', blog: 'Blog' },
+    }, authH(founderToken));
+    check('founder settings save -> 200', r.status === 200 &&
+      r.json.settings.welcome.includes('House of JESUS') &&
+      r.json.settings.section_titles.media === 'Christian Media', JSON.stringify(r.json));
+    r = await call('GET', '/api/settings');
+    check('settings public read', r.status === 200 && r.json.settings.about_mission.includes('Jesus'));
+    r = await call('GET', '/api/founder/overview', undefined, authH(founderToken));
+    check('founder overview posts/churches/portfolios/settings',
+      r.status === 200 && r.json.counts.posts >= 3 && Array.isArray(r.json.churches) &&
+      Array.isArray(r.json.portfolios) && r.json.settings.welcome);
+    r = await call('POST', '/api/founder/churches',
+      { name: 'Studio Church', city: 'Joliette' }, authH(founderToken));
+    check('founder add church -> 201', r.status === 201 && r.json.church.name === 'Studio Church');
+    const studioChurchId = r.json.church.id;
+    r = await call('POST', '/api/founder/portfolios',
+      { name: 'Studio Portfolio', bio: 'Faith in Jesus', youtube: '@endel_christian' }, authH(founderToken));
+    check('founder add portfolio -> 201', r.status === 201 && r.json.portfolio.name === 'Studio Portfolio');
+    const studioPortfolioId = r.json.portfolio.id;
+    r = await call('DELETE', `/api/admin/churches/${studioChurchId}`, undefined, authH(founderToken));
+    check('founder delete church via admin -> 200', r.status === 200);
+    r = await call('DELETE', `/api/admin/portfolios/${studioPortfolioId}`, undefined, authH(founderToken));
+    check('founder delete portfolio via admin -> 200', r.status === 200);
+    r = await call('DELETE', `/api/founder/posts/${studioPostId}`, undefined, authH(founderToken));
+    check('founder delete studio post -> 200', r.status === 200 && r.json.ok === true);
+
     console.log('CORS');
     const corsRes = await fetch(base + '/api/community', {
       headers: { Origin: 'https://jesuschristcanada.com' },
