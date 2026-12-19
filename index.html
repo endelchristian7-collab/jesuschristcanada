@@ -13353,6 +13353,13 @@ html[data-theme="dark"] #messages .jmd-date{background:#182229!important;color:#
 .jfw-mic svg{width:1.25rem;height:1.25rem}
 #messages .faith-shell{border:0!important;border-radius:0!important}
 @media(max-width:560px){.jfw-act{min-width:4rem}.jfw-actions{gap:.4rem}}
+
+/* JESUS wordmark top-left IS the menu button (hamburger removed) */
+nav.site .menu-btn{display:none!important}
+nav.site .brand{display:inline-flex!important;align-items:center;gap:.35rem;order:0;margin-right:auto;cursor:pointer;background:none;border:0;padding:.35rem .2rem;font:800 1.25rem/1 var(--font-display,serif);letter-spacing:.14em;color:#9E0A1F;text-decoration:none}
+nav.site .brand::after{content:"▾";font-size:.8rem;color:var(--dim)}
+nav.site .brand:active{transform:scale(.97)}
+@media(max-width:430px){nav.site .brand{font-size:1.05rem;letter-spacing:.08em}}
 </style>
 <script id="jesus-front-whatsapp">
 (function(){
@@ -13407,7 +13414,15 @@ function whatsapp(){
    if(input)input.focus();});
   form.appendChild(mic);});
 }
-function run(){frontActions();aboutOnlyMenu();whatsapp();}
+function jesusMenuButton(){
+ var brand=document.querySelector("nav.site .brand");if(!brand||brand.dataset.jfwMenu)return;
+ brand.dataset.jfwMenu="1";brand.setAttribute("role","button");brand.setAttribute("tabindex","0");
+ brand.setAttribute("aria-label","JESUS menu");brand.title="JESUS";
+ function open(e){e.preventDefault();e.stopPropagation();var b=document.querySelector("nav.site .menu-btn");if(b)b.click();}
+ brand.addEventListener("click",open,true);
+ brand.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){open(e);}});
+}
+function run(){frontActions();aboutOnlyMenu();whatsapp();jesusMenuButton();}
 new MutationObserver(function(){run();}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("jesus-lang-changed",run);
 run();
