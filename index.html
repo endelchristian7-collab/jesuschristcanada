@@ -3084,10 +3084,10 @@
           <div class="search-shell">
             <p class="kicker" data-i18n="searchKicker">Edifying in Faith</p>
             <h2 class="section-title" data-i18n="search">Search</h2>
-            <p class="section-lede" data-i18n="searchLede">Search the platform, or ask the AI assistant to find good Christian content for you on the web — worship, prayer, Bible verses, Christian books and encouraging words, focused on Jesus.</p>
+            <p class="section-lede" data-i18n="searchLede">Search the platform, or ask the ChristMind to find good Christian content for you on the web — worship, prayer, Bible verses, Christian books and encouraging words, focused on Jesus.</p>
             <div class="search-tabs" role="tablist" id="search-tabs">
               <button type="button" class="search-tab" role="tab" id="search-tab-search" aria-controls="search-panel-search" aria-selected="true" data-search-tab="search" data-i18n="search">Search</button>
-              <button type="button" class="search-tab" role="tab" id="search-tab-ask" aria-controls="search-panel-ask" aria-selected="false" tabindex="-1" data-search-tab="ask" data-i18n="askAiTab">Ask AI assistant</button>
+              <button type="button" class="search-tab" role="tab" id="search-tab-ask" aria-controls="search-panel-ask" aria-selected="false" tabindex="-1" data-search-tab="ask" data-i18n="askAiTab">✦ Ask ChristMind</button>
             </div>
             <div class="search-panel" role="tabpanel" id="search-panel-search" aria-labelledby="search-tab-search">
               <p class="search-note" id="search-note"></p>
@@ -4077,11 +4077,11 @@
           founderUrlLabel: ["Link","Lien","Enlace","Link"],
           founderDescLabel: ["Description","Description","Descripción","Descrição"],
           searchKicker: ["Edifying in Faith","Édifier dans la foi","Edificando en la fe","Edificando na fé"],
-          searchLede: ["Search the platform, or ask the AI assistant to find good Christian content for you on the web — worship, prayer, Bible verses, Christian books and encouraging words, focused on Jesus.",
-            "Recherchez sur la plateforme, ou demandez à l’assistant IA de trouver pour vous du bon contenu chrétien sur le web — louange, prière, versets bibliques, livres chrétiens et paroles d’encouragement, centré sur Jésus.",
+          searchLede: ["Search the platform, or ask the ChristMind to find good Christian content for you on the web — worship, prayer, Bible verses, Christian books and encouraging words, focused on Jesus.",
+            "Recherchez sur la plateforme, ou demandez à ChristMind de trouver pour vous du bon contenu chrétien sur le web — louange, prière, versets bibliques, livres chrétiens et paroles d’encouragement, centré sur Jésus.",
             "Busca en la plataforma, o pide al asistente de IA que encuentre buen contenido cristiano para ti en la web: adoración, oración, versículos bíblicos, libros cristianos y palabras de ánimo, centrado en Jesús.",
             "Pesquise na plataforma, ou peça ao assistente de IA para encontrar bom conteúdo cristão para você na web — louvor, oração, versículos bíblicos, livros cristãos e palavras de encorajamento, focado em Jesus."],
-          askAiTab: ["Ask AI assistant","Demander à l’assistant IA","Preguntar al asistente de IA","Perguntar ao assistente de IA"],
+          askAiTab: ["✦ Ask ChristMind","✦ Demander à ChristMind","✦ Preguntar a ChristMind","✦ Perguntar ao ChristMind"],
           askGo: ["Ask","Demander","Preguntar","Perguntar"],
           searchNote: ["Search for edifying in faith — focused on Jesus. Worship, prayer, Bible verses, Christian books and encouraging words only.",
             "Recherchez ce qui édifie dans la foi — centré sur Jésus. Louange, prière, versets bibliques, livres chrétiens et paroles d’encouragement seulement.",
@@ -9333,7 +9333,7 @@
           }, 20000);
         }
 
-        /* ---------- Search page: Search / Ask AI assistant tabs ---------- */
+        /* ---------- Search page: Search / ✦ Ask ChristMind tabs ---------- */
         var searchInput = $("search-input"), askInput = $("ask-input");
         var searchOut = $("search-out"), askChat = $("ask-chat");
         var searchTabs = Array.prototype.slice.call(document.querySelectorAll("[data-search-tab]"));
@@ -9451,7 +9451,7 @@
           runSearch(searchInput.value);
         });
 
-        /* Ask AI assistant tab */
+        /* ✦ Ask ChristMind tab */
         var askHistory = [];
         function addAskBubble(text, who) {
           var b = document.createElement("div");
@@ -13767,7 +13767,10 @@ window.JesusMessagesTabsTop={refresh:run};
 #search .jsg-group h3 svg{width:18px;height:18px;color:#9E0A1F}
 #search .jsg-card{display:flex;gap:.8rem;padding:.8rem 0;border-bottom:1px solid var(--border,#e5e5e5);text-decoration:none;color:inherit}
 #search .jsg-card img{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:0 0 auto;background:#eee}
-#search .jsg-card .jsg-ic{width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;background:rgba(158,10,31,.1);color:#9E0A1F}
+#search .jsg-thumb{width:72px;height:72px;flex:0 0 auto;border-radius:12px;display:grid;place-items:center;color:#fff;position:relative;overflow:hidden}
+#search .jsg-thumb svg{width:30px;height:30px;opacity:.95}
+#search .jsg-thumb b{position:absolute;bottom:4px;right:7px;font-size:1.05rem;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+#search .jsg-card .jsg-ic{width:72px;height:72px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#9E0A1F,#5B21B6);color:#fff}
 #search .jsg-card .jsg-ic svg{width:22px;height:22px}
 #search .jsg-title{font-weight:700;line-height:1.25}
 #search .jsg-text{opacity:.78;font-size:.92rem;line-height:1.4;margin-top:.2rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -13838,7 +13841,11 @@ function cardHtml(c,group){
  var title=c.title||c.text||"";
  var text=c.title?c.text:"";
  var src=c.source||c.platform||c.author||"";
- var inner=(img?'<img loading="lazy" decoding="async" src="'+esc(img)+'" alt="">':'<span class="jsg-ic">'+ICONS[group==="platform"?"platform":group]+'</span>')+
+ var gradients=["linear-gradient(135deg,#9E0A1F,#7C2D12)","linear-gradient(135deg,#1D4ED8,#0F766E)","linear-gradient(135deg,#5B21B6,#9E0A1F)","linear-gradient(135deg,#047857,#65A30D)","linear-gradient(135deg,#B45309,#9E0A1F)","linear-gradient(135deg,#334155,#1D4ED8)"];
+ var gi=0;for(var ci=0;ci<title.length;ci++)gi+=title.charCodeAt(ci);
+ var thumb=img?'<img loading="lazy" decoding="async" src="'+esc(img)+'" alt="" onerror="this.outerHTML=this.dataset.fb" data-fb="'+esc('<span class="jsg-thumb" style="background:'+gradients[gi%gradients.length]+'">'+ICONS[group==="platform"?"platform":group]+"<b>"+esc((title||"J").trim().charAt(0).toUpperCase())+"</b></span>")+'">'
+  :'<span class="jsg-thumb" style="background:'+gradients[gi%gradients.length]+'">'+ICONS[group==="platform"?"platform":group]+"<b>"+esc((title||"J").trim().charAt(0).toUpperCase())+"</b></span>";
+ var inner=thumb+
   '<span><span class="jsg-title">'+esc(title)+'</span>'+
   (text?'<span class="jsg-text">'+esc(text)+"</span>":"")+
   (src?'<span class="jsg-src">'+esc(src)+"</span>":"")+"</span>";
@@ -13951,6 +13958,18 @@ document.addEventListener("click",function(e){if(!wrap.contains(e.target))sugEl.
 function applyLang(){input.placeholder=T("ph");input.setAttribute("aria-label",T("ph"));if(note)note.textContent=T("note");renderFilters();renderRecent();}
 document.addEventListener("jesus-lang-changed",applyLang);
 applyLang();
+// ChristMind is Endel's own AI (2026-12-19): rename Ask AI everywhere.
+var CM={en:"✦ Ask ChristMind",fr:"✦ Demander à ChristMind",es:"✦ Preguntar a ChristMind",pt:"✦ Perguntar ao ChristMind"};
+function renameChristMind(){
+ document.querySelectorAll("#search button,#search [role=tab],#search h1,#search h2,#search h3").forEach(function(el){
+  var t=(el.textContent||"").trim();
+  if(/^(ask ai|ask ai assistant|demander à l.assistant ia|preguntar al asistente de ia|perguntar ao assistente de ia)$/i.test(t))el.textContent=CM[lang()];
+  else if(/ai assistant|assistant ia|asistente de ia|assistente de ia/i.test(t)&&t.length<80)el.textContent=t.replace(/ai assistant|assistant ia|asistente de ia|assistente de ia/gi,"ChristMind");
+ });
+}
+new MutationObserver(function(){renameChristMind();}).observe(document.getElementById("search")||document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-lang-changed",function(){setTimeout(renameChristMind,50);});
+renameChristMind();
 window.JesusSearchGoogle={run:run,blocked:blocked};
 })();
 </script>
