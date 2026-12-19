@@ -1436,11 +1436,14 @@ function buildAdapter(kind, query, runDdl) {
     // Internal/test introspection only; no route exposes reset rows.
     async getLatestPasswordReset(userId) {
       const rows = await query(
-        `SELECT id, user_id, expires_at, used_at, created_at
+        `SELECT id, user_id, token_hash, expires_at, used_at, created_at
            FROM password_resets WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
         [userId]
       );
       return rows[0] || null;
+    },
+    async deletePasswordReset(tokenHash) {
+      await query(`DELETE FROM password_resets WHERE token_hash = ?`, [tokenHash]);
     },
     async deleteUserPasswordResets(userId) {
       await query(`DELETE FROM password_resets WHERE user_id = ?`, [userId]);

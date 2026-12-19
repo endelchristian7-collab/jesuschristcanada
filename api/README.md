@@ -36,7 +36,7 @@ welcome message from "JESUS platform"). See **Login accounts** below.
 | GET | `/api/auth/me` | Bearer token → `{ user, school_progress, reading_state }` (saved Jesus School progress + Bible reading state) |
 | PATCH | `/api/auth/me` | Bearer token; `{ display_name?, school_progress?, reading_state? }` — rename (unique, `409` if taken) and/or save JSON state (each ≤ 16 KB serialized; `null` clears) → same shape as GET |
 | GET | `/api/auth/activity` | Bearer token → my `{ user, posts, reactions, prayers, portfolios, portfolio, comments, community_posts, conversations }`, private to the account |
-| POST | `/api/auth/password-reset/request` | `{ email }` → always the same generic `200` (no account enumeration, token never returned). **Email sending is not configured yet** (`email_sending_configured: false`), so until it is, the founder resets passwords (below) |
+| POST | `/api/auth/password-reset/request` | `{ email, language? }` → always the same generic `200` (no account enumeration, token never returned). When an email provider is configured (below), a 1-hour, single-use reset link `SITE_URL/#reset-password?token=...` is emailed to the account address; `email_sending_configured` reports whether a provider is set |
 | POST | `/api/auth/password-reset/confirm` | `{ token, new_password }` → sets the password, revokes all sessions; invalid/expired/reused token → `400` |
 | GET | `/api/invites/me` | Bearer auth → my invite `{ code, link: "https://jesuschristcanada.com/?ref=CODE", clicks, registrations, inviter_name, created_at }`, created on first call (one code per account, display-name slug + random suffix, e.g. `alice-faith-k7m2`); no email exposed |
 | POST | `/api/invites/click` | Public, rate-limited (30/min/IP): `{ code }` (aliases `ref`, `invite_code`) counts a click when the code exists; always the same generic `{ ok: true }`, so codes cannot be probed |
@@ -122,13 +122,21 @@ handling; Bearer-in-`localStorage` is simpler for this SPA but readable by
 any script running on the page, so the frontend must stay XSS-clean (the
 API already strips HTML from all stored text).
 
-**Password reset limit (honest):** `POST /api/auth/password-reset/request`
-creates a hashed, 1-hour reset token but **no email sending is configured
-on this API yet**, so the token cannot be delivered and is never returned
-in the response. Until email exists, a locked-out member contacts the
-founder, who resets them with `POST /api/admin/users/:id/reset-password`
-(`x-admin-key`) and tells them the temporary password; the confirm
-endpoint already works the day email delivery is wired.
+**Password reset by email:** `POST /api/auth/password-reset/request`
+creates a hashed, 1-hour, single-use reset token and emails the link
+`SITE_URL/#reset-password?token=...` to the account's email address
+(the token itself is never returned in the API response and only its
+SHA-256 hash is stored; requesting a new link invalidates earlier
+ones; a successful reset revokes all sessions). Delivery needs one
+provider in Railway Variables — `RESEND_API_KEY` (plus `EMAIL_FROM`
+once the domain is verified in Resend; before that Resend's
+onboarding sender delivers only to the Resend account owner's email)
+or `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS` + `EMAIL_FROM`
+(see `src/mailer.js` and `.env.example`). With no provider set the
+endpoint answers `email_sending_configured: false` honestly and a
+locked-out member contacts the founder, who can still reset them with
+`POST /api/admin/users/:id/reset-password` (founder session or
+`x-admin-key`) as a fallback.
 
 While logged in, posts, comments, prayers, community posts, portfolios,
 group/DM messages, reactions, support requests, donations and Faith Chat

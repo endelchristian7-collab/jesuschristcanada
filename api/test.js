@@ -11,12 +11,17 @@ process.env.ADMIN_KEY = 'test-admin-key';
 delete process.env.DATABASE_URL;
 delete process.env.STRIPE_SECRET_KEY;
 delete process.env.STRIPE_WEBHOOK_SECRET;
+delete process.env.RESEND_API_KEY;
+delete process.env.SMTP_HOST;
+delete process.env.EMAIL_FROM;
+delete process.env.MAIL_FROM;
 
 const { createDb } = require('./src/db');
 const { createApp } = require('./src/app');
 const discovery = require('./src/discovery');
 const books = require('./src/books');
 const assistant = require('./src/assistant');
+const mailer = require('./src/mailer');
 const crypto = require('crypto');
 
 let failures = 0;
@@ -59,7 +64,12 @@ async function main() {
   <media:group><media:description>Tech review</media:description></media:group>
  </entry>
 </feed>`;
+  const sentResetEmails = [];
   const app = createApp(db, {
+    mailer: {
+      isConfigured: () => true,
+      sendPasswordResetEmail: async (msg) => { sentResetEmails.push(msg); return { provider: 'test' }; },
+    },
     fetchImpl: async (url) => {
       const u = String(url);
       const json = (data) => ({ ok: true, json: async () => data, text: async () => JSON.stringify(data) });
@@ -869,12 +879,26 @@ async function main() {
     r = await call('POST', '/api/auth/register', { email: 'dave@example.com', display_name: 'Dave Reset', password: 'dave old password' });
     const daveId = r.json.user.id;
     const daveToken = r.json.token;
-    r = await call('POST', '/api/auth/password-reset/request', { email: 'dave@example.com' });
-    check('reset request -> generic 200, no token returned, email limit honest', r.status === 200 && r.json.ok === true && !('token' in r.json) && r.json.email_sending_configured === false);
+    r = await call('POST', '/api/auth/password-reset/request', { email: 'dave@example.com', language: 'fr' });
+    check('reset request -> generic 200, no token returned, email configured', r.status === 200 && r.json.ok === true && !('token' in r.json) && r.json.email_sending_configured === true);
+    check('reset email sent to the account email with #reset-password link', sentResetEmails.length === 1 && sentResetEmails[0].to === 'dave@example.com' && sentResetEmails[0].language === 'fr' && /^https:\/\/jesuschristcanada\.com\/#reset-password\?token=.+/.test(sentResetEmails[0].resetUrl));
+    const emailedToken = decodeURIComponent(sentResetEmails[0].resetUrl.split('token=')[1]);
     const resetRow = await db.getLatestPasswordReset(daveId);
-    check('reset request stored a hashed, unused, 1h reset row', Boolean(resetRow) && !resetRow.used_at && new Date(resetRow.expires_at).getTime() > Date.now());
+    check('reset request stored only the token hash, unused, 1h expiry', Boolean(resetRow) && resetRow.token_hash === crypto.createHash('sha256').update(emailedToken).digest('hex') && resetRow.token_hash !== emailedToken && !resetRow.used_at && new Date(resetRow.expires_at).getTime() > Date.now() && new Date(resetRow.expires_at).getTime() <= Date.now() + 61 * 60 * 1000);
     r = await call('POST', '/api/auth/password-reset/request', { email: 'ghost@example.com' });
-    check('reset request for unknown email -> same generic 200', r.status === 200 && r.json.ok === true && !('token' in r.json));
+    check('reset request for unknown email -> same generic 200, no email sent', r.status === 200 && r.json.ok === true && !('token' in r.json) && sentResetEmails.length === 1);
+    check('mailer: unconfigured without provider env', mailer.isConfigured({}) === false && mailer.config({ SMTP_HOST: 'smtp.example.com' }) === null);
+    check('mailer: Resend config + onboarding sender default', mailer.config({ RESEND_API_KEY: 're_test' }).provider === 'resend' && mailer.config({ RESEND_API_KEY: 're_test' }).from.includes('onboarding@resend.dev'));
+    check('mailer: SMTP config, port 465 implies secure', mailer.config({ SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465', EMAIL_FROM: 'JESUS <no-reply@jesuschristcanada.com>' }).secure === true);
+    const frEmail = mailer.buildResetEmail({ displayName: 'Endel <b>', resetUrl: 'https://jesuschristcanada.com/#reset-password?token=abc', language: 'fr', expiresMinutes: 60 });
+    check('mailer: French reset email, name escaped, link present', /Réinitialisez/.test(frEmail.subject) && frEmail.text.includes('#reset-password?token=abc') && frEmail.html.includes('Endel &lt;b&gt;'));
+    let resendCall = null;
+    await mailer.sendPasswordResetEmail(
+      { to: 'endelchristian7@gmail.com', displayName: 'Endel', resetUrl: 'https://jesuschristcanada.com/#reset-password?token=xyz', language: 'en', expiresMinutes: 60 },
+      { env: { RESEND_API_KEY: 're_test', EMAIL_FROM: 'JESUS <no-reply@jesuschristcanada.com>' },
+        fetchImpl: async (url, init) => { resendCall = { url, init }; return { ok: true, text: async () => '{}' }; } }
+    );
+    check('mailer: Resend send posts to api.resend.com with from/to/subject', resendCall.url === 'https://api.resend.com/emails' && JSON.parse(resendCall.init.body).to[0] === 'endelchristian7@gmail.com' && JSON.parse(resendCall.init.body).from.includes('no-reply@jesuschristcanada.com'));
     r = await call('POST', '/api/auth/password-reset/confirm', { token: 'wrong-token', new_password: 'dave new password' });
     check('reset confirm with wrong token -> 400', r.status === 400);
     // Simulate the emailed link: seed a known token's hash in the DB

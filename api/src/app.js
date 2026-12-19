@@ -6,6 +6,7 @@ const discovery = require('./discovery');
 const books = require('./books');
 const assistant = require('./assistant');
 const auth = require('./auth');
+const mailer = require('./mailer');
 
 const TIERS = {
   bronze: { label: 'Bronze', amountCents: 195 },
@@ -807,32 +808,62 @@ function createApp(db, options = {}) {
     })
   );
 
-  // Password reset. Honest limit: no email sending is configured on
-  // this API yet, so the reset token is created (hashed, 1 hour) but
-  // cannot be delivered and is NEVER returned in the response. Until
-  // email exists, the founder resets passwords with
-  // POST /api/admin/users/:id/reset-password (x-admin-key).
+  // Password reset by email (Endel, 2026-12-19). The token is
+  // 32 random bytes, stored only as a SHA-256 hash, expires in
+  // 1 hour, single use (creating a new one invalidates earlier
+  // links), and is NEVER returned in the response — it only
+  // travels inside the emailed link
+  //   SITE_URL/#reset-password?token=...
+  // Email delivery needs one provider in Railway Variables
+  // (RESEND_API_KEY or SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS,
+  // plus EMAIL_FROM; see src/mailer.js). Until one is set,
+  // email_sending_configured is false and the founder reset
+  // (POST /api/admin/users/:id/reset-password) is the fallback.
+  const resetMailer = options.mailer || mailer;
   app.post(
     '/api/auth/password-reset/request',
     resetLimit,
     wrap(async (req, res) => {
-      const email = cleanText((req.body || {}).email).toLowerCase();
-      if (EMAIL_RE.test(email)) {
+      const body = req.body || {};
+      const email = cleanText(body.email).toLowerCase();
+      const language = ['en', 'fr', 'es', 'pt'].includes(body.language)
+        ? body.language
+        : 'en';
+      const configured = resetMailer.isConfigured();
+      if (configured && EMAIL_RE.test(email)) {
         const user = await db.getUserByEmail(email);
         if (user) {
+          const token = auth.newToken();
+          const tokenHash = auth.hashToken(token);
           await db.createPasswordResetRecord({
-            token_hash: auth.hashToken(auth.newToken()),
+            token_hash: tokenHash,
             user_id: user.id,
             expires_at: new Date(Date.now() + auth.RESET_TTL_MS).toISOString(),
           });
+          try {
+            await resetMailer.sendPasswordResetEmail({
+              to: user.email,
+              displayName: user.display_name,
+              resetUrl: `${siteUrl}/#reset-password?token=${encodeURIComponent(token)}`,
+              language,
+              expiresMinutes: Math.round(auth.RESET_TTL_MS / 60000),
+            });
+          } catch (err) {
+            // Never log the token/link. Drop the undelivered token
+            // so a retry starts clean; the reply stays generic.
+            console.error('Password reset email failed:', err && err.message);
+            await db.deletePasswordReset(tokenHash).catch(() => {});
+          }
         }
       }
-      // Always the same generic answer, account or not.
+      // Always the same generic answer, account or not, so nobody
+      // can probe which emails have accounts.
       res.json({
         ok: true,
-        email_sending_configured: false,
-        message:
-          'If an account exists for that email, password reset instructions will be sent. Email sending is not configured yet, so please contact the platform founder if you cannot log in.',
+        email_sending_configured: configured,
+        message: configured
+          ? 'If an account exists for that email, a password reset link has been sent. Please check your inbox (and spam folder). The link expires in 1 hour.'
+          : 'If an account exists for that email, password reset instructions will be sent. Email sending is not configured yet, so please contact the platform founder if you cannot log in.',
       });
     })
   );
