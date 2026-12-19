@@ -1325,6 +1325,23 @@ async function main() {
       JSON.stringify(r.json.taste.totals));
     await call('PUT', '/api/founder/taste', { enabled: true, strength: 1 }, authH(founderToken));
 
+    r = await call('GET', '/api/bible/notes');
+    check('bible notes guest -> 401', r.status === 401);
+    r = await call('POST', '/api/bible/notes', { book:'John', chapter:3, verse:16, version:'kjv',
+      verse_text:'For God so loved the world', color:'yellow', note:'God loves me' }, authH(aliceToken));
+    check('bible highlight+note saved', r.status === 201 && r.json.note.color === 'yellow', JSON.stringify(r.json));
+    const bibleNoteId = r.json.note.id;
+    r = await call('POST', '/api/bible/notes', { book:'John', chapter:3, verse:16, version:'kjv',
+      verse_text:'For God so loved the world', color:'green', note:'Updated' }, authH(aliceToken));
+    check('bible note upserts same verse', r.status === 201 && r.json.note.id === bibleNoteId && r.json.note.color === 'green');
+    r = await call('GET', '/api/bible/notes', undefined, authH(aliceToken));
+    check('my bible notes list', r.status === 200 && r.json.notes.length >= 1);
+    r = await call('POST', '/api/bible/verse-post', { book:'Psalms', chapter:118, verse:24, version:'kjv',
+      verse_text:'This is the day which the LORD hath made' }, authH(aliceToken));
+    check('verse post created', r.status === 201 && r.json.post.source === 'bible-verse' && /Psalms 118:24/.test(r.json.post.title));
+    r = await call('DELETE', '/api/bible/notes/' + bibleNoteId, undefined, authH(founderToken));
+    check('cannot delete another user bible note', r.status === 404);
+
     r = await call('GET', '/api/founder/socials');
     check('socials guest -> 401', r.status === 401);
     r = await call('GET', '/api/founder/socials', undefined, authH(aliceToken));

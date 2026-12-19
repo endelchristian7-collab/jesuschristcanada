@@ -331,6 +331,11 @@ const DDL = {
        created_at TEXT NOT NULL,
        updated_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS bible_notes (
+       id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL, book TEXT NOT NULL,
+       chapter INTEGER NOT NULL, verse INTEGER, version TEXT, verse_text TEXT,
+       color TEXT, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+       UNIQUE (user_id, book, chapter, verse, version))`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -558,6 +563,11 @@ const DDL = {
        created_at TEXT NOT NULL,
        updated_at TEXT NOT NULL
      )`,
+    `CREATE TABLE IF NOT EXISTS bible_notes (
+       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, book TEXT NOT NULL,
+       chapter INTEGER NOT NULL, verse INTEGER, version TEXT, verse_text TEXT,
+       color TEXT, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+       UNIQUE (user_id, book, chapter, verse, version))`,
   ],
 };
 
@@ -2012,6 +2022,40 @@ function buildAdapter(kind, query, runDdl) {
          result && result.status ? result.status : current.status,
          nowIso(), platform]);
       return this.getFounderSocialAccount(platform);
+    },
+
+    async listBibleNotes(userId) {
+      return query(`SELECT * FROM bible_notes WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 500`, [userId]);
+    },
+    async upsertBibleNote(n) {
+      const existing = await query(
+        `SELECT * FROM bible_notes WHERE user_id=? AND book=? AND chapter=? AND verse IS NOT DISTINCT FROM ? AND version IS NOT DISTINCT FROM ?`,
+        [n.user_id, n.book, n.chapter, n.verse, n.version]);
+      // IS ? works for values in sqlite; postgres fallback below if needed
+      let row = existing[0];
+      if (!row && n.verse != null) {
+        const rows = await query(
+          `SELECT * FROM bible_notes WHERE user_id=? AND book=? AND chapter=? AND verse=? AND version=?`,
+          [n.user_id, n.book, n.chapter, n.verse, n.version]);
+        row = rows[0];
+      }
+      if (row) {
+        await query(`UPDATE bible_notes SET verse_text=?, color=?, note=?, updated_at=? WHERE id=?`,
+          [n.verse_text, n.color, n.note, nowIso(), row.id]);
+        const rows = await query(`SELECT * FROM bible_notes WHERE id=?`, [row.id]);
+        return rows[0];
+      }
+      await query(`INSERT INTO bible_notes (user_id,book,chapter,verse,version,verse_text,color,note,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        [n.user_id,n.book,n.chapter,n.verse,n.version,n.verse_text,n.color,n.note,nowIso(),nowIso()]);
+      const rows = await query(`SELECT * FROM bible_notes WHERE user_id=? ORDER BY id DESC LIMIT 1`,[n.user_id]);
+      return rows[0];
+    },
+    async deleteBibleNote(userId, id) {
+      const rows = await query(`SELECT id FROM bible_notes WHERE id=? AND user_id=?`,[id,userId]);
+      if (!rows.length) return false;
+      await query(`DELETE FROM bible_notes WHERE id=? AND user_id=?`,[id,userId]);
+      return true;
     },
 
     // ---- Site settings (Founder Studio page texts) ----

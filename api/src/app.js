@@ -2206,6 +2206,56 @@ function createApp(db, options = {}) {
     });
   }));
 
+  // ---- Bible smart: highlights, notes, verse posts (2026-12-19) ----
+  const BIBLE_COLORS = ['yellow','green','blue','pink','purple','orange',null];
+  function cleanBibleNote(body) {
+    const book = optionalText(body.book, 60);
+    const chapter = Number(body.chapter);
+    const verse = body.verse == null || body.verse === '' ? null : Number(body.verse);
+    if (!book || !Number.isInteger(chapter) || chapter < 1 || chapter > 200) return null;
+    if (verse != null && (!Number.isInteger(verse) || verse < 1 || verse > 300)) return null;
+    const color = body.color ? cleanText(body.color).toLowerCase() : null;
+    if (!BIBLE_COLORS.includes(color)) return null;
+    return { book, chapter, verse, version: optionalText(body.version, 30) || 'kjv',
+      verse_text: optionalText(body.verse_text || body.text, 4000), color,
+      note: optionalText(body.note, 4000) };
+  }
+  app.get('/api/bible/notes', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json({ ok: true, notes: await db.listBibleNotes(req.user.id) });
+  }));
+  app.post('/api/bible/notes', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const n = cleanBibleNote(req.body || {});
+    if (!n) return res.status(400).json({ error: 'book, chapter, valid verse/color required.' });
+    if (founderContentBlocked(n.note)) return res.status(422).json({ error: 'This note does not fit the platform content rule.' });
+    const note = await db.upsertBibleNote({ ...n, user_id: req.user.id });
+    res.status(201).json({ ok: true, note });
+  }));
+  app.delete('/api/bible/notes/:id', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const ok = await db.deleteBibleNote(req.user.id, parseId(req.params.id));
+    if (!ok) return res.status(404).json({ error: 'Not found.' });
+    res.json({ ok: true });
+  }));
+  app.post('/api/bible/verse-post', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const body = req.body || {};
+    const n = cleanBibleNote(body);
+    if (!n || !n.verse_text) return res.status(400).json({ error: 'book, chapter and verse_text required.' });
+    const ref = `${n.book} ${n.chapter}${n.verse ? ':' + n.verse : ''}`;
+    const destinations = cleanDestinations(body.destinations, ['feed','community']);
+    if (!destinations) return res.status(400).json({ error: 'destinations must include feed, community and/or media.' });
+    const post = await db.createPost({
+      author_name: req.user.display_name, user_id: req.user.id,
+      title: ref, kind: 'verse', text: `"${n.verse_text}" — ${ref} (${String(n.version).toUpperCase()})`,
+      image_url: null, image_data: null, media_url: null, media_platform: null,
+      source: 'bible-verse', source_id: null, category: 'faith',
+      pinned: false, featured: body.featured === true, destinations,
+    });
+    res.status(201).json({ ok: true, post });
+  }));
+
   // ---- Founder taste learning + linked socials (2026-12-19) ----
   async function founderTasteProfile() {
     const settings = await db.getSettings();
