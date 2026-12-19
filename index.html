@@ -15229,22 +15229,44 @@ function token(){return localStorage.getItem("jesus-auth-token")||"";}
 function api(path,opts){opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
  if(token())opts.headers.Authorization="Bearer "+token();
  return fetch(API+path,opts).then(function(r){return r.json().catch(function(){return{};}).then(function(j){
-  if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;});});}
+  if(!r.ok){var e=new Error(j.error||("HTTP "+r.status));e.status=r.status;throw e;}return j;});});}
 function localNotes(){try{return JSON.parse(localStorage.getItem("jesus-bible-notes")||"[]");}catch(e){return[];}}
-function saveLocal(list){localStorage.setItem("jesus-bible-notes",JSON.stringify(list));}
-var notes=localNotes(),selected=null;
+function saveLocal(list){try{localStorage.setItem("jesus-bible-notes",JSON.stringify(list));}catch(e){}}
+function pendingNotes(){try{return JSON.parse(localStorage.getItem("jesus-bible-notes-pending")||"[]");}catch(e){return[];}}
+function savePending(list){try{localStorage.setItem("jesus-bible-notes-pending",JSON.stringify(list));}catch(e){}}
+var notes=localNotes(),selected=null,syncError="",syncing=false;
+function queuePending(n){var list=pendingNotes().filter(function(x){return key(x)!==key(n);});
+ list.push(n);savePending(list);}
+function clearPending(n){savePending(pendingNotes().filter(function(x){return key(x)!==key(n);}));}
 function key(n){return [n.book,n.chapter,n.verse,n.version].join("|");}
 function merge(list){var map={};notes.concat(list||[]).forEach(function(n){map[key(n)]=n;});notes=Object.values(map);saveLocal(notes);}
+function syncPending(){
+ if(!token()||syncing)return Promise.resolve(false);
+ var queue=pendingNotes();if(!queue.length)return Promise.resolve(true);
+ syncing=true;
+ return queue.reduce(function(chain,n){
+  return chain.then(function(){
+   return api("/api/bible/notes",{method:"POST",body:JSON.stringify(n)})
+    .then(function(d){merge([d.note]);clearPending(n);syncError="";});
+  });
+ },Promise.resolve()).then(function(){syncing=false;paintHighlights();renderMyBible();return true;})
+ .catch(function(e){syncing=false;syncError=e.message||"Sync failed";
+  status("Saved on this device — account sync failed: "+syncError+" (will retry)");
+  paintHighlights();renderMyBible();return false;});
+}
 function loadNotes(){
+ merge(pendingNotes());
  if(!token()){paintHighlights();renderMyBible();return;}
- api("/api/bible/notes").then(function(d){merge(d.notes);paintHighlights();renderMyBible();})
- .catch(function(){paintHighlights();renderMyBible();});
+ api("/api/bible/notes").then(function(d){merge(d.notes);syncError="";
+  paintHighlights();renderMyBible();return syncPending();})
+ .catch(function(e){syncError=e.message||"Could not load account notes";
+  paintHighlights();renderMyBible();});
 }
 function currentRef(span){
  var title=(document.getElementById("reader-title")||{}).textContent||"";
  var bookSel=document.getElementById("reader-book"),chapSel=document.getElementById("reader-chapter"),verSel=document.getElementById("reader-version");
  var verse=Number(span.getAttribute("data-verse")||(span.querySelector("sup")||{}).textContent||0)||null;
- var book=bookSel&&bookSel.options[bookSel.selectedIndex]?bookSel.options[bookSel.selectedIndex].textContent.trim():title.replace(/\s+\d+$/,"");
+ var book=bookSel&&bookSel.value?bookSel.value:title.replace(/\s+\d+$/,"");
  var chapter=chapSel?Number(chapSel.value):Number((title.match(/(\d+)$/)||[])[1]||1);
  var version=verSel?verSel.value:"kjv";
  var text=span.textContent.replace(/^\s*\d+\s*/,"").trim();
@@ -15310,36 +15332,62 @@ bar.addEventListener("click",function(e){
 });
 function saveNote(){
  if(!selected)return;
- var n=Object.assign({},selected,{note:bar.querySelector("#jbs-note").value.trim()||null});
+ var n=Object.assign({},selected,{note:bar.querySelector("#jbs-note").value.trim()||null,
+  updated_at:new Date().toISOString()});
  delete n.ref;
- merge([n]);paintHighlights();renderMyBible();status("Saved ✓");
- if(token())api("/api/bible/notes",{method:"POST",body:JSON.stringify(n)})
-  .then(function(d){merge([d.note]);status("Saved to your account ✓");})
-  .catch(function(){status("Saved on this device ✓");});
+ merge([n]);queuePending(n);paintHighlights();renderMyBible();
+ if(!token()){status("Saved on this device ✓ Log in to sync to your account.");return;}
+ status("Saving to your account…");
+ syncPending().then(function(ok){
+  if(ok&&!pendingNotes().some(function(x){return key(x)===key(n);}))
+   status("Saved to your account ✓");
+ });
 }
 function renderMyBible(){
- var host=document.getElementById("jbs-my-bible");
- if(!host){
-  var profile=document.querySelector('[data-page="profile"],#profile,.profile-page,#auth-profile,[data-page="about"] .wrap,[data-page="about"]');
-  if(!profile)return;
-  host=document.createElement("div");host.id="jbs-my-bible";host.className="jbs-card";
-  profile.appendChild(host);
+ var hosts=[];
+ var about=document.querySelector('[data-page="about"] .wrap,[data-page="about"]');
+ if(about){
+  var host=document.getElementById("jbs-my-bible");
+  if(!host){host=document.createElement("div");host.id="jbs-my-bible";host.className="jbs-card";about.appendChild(host);}
+  hosts.push(host);
  }
- host.innerHTML="<h3>✝ My Bible</h3>"+
+ var activity=document.getElementById("auth-activity");
+ if(activity){
+  var ah=document.getElementById("jbs-my-bible-activity");
+  if(!ah){ah=document.createElement("div");ah.id="jbs-my-bible-activity";ah.className="jbs-card";activity.appendChild(ah);}
+  else if(ah.parentNode!==activity)activity.appendChild(ah);
+  hosts.push(ah);
+ }
+ if(!hosts.length)return;
+ var pending=pendingNotes().length;
+ var html="<h3>✝ My Bible ("+notes.length+")</h3>"+
+  '<p style="opacity:.85">'+(token()
+   ?(pending?"⏳ "+pending+" note(s) saved on this device, waiting to sync to your account."
+     :"✓ Synced to your account.")
+   :"Saved on this device. Log in to sync to your account.")+
+  (syncError?'<br><span style="color:#9E0A1F;font-weight:800">Sync error: '+esc(syncError)+"</span>":"")+
+  (pending&&token()?'<br><button type="button" class="jbs-btn" data-jbs-retry>↻ Retry sync</button>':"")+"</p>"+
   (notes.length?notes.slice().sort(function(a,b){return String(b.updated_at||"").localeCompare(String(a.updated_at||""));}).map(function(n){
    return '<div class="jbs-item">'+(n.color?'<span class="jbs-dot" style="background:'+COLORS[n.color]+'"></span>':"")+
     "<b>"+esc(n.book+" "+n.chapter+(n.verse?":"+n.verse:""))+"</b>"+
     (n.verse_text?'<div>'+esc(n.verse_text)+"</div>":"")+
     (n.note?'<div style="opacity:.8">✎ '+esc(n.note)+"</div>":"")+"</div>";
   }).join(""):'<p style="opacity:.75">Tap a verse in Bible Reading to highlight, note, share or create a verse post.</p>');
+ hosts.forEach(function(host){
+  if(host.innerHTML!==html)host.innerHTML=html;
+  var retry=host.querySelector("[data-jbs-retry]");
+  if(retry)retry.onclick=function(){syncError="";syncPending();};
+ });
 }
 var timer=null;
 new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(function(){paintHighlights();renderMyBible();},300);})
  .observe(document.body,{childList:true,subtree:true});
 document.addEventListener("jesus-auth-changed",loadNotes);
-window.addEventListener("hashchange",function(){setTimeout(renderMyBible,200);});
+window.addEventListener("hashchange",function(){setTimeout(function(){renderMyBible();loadNotes();},200);});
+window.addEventListener("online",syncPending);
+setInterval(function(){if(pendingNotes().length)syncPending();},30000);
 loadNotes();
-window.JesusBibleSmart={notes:function(){return notes;},load:loadNotes};
+window.JesusBibleSmart={notes:function(){return notes;},pending:pendingNotes,load:loadNotes,sync:syncPending};
 })();
 </script>
 <!-- jesus-media-moderation (Endel 2026-12-19): users help build
@@ -15940,6 +15988,107 @@ window.addEventListener("hashchange",function(){
  setTimeout(function(){ensureAll();refreshUnread();},80);});
 ensureAll();refreshUnread();setInterval(refreshUnread,60000);
 window.JesusSocialNotifications={refresh:refreshUnread,open:function(){togglePanel();}};
+})();
+</script>
+
+<!-- jesus-single-media (Endel 2026-12-19 urgent): only ONE media
+     plays at a time site-wide. Scrolling to another reel pauses
+     the previous; offscreen/route-change/hidden tab pauses;
+     no overlapping audio/video. Preserve/re-append. -->
+<script id="jesus-single-media">
+(function(){
+"use strict";
+var current=null; // {el,kind}
+function pauseNative(el){try{if(el&&!el.paused)el.pause();}catch(e){}}
+function pauseIframe(frame){
+ if(!frame||!frame.contentWindow)return;
+ var src=frame.getAttribute("src")||"";
+ try{
+  if(/youtube|youtu\.be/.test(src))
+   frame.contentWindow.postMessage(JSON.stringify(
+    {event:"command",func:"pauseVideo",args:[]}),"*");
+  else if(/vimeo/.test(src))
+   frame.contentWindow.postMessage(JSON.stringify({method:"pause"}),"*");
+  else if(/spotify/.test(src))
+   frame.contentWindow.postMessage({type:"pause"},"*");
+  else if(/facebook|instagram|tiktok/.test(src)){
+   frame.contentWindow.postMessage(JSON.stringify({type:"pause"}),"*");
+   frame.contentWindow.postMessage(JSON.stringify(
+    {event:"command",func:"pauseVideo",args:[]}),"*");
+  }
+ }catch(e){}
+}
+function pauseAllExcept(keep){
+ document.querySelectorAll("video,audio").forEach(function(el){
+  if(el!==keep)pauseNative(el);});
+ document.querySelectorAll("iframe").forEach(function(frame){
+  if(frame!==keep)pauseIframe(frame);});
+}
+function pauseAll(){pauseAllExcept(null);current=null;}
+function claim(el,kind){
+ if(current&&current.el!==el)pauseAllExcept(el);
+ else pauseAllExcept(el);
+ current={el:el,kind:kind};
+}
+/* Native video/audio: play event is authoritative. */
+document.addEventListener("play",function(e){
+ var el=e.target;
+ if(el&&(el.tagName==="VIDEO"||el.tagName==="AUDIO"))claim(el,"native");
+},true);
+document.addEventListener("pause",function(e){
+ if(current&&current.el===e.target)current=null;
+},true);
+document.addEventListener("ended",function(e){
+ if(current&&current.el===e.target)current=null;
+},true);
+/* Embeds: clicking/focusing an iframe claims playback and pauses
+   everything else; scrolling it mostly offscreen pauses it. */
+document.addEventListener("pointerdown",function(e){
+ var frame=e.target.closest&&e.target.closest("iframe");
+ if(frame)claim(frame,"iframe");
+},true);
+window.addEventListener("blur",function(){
+ var el=document.activeElement;
+ if(el&&el.tagName==="IFRAME")claim(el,"iframe");
+});
+var ratios=new WeakMap();
+var io=("IntersectionObserver" in window)?new IntersectionObserver(function(entries){
+ entries.forEach(function(entry){
+  ratios.set(entry.target,entry.intersectionRatio);
+  var el=entry.target;
+  if(entry.intersectionRatio<0.2){
+   if(el.tagName==="VIDEO"||el.tagName==="AUDIO")pauseNative(el);
+   else if(el.tagName==="IFRAME")pauseIframe(el);
+   if(current&&current.el===el)current=null;
+  }else if(entry.intersectionRatio>=0.55&&
+      (el.tagName==="VIDEO")&&!el.paused){
+   claim(el,"native");
+  }
+ });
+ /* Among visible autoplaying native videos keep only the most
+    visible one playing (reel scroll). */
+ var playing=[].slice.call(document.querySelectorAll("video"))
+  .filter(function(v){return !v.paused;});
+ if(playing.length>1){
+  playing.sort(function(a,b){return (ratios.get(b)||0)-(ratios.get(a)||0);});
+  claim(playing[0],"native");
+ }
+},{threshold:[0,0.2,0.35,0.55,0.8]}):null;
+function register(){
+ if(!io)return;
+ document.querySelectorAll("video,audio,iframe").forEach(function(el){
+  if(!el.__jsmObserved){el.__jsmObserved=true;io.observe(el);}
+ });
+}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(register,200);})
+ .observe(document.body,{childList:true,subtree:true});
+window.addEventListener("hashchange",pauseAll);
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden)pauseAll();});
+window.addEventListener("pagehide",pauseAll);
+register();
+window.JesusSingleMedia={pauseAll:pauseAll,current:function(){return current;}};
 })();
 </script>
 
