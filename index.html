@@ -7049,12 +7049,17 @@
           return T("founderError");
         }
         function repaintFounder() {
-          if (typeof renderPublished === "function") renderPublished();
-          if (typeof renderBooks === "function") renderBooks();
-          if (typeof renderPortfolios === "function") renderPortfolios();
-          if (typeof renderWall === "function") renderWall();
-          if (typeof renderPrayers === "function") renderPrayers();
-          if (typeof renderChurches === "function") renderChurches();
+          /* Founder repaint can run at init (persisted founder login)
+             before later state vars are assigned; never let one
+             renderer throw and kill the rest of page init
+             (Messages handlers, Feed load). Endel 2026-12-19. */
+          [typeof renderPublished === "function" ? renderPublished : null,
+           typeof renderBooks === "function" ? renderBooks : null,
+           typeof renderPortfolios === "function" ? renderPortfolios : null,
+           typeof renderWall === "function" ? renderWall : null,
+           typeof renderPrayers === "function" ? renderPrayers : null,
+           typeof renderChurches === "function" ? renderChurches : null
+          ].forEach(function (fn) { if (fn) { try { fn(); } catch (e) {} } });
           if (typeof commentPanels !== "undefined") {
             commentPanels.forEach(function (entry) {
               if (entry.panel._renderComments) entry.panel._renderComments();
@@ -7785,6 +7790,7 @@
             if (!container) return;
             container.querySelectorAll("[data-api-post-id]").forEach(function (node) { node.remove(); });
           });
+          if (!Array.isArray(publishedPosts)) publishedPosts = [];
           publishedPosts.slice(0, shownCounts.feed).forEach(function (post) {
             var iso = isoDay(pick(post, ["created_at", "createdAt"], ""));
             if (feedList) insertByDate(feedList, buildPublishedPost(post, "feed"), iso);
