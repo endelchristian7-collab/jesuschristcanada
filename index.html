@@ -14394,8 +14394,8 @@ var L={
   es:"Pide a ChristMind que construya…",pt:"Peça ao ChristMind para construir…"},
  confirm:{en:"Confirm delete",fr:"Confirmer la suppression",es:"Confirmar eliminación",pt:"Confirmar exclusão"},
  thinking:{en:"ChristMind is building…",fr:"ChristMind construit…",es:"ChristMind está construyendo…",pt:"ChristMind está construindo…"},
- chips:{en:["Help","Show stats","Publish this documentary: ","Change accent to blue","Media algorithm every 10 minutes","Run discovery now","Pin latest"],
-  fr:["Aide","Statistiques","Publie ce documentaire : ","Change la couleur en bleu","Algorithme média chaque 10 minutes","Lance la découverte","Épingle le dernier"],
+ chips:{en:["Are people clicking the platform?","How many members?","Top posts","Recent activity","Publish this documentary: ","Run discovery now","Help"],
+  fr:["Les gens cliquent-ils sur la plateforme ?","Combien de membres ?","Publications populaires","Activité récente","Publie ce documentaire : ","Lance la découverte","Aide"],
   es:["Help","Show stats","Change accent to blue"],pt:["Help","Show stats","Change accent to blue"]}};
 function T(k){return L[k][lang()]||L[k].en;}
 
@@ -14689,6 +14689,156 @@ window.JesusChristMind={open:function(){chatOpen=true;renderChat();},applyDesign
   else init();
   window.addEventListener("hashchange",checkHash);
   document.addEventListener("jesus-lang-changed",paint);
+})();
+</script>
+<!-- jesus-analytics: privacy-friendly visitor analytics + Founder
+     Studio analytics panel (Endel, 2026-12-19). Page views send a
+     normalized section hash only; the server stores a salted hash
+     of IP+user-agent, never raw IP/UA, no cookies. Founder panel
+     reads GET /api/founder/analytics. Preserve/re-append after
+     every export/mirror until baked natively. -->
+<style id="jesus-analytics-style">
+.an-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.7rem;margin:.8rem 0}
+.an-card{border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:.9rem}
+.an-card b{display:block;font-size:1.5rem;line-height:1.1}
+.an-card span{color:var(--dim);font-size:.85rem;font-weight:700}
+.an-chart{width:100%;height:180px;display:block}
+.an-list{margin:.4rem 0 1rem;padding-left:1.2rem;line-height:1.7;color:var(--dim)}
+.an-note{color:var(--dim);font-size:.9rem;line-height:1.5}
+</style>
+<script id="jesus-analytics">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";return["en","fr","es","pt"].indexOf(l)>=0?l:"en";}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function isFounder(){return !!(window.JesusFounderStudio&&window.JesusFounderStudio.isFounder());}
+
+/* ---------- Privacy-friendly page-view tracker ---------- */
+var lastPath="",lastAt=0;
+function currentPath(){
+ var h=(location.hash||"#feed").split("?")[0].toLowerCase();
+ if(!/^#[a-z0-9][a-z0-9/_-]*$/.test(h))h="#feed";
+ return h.slice(0,80);
+}
+function track(){
+ var path=currentPath(),now=Date.now();
+ if(path===lastPath&&now-lastAt<30000)return;
+ lastPath=path;lastAt=now;
+ try{
+  fetch(API+"/api/analytics/pageview",{method:"POST",keepalive:true,
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({path:path,referrer:document.referrer||""})}).catch(function(){});
+ }catch(e){}
+}
+window.addEventListener("hashchange",function(){setTimeout(track,150);});
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",track);
+else track();
+
+/* ---------- Founder Studio analytics panel ---------- */
+var L={
+ tab:{en:"📊 Analytics",fr:"📊 Statistiques",es:"📊 Analítica",pt:"📊 Estatísticas"},
+ title:{en:"Visitor analytics",fr:"Statistiques des visiteurs",es:"Analítica de visitantes",pt:"Estatísticas de visitantes"},
+ views24:{en:"Views 24h",fr:"Vues 24 h",es:"Vistas 24 h",pt:"Visualizações 24 h"},
+ uniques24:{en:"Visitors 24h",fr:"Visiteurs 24 h",es:"Visitantes 24 h",pt:"Visitantes 24 h"},
+ views7:{en:"Views 7 days",fr:"Vues 7 jours",es:"Vistas 7 días",pt:"Visualizações 7 dias"},
+ uniques7:{en:"Visitors 7 days",fr:"Visiteurs 7 jours",es:"Visitantes 7 días",pt:"Visitantes 7 dias"},
+ views30:{en:"Views 30 days",fr:"Vues 30 jours",es:"Vistas 30 días",pt:"Visualizações 30 dias"},
+ uniques30:{en:"Visitors 30 days",fr:"Visiteurs 30 jours",es:"Visitantes 30 días",pt:"Visitantes 30 dias"},
+ members:{en:"Members",fr:"Membres",es:"Miembros",pt:"Membros"},
+ inviteClicks:{en:"Invite clicks",fr:"Clics d’invitation",es:"Clics de invitación",pt:"Cliques de convite"},
+ joined:{en:"Joined by invite",fr:"Inscrits par invitation",es:"Unidos por invitación",pt:"Entraram por convite"},
+ posts:{en:"Posts",fr:"Publications",es:"Publicaciones",pt:"Publicações"},
+ chart:{en:"Views per day (30 days)",fr:"Vues par jour (30 jours)",es:"Vistas por día (30 días)",pt:"Visualizações por dia (30 dias)"},
+ topPages:{en:"Top pages",fr:"Pages principales",es:"Páginas principales",pt:"Páginas principais"},
+ growth:{en:"Growth (30 days)",fr:"Croissance (30 jours)",es:"Crecimiento (30 días)",pt:"Crescimento (30 dias)"},
+ newMembers:{en:"new members",fr:"nouveaux membres",es:"nuevos miembros",pt:"novos membros"},
+ newPosts:{en:"new posts",fr:"nouvelles publications",es:"nuevas publicaciones",pt:"novas publicações"},
+ loading:{en:"Loading analytics…",fr:"Chargement…",es:"Cargando…",pt:"Carregando…"},
+ error:{en:"Analytics could not load. It activates after the server update.",fr:"Statistiques indisponibles pour le moment.",es:"Analítica no disponible por ahora.",pt:"Estatísticas indisponíveis por agora."},
+ privacy:{en:"Privacy-friendly: hashed visitors, no cookies, no private data, message contents never counted beyond numbers.",
+  fr:"Respectueux de la vie privée : visiteurs hachés, aucun cookie, aucune donnée privée.",
+  es:"Respetuoso con la privacidad: visitantes con hash, sin cookies ni datos privados.",
+  pt:"Respeita a privacidade: visitantes com hash, sem cookies nem dados privados."}};
+function T(k){return L[k][lang()]||L[k].en;}
+var panelOpen=false;
+function ensureTab(){
+ var section=document.getElementById("founder-studio");if(!section)return;
+ var tabs=section.querySelector(".fs-tabs");if(!tabs)return;
+ var btn=tabs.querySelector("[data-an-tab]");
+ if(!btn){
+  btn=document.createElement("button");btn.type="button";btn.setAttribute("role","tab");
+  btn.setAttribute("data-an-tab","");btn.setAttribute("aria-selected","false");
+  btn.addEventListener("click",function(){panelOpen=true;renderPanel();});
+  tabs.appendChild(btn);
+  tabs.querySelectorAll("[data-fs-tab],[data-cm-tab]").forEach(function(b){
+   b.addEventListener("click",function(){panelOpen=false;btn.setAttribute("aria-selected","false");});});
+ }
+ btn.hidden=!isFounder();
+ btn.textContent=T("tab");
+ if(panelOpen)btn.setAttribute("aria-selected","true");
+}
+function card(value,label){return '<div class="an-card"><b>'+esc(value)+'</b><span>'+esc(label)+'</span></div>';}
+function drawChart(canvas,daily){
+ var ctx=canvas.getContext&&canvas.getContext("2d");if(!ctx)return;
+ var w=canvas.width=canvas.clientWidth*2||720,h=canvas.height=360;
+ ctx.clearRect(0,0,w,h);
+ var days=[],byDay={};
+ (daily||[]).forEach(function(d){byDay[d.day]=d;});
+ for(var i=29;i>=0;i--){
+  var dt=new Date(Date.now()-i*864e5),key=dt.toISOString().slice(0,10);
+  days.push(byDay[key]||{day:key,views:0,uniques:0});
+ }
+ var max=Math.max(1,Math.max.apply(null,days.map(function(d){return d.views;})));
+ var bw=w/30;
+ days.forEach(function(d,i){
+  var bh=(d.views/max)*(h-50);
+  ctx.fillStyle="#9E0A1F";
+  ctx.fillRect(i*bw+3,h-30-bh,Math.max(3,bw-6),bh);
+  var uh=(d.uniques/max)*(h-50);
+  ctx.fillStyle="rgba(60,60,70,.55)";
+  ctx.fillRect(i*bw+3,h-30-uh,Math.max(3,bw-6),4);
+ });
+ ctx.fillStyle=getComputedStyle(document.body).getPropertyValue("--dim")||"#888";
+ ctx.font="22px Arial";ctx.fillText(days[0].day,4,h-6);
+ var last=days[29].day;ctx.fillText(last,w-ctx.measureText(last).width-4,h-6);
+}
+function renderPanel(){
+ var section=document.getElementById("founder-studio");if(!section||!isFounder())return;
+ ensureTab();
+ section.querySelectorAll("[data-fs-tab],[data-cm-tab]").forEach(function(b){b.setAttribute("aria-selected","false");});
+ var body=section.querySelector("#fs-body");if(!body)return;
+ body.innerHTML='<div class="fs-card"><h3>'+esc(T("title"))+'</h3><p class="an-note">'+esc(T("loading"))+'</p></div>';
+ fetch(API+"/api/founder/analytics").then(function(r){
+  if(!r.ok)throw new Error("HTTP "+r.status);return r.json();
+ }).then(function(data){
+  var a=data.analytics,v=a.views||{};
+  var growthUsers=(a.growth.users_daily||[]).reduce(function(s,d){return s+d.count;},0);
+  var growthPosts=(a.growth.posts_daily||[]).reduce(function(s,d){return s+d.count;},0);
+  body.innerHTML='<div class="fs-card"><h3>'+esc(T("title"))+'</h3>'+
+   '<div class="an-cards">'+
+   card(v.today_24h||0,T("views24"))+card(v.unique_24h||0,T("uniques24"))+
+   card(v.last_7d||0,T("views7"))+card(v.unique_7d||0,T("uniques7"))+
+   card(v.last_30d||0,T("views30"))+card(v.unique_30d||0,T("uniques30"))+
+   card(a.users.total,T("members"))+card(a.invites.clicks,T("inviteClicks"))+
+   card(a.invites.registrations,T("joined"))+card(a.posts.total,T("posts"))+
+   '</div><h4>'+esc(T("chart"))+'</h4><canvas class="an-chart" id="an-chart"></canvas>'+
+   '<h4>'+esc(T("topPages"))+'</h4><ol class="an-list">'+
+   ((v.top_pages||[]).map(function(p){return "<li>"+esc(p.path)+" — "+p.views+" ("+p.uniques+")</li>";}).join("")||"<li>—</li>")+
+   '</ol><h4>'+esc(T("growth"))+'</h4><p class="an-note">+'+growthUsers+" "+esc(T("newMembers"))+" · +"+growthPosts+" "+esc(T("newPosts"))+'</p>'+
+   '<p class="an-note">'+esc(T("privacy"))+'</p></div>';
+  drawChart(body.querySelector("#an-chart"),v.daily);
+ }).catch(function(){
+  body.innerHTML='<div class="fs-card"><h3>'+esc(T("title"))+'</h3><p class="an-note">'+esc(T("error"))+'</p></div>';
+ });
+}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(ensureTab,250);})
+ .observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",function(){setTimeout(ensureTab,60);});
+window.addEventListener("hashchange",function(){setTimeout(ensureTab,60);});
+ensureTab();
+window.JesusAnalytics={track:track,open:function(){panelOpen=true;renderPanel();}};
 })();
 </script>
 </body>
