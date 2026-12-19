@@ -266,7 +266,7 @@ function createApp(db, options = {}) {
 
   // Publishing/portfolio forms may carry one small picture upload (capped in
   // cleanImageData); every other endpoint keeps the tight 32 KB limit.
-  app.use(['/api/posts', '/api/portfolios', '/api/founder'], express.json({ limit: '700kb' }));
+  app.use(['/api/posts', '/api/portfolios', '/api/founder', '/api/media'], express.json({ limit: '700kb' }));
   // Saved school/reading state rides on PATCH /api/auth/me.
   app.use('/api/auth', express.json({ limit: '64kb' }));
   app.use(express.json({ limit: '32kb' }));
@@ -313,6 +313,10 @@ function createApp(db, options = {}) {
     windowMs: 60 * 1000,
     max: 120,
     message: 'Too many requests. Please try again later.',
+  });
+  const mediaSubmitLimit = rateLimit({
+    windowMs: 10 * 60 * 1000, max: 30,
+    message: 'Too many media submissions. Please wait a few minutes and try again.',
   });
   const inviteClickLimit = rateLimit({
     windowMs: 60 * 1000,
@@ -2200,7 +2204,8 @@ function createApp(db, options = {}) {
     ]);
     res.json({
       ok: true, founder: true,
-      counts: { posts: posts.length, churches: churches.length, portfolios: portfolios.length },
+      counts: { posts: posts.length, churches: churches.length, portfolios: portfolios.length,
+        pending_media_submissions: await db.countPendingMediaSubmissions() },
       posts, churches, portfolios, settings,
       categories: discovery.LIBRARY_CATEGORIES,
     });
@@ -2255,6 +2260,329 @@ function createApp(db, options = {}) {
     });
     res.status(201).json({ ok: true, post });
   }));
+
+  // ---- User Media submissions + auto-approval / moderation ----
+  // Endel, 2026-12-19: users help build the Christian Media
+  // library. Clear Christian media auto-publishes; anything
+  // difficult/uncertain waits for Endel in Founder Studio /
+  // ChristMind. Clearly blocked content is refused by the
+  // standing content rule and never enters the queue as pending.
+  const MEDIA_SUBMIT_CATEGORIES = [
+    'faith','encouragement','prophetic','worship','music','videos',
+    'movies','documentaries','podcast','books'];
+  const TRUSTED_MEDIA_HOSTS = [
+    'gutenberg.org','ccel.org','archive.org','openlibrary.org',
+    'bible.com','youversion.com','biblegateway.com','blueletterbible.org'];
+  function mediaHost(url) {
+    try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); }
+    catch { return ''; }
+  }
+  function categoryFitsPlatform(category, platform, host) {
+    if (platform === 'spotify' || platform === 'amazon-music') {
+      return ['music','worship','podcast','faith','encouragement'].includes(category);
+    }
+    if (['youtube','instagram','facebook','tiktok','vimeo'].includes(platform)) {
+      return category !== 'books';
+    }
+    if (category === 'books') return TRUSTED_MEDIA_HOSTS.some((h) => host === h || host.endsWith('.' + h));
+    return false;
+  }
+  async function publishMediaSubmission(submission) {
+    if (submission.post_id) {
+      const existing = await db.getResource('posts', submission.post_id);
+      if (existing) return existing;
+    }
+    const duplicate = await db.findPostByMediaUrl(submission.media_url);
+    if (duplicate) return duplicate;
+    return db.createPost({
+      author_name: submission.author_name,
+      user_id: submission.user_id || null,
+      title: submission.title || null,
+      kind: 'post',
+      text: submission.text || submission.title || null,
+      image_url: submission.image_url || null,
+      image_data: null,
+      media_url: submission.media_url,
+      media_platform: submission.media_platform,
+      source: 'user-media',
+      source_id: submission.id || null,
+      category: discovery.normalizeStoredCategory(submission.category) ||
+        discovery.classifyCategory({
+          title: `${submission.title || ''} ${submission.text || ''}`,
+          platform: submission.media_platform }),
+      pinned: false, featured: false,
+      destinations: ['feed','community','media'],
+    });
+  }
+  async function checkMediaSubmission(input) {
+    const checks = [];
+    const reasons = [];
+    let score = 0;
+    const titleText = `${input.title || ''} ${input.text || ''}`.trim();
+    const blocked = discovery.isBlockedContent({
+      title: `${titleText} ${input.media_url || ''} ${input.image_url || ''}`,
+      author_name: input.author_name,
+    });
+    checks.push({ key: 'content_rule', ok: !blocked,
+      label: blocked ? 'Blocked by content rule' : 'Content rule clear' });
+    if (blocked) {
+      return { status: 'rejected', decision: 'auto', score: -100, checks,
+        reason: 'Blocked by the content rule: no violent, political, sexual or explicit content.' };
+    }
+    const duplicatePost = await db.findPostByMediaUrl(input.media_url);
+    const duplicateSubmission = duplicatePost ? null :
+      await db.findMediaSubmissionByUrl(input.media_url);
+    const duplicate = duplicatePost || duplicateSubmission;
+    checks.push({ key: 'dedupe', ok: !duplicate,
+      label: duplicate ? 'Already on JESUS / already submitted' : 'Not a duplicate' });
+    if (duplicate) {
+      return { status: 'rejected', decision: 'auto', score: -50, checks,
+        duplicate_post_id: duplicatePost ? duplicatePost.id : duplicateSubmission.post_id,
+        duplicate_submission_id: duplicateSubmission ? duplicateSubmission.id : null,
+        reason: 'This media is already on JESUS or already submitted.' };
+    }
+    const link = discovery.detectSocialLink(input.media_url);
+    const host = mediaHost(input.media_url);
+    const trustedHost = TRUSTED_MEDIA_HOSTS.some((h) => host === h || host.endsWith('.' + h));
+    let platform = input.media_platform;
+    let validation = null;
+    let enrichedTitle = null;
+    let enrichedAuthor = null;
+    let thumbnail = null;
+    if (link) {
+      platform = link.platform;
+      validation = await discovery.validateSocialLink(link, {
+        fetchImpl: options.fetchImpl || fetch });
+      enrichedTitle = validation.title || null;
+      enrichedAuthor = validation.author_name || null;
+      thumbnail = validation.thumbnail || null;
+      if (validation.ok) { score += validation.validation === 'oembed' ? 35 : 25; }
+      else reasons.push('The platform could not validate this link yet.');
+      checks.push({ key: 'valid_media', ok: Boolean(validation.ok),
+        label: validation.ok
+          ? `Valid ${platform} media (${validation.validation})`
+          : `Could not validate ${platform} link` });
+    } else if (trustedHost || platform === 'vimeo') {
+      score += 25;
+      checks.push({ key: 'valid_media', ok: true,
+        label: trustedHost ? 'Trusted media/book source' : 'Valid video link' });
+    } else {
+      reasons.push('This is not a recognized media platform link.');
+      checks.push({ key: 'valid_media', ok: false, label: 'Unrecognized media link' });
+    }
+    const signalText = `${titleText} ${enrichedTitle || ''}`;
+    const christian = discovery.hasPositiveChristianSignal({
+      title: signalText, author_name: enrichedAuthor || '' });
+    checks.push({ key: 'christian_signal', ok: christian,
+      label: christian ? 'Christian signal found' : 'Christian signal not clear' });
+    if (christian) score += 40;
+    else reasons.push('The Christian signal is not clear from the title/text.');
+    const fits = categoryFitsPlatform(input.category, platform, host);
+    checks.push({ key: 'category_fit', ok: fits,
+      label: fits ? 'Category fits the media' : 'Category may not fit this link' });
+    if (fits) score += 15;
+    else reasons.push('The chosen category may not fit this link.');
+    if (input.title && input.title.trim().length >= 8) score += 5;
+    else reasons.push('The title is very short.');
+    const approvedBefore = input.user_id
+      ? await db.countApprovedMediaSubmissions(input.user_id) : 0;
+    const trustedUser = Boolean(input.founder) || approvedBefore >= 2;
+    checks.push({ key: 'trusted_user', ok: trustedUser,
+      label: input.founder ? 'Founder submission'
+        : trustedUser ? `Trusted member (${approvedBefore} approved before)`
+        : 'New contributor' });
+    if (trustedUser) score += 20;
+    const clear = christian && fits && score >= 70 &&
+      checks.find((c) => c.key === 'valid_media').ok;
+    const trustedClear = trustedUser && (input.founder || christian) && fits && score >= 55 &&
+      checks.find((c) => c.key === 'valid_media').ok;
+    if (clear || trustedClear) {
+      return { status: 'auto_approved', decision: 'auto', score, checks,
+        platform, enrichedTitle, enrichedAuthor, thumbnail,
+        reason: 'Auto-approved: valid media, Christian signal and category are clear.' };
+    }
+    return { status: 'pending', decision: 'founder_review', score, checks,
+      platform, enrichedTitle, enrichedAuthor, thumbnail,
+      reason: reasons.join(' ') || 'Needs founder review.' };
+  }
+  function publicMediaSubmission(submission) {
+    if (!submission) return null;
+    return { ...submission };
+  }
+  app.post('/api/media/submissions', mediaSubmitLimit, honeypot(), wrap(async (req, res) => {
+    const body = req.body || {};
+    const categoryRaw = cleanText(body.category).toLowerCase();
+    if (!MEDIA_SUBMIT_CATEGORIES.includes(categoryRaw)) {
+      return res.status(400).json({
+        error: `category must be one of: ${MEDIA_SUBMIT_CATEGORIES.join(', ')}.` });
+    }
+    const title = optionalText(body.title, 200);
+    const text = optionalText(body.text || body.description, 2000);
+    if (!title && !text) {
+      return res.status(400).json({ error: 'Add a title or a short description.' });
+    }
+    const mediaUrl = cleanUrl(body.media_url || body.url || body.link);
+    if (!mediaUrl) {
+      return res.status(400).json({ error: 'media_url must be a valid http(s) media link.' });
+    }
+    const imageUrl = cleanUrl(body.image_url);
+    if (imageUrl === undefined) {
+      return res.status(400).json({ error: 'image_url must be a valid http(s) URL.' });
+    }
+    const authorName = req.user
+      ? req.user.display_name
+      : optionalText(body.author_name || body.name, 60);
+    if (!authorName) {
+      return res.status(400).json({ error: 'Log in, or add your name, to submit media.' });
+    }
+    if (await guestNameBlocked(req, res, authorName)) return;
+    const input = {
+      user_id: req.user ? req.user.id : null,
+      author_name: authorName,
+      title, text, category: categoryRaw,
+      media_url: mediaUrl,
+      media_platform: mediaHost(mediaUrl).includes('vimeo.com')
+        ? 'vimeo' : detectMediaPlatform(mediaUrl),
+      image_url: imageUrl,
+      founder: auth.isFounderUser(req.user),
+    };
+    const check = await checkMediaSubmission(input);
+    if (check.enrichedTitle && !input.title) input.title = optionalText(check.enrichedTitle, 200);
+    if (!input.image_url && check.thumbnail) input.image_url = cleanUrl(check.thumbnail) || null;
+    if (check.platform) input.media_platform = check.platform;
+    let submission = await db.createMediaSubmission({
+      ...input, status: check.status, decision: check.decision,
+      reason: check.reason, checks: check.checks, score: check.score,
+      post_id: check.duplicate_post_id || null,
+      reviewed_by: check.status === 'pending' ? null : (req.user ? req.user.id : null),
+      reviewed_at: check.status === 'pending' ? null : new Date().toISOString(),
+    });
+    let post = null;
+    if (check.status === 'auto_approved') {
+      post = await publishMediaSubmission(submission);
+      submission = await db.updateMediaSubmission(submission.id, { post_id: post.id });
+    }
+    const pendingCount = check.status === 'pending'
+      ? await db.countPendingMediaSubmissions() : null;
+    res.status(check.status === 'rejected' ? 422 : 201).json({
+      ok: check.status !== 'rejected',
+      status: check.status,
+      auto_approved: check.status === 'auto_approved',
+      needs_founder_review: check.status === 'pending',
+      message: check.status === 'auto_approved'
+        ? 'Auto-approved and published in Christian Media. Thank you for building the library!'
+        : check.status === 'pending'
+          ? 'Sent to Endel for review. If approved, it will appear in Christian Media.'
+          : check.reason,
+      submission: publicMediaSubmission(submission),
+      post, pending_count: pendingCount,
+    });
+  }));
+  app.get('/api/media/submissions/mine', wrap(async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json({ ok: true,
+      submissions: await db.listMediaSubmissions({ userId: req.user.id, limit: 100 }) });
+  }));
+  app.get('/api/founder/moderation', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    const statusRaw = cleanText(req.query.status || 'pending').toLowerCase();
+    const status = statusRaw === 'all' ? null : statusRaw;
+    if (status && !['pending','approved','auto_approved','rejected'].includes(status)) {
+      return res.status(400).json({ error: 'status must be pending, approved, auto_approved, rejected or all.' });
+    }
+    const submissions = await db.listMediaSubmissions({ status, limit: 200 });
+    res.json({ ok: true, submissions,
+      pending_count: await db.countPendingMediaSubmissions() });
+  }));
+  async function reviewMediaSubmission(req, res, action) {
+    if (!requireFounderSession(req, res)) return;
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid submission id.' });
+    const current = await db.getMediaSubmission(id);
+    if (!current) return res.status(404).json({ error: 'Submission not found.' });
+    const body = req.body || {};
+    const fields = {};
+    if ('title' in body) fields.title = optionalText(body.title, 200);
+    if ('text' in body || 'description' in body) {
+      fields.text = optionalText(body.text || body.description, 2000);
+    }
+    if ('category' in body) {
+      const category = cleanText(body.category).toLowerCase();
+      if (!MEDIA_SUBMIT_CATEGORIES.includes(category)) {
+        return res.status(400).json({ error: 'Invalid category.' });
+      }
+      fields.category = category;
+    }
+    if ('media_url' in body || 'url' in body) {
+      const mediaUrl = cleanUrl(body.media_url || body.url);
+      if (!mediaUrl) return res.status(400).json({ error: 'media_url must be a valid http(s) URL.' });
+      fields.media_url = mediaUrl;
+      fields.media_platform = mediaHost(mediaUrl).includes('vimeo.com')
+        ? 'vimeo' : detectMediaPlatform(mediaUrl);
+    }
+    if ('image_url' in body) {
+      const imageUrl = cleanUrl(body.image_url);
+      if (imageUrl === undefined) return res.status(400).json({ error: 'image_url must be a valid http(s) URL.' });
+      fields.image_url = imageUrl;
+    }
+    const nextAction = action || cleanText(body.action || body.status).toLowerCase();
+    if (nextAction && !['approve','approved','reject','rejected','pending','edit'].includes(nextAction)) {
+      return res.status(400).json({ error: 'action must be approve, reject, pending or edit.' });
+    }
+    const merged = { ...current, ...fields };
+    if (founderContentBlocked(merged.title, merged.text, merged.media_url, merged.image_url)) {
+      return res.status(422).json({
+        error: 'This content does not fit the platform content rule and cannot be approved.' });
+    }
+    if (nextAction === 'approve' || nextAction === 'approved') {
+      let submission = await db.updateMediaSubmission(id, {
+        ...fields, status: 'approved', decision: 'founder',
+        reason: optionalText(body.reason, 500) || 'Approved by Endel.',
+        reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
+      });
+      const post = await publishMediaSubmission(submission);
+      submission = await db.updateMediaSubmission(id, { post_id: post.id });
+      return res.json({ ok: true, submission: publicMediaSubmission(submission), post,
+        pending_count: await db.countPendingMediaSubmissions() });
+    }
+    if (nextAction === 'reject' || nextAction === 'rejected') {
+      const submission = await db.updateMediaSubmission(id, {
+        ...fields, status: 'rejected', decision: 'founder',
+        reason: optionalText(body.reason, 500) || 'Not approved by Endel.',
+        reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
+      });
+      return res.json({ ok: true, submission: publicMediaSubmission(submission),
+        pending_count: await db.countPendingMediaSubmissions() });
+    }
+    const submission = await db.updateMediaSubmission(id, {
+      ...fields,
+      ...(nextAction === 'pending'
+        ? { status: 'pending', decision: 'founder_review', reviewed_by: null, reviewed_at: null }
+        : {}),
+    });
+    // If an already-published submission was edited, keep its post in sync.
+    if (submission.post_id && Object.keys(fields).length) {
+      const postFields = {};
+      if ('title' in fields) postFields.title = fields.title;
+      if ('text' in fields) postFields.text = fields.text;
+      if ('category' in fields) {
+        postFields.category = discovery.normalizeStoredCategory(fields.category) || fields.category;
+      }
+      if ('media_url' in fields) {
+        postFields.media_url = fields.media_url;
+        postFields.media_platform = fields.media_platform;
+      }
+      if ('image_url' in fields) postFields.image_url = fields.image_url;
+      if (Object.keys(postFields).length) {
+        await db.updateResource('posts', submission.post_id, postFields).catch(() => {});
+      }
+    }
+    return res.json({ ok: true, submission: publicMediaSubmission(submission),
+      pending_count: await db.countPendingMediaSubmissions() });
+  }
+  app.patch('/api/founder/moderation/:id', wrap((req, res) => reviewMediaSubmission(req, res, null)));
+  app.post('/api/founder/moderation/:id/approve', wrap((req, res) => reviewMediaSubmission(req, res, 'approve')));
+  app.post('/api/founder/moderation/:id/reject', wrap((req, res) => reviewMediaSubmission(req, res, 'reject')));
 
   // ---- Founder taste learning + linked socials (2026-12-19) ----
   async function founderTasteProfile() {
@@ -2743,7 +3071,7 @@ function createApp(db, options = {}) {
 
     // Help / explain platform
     if (/\b(help|aide|what can you do|que peux|explain|explique|commands|commandes)\b/.test(t)) {
-      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; answer with real analytics; show/reset/boost what the algorithm learned from your Likes/comments; show/sync your linked YouTube/Instagram/TikTok/Facebook/Spotify/Amazon Music and turn auto-share on/off. Example: "Publish this documentary: https://youtube.com/…"',
+      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; answer with real analytics; review user Media submissions waiting for you ("moderation queue", "approve submission #id"); show/reset/boost what the algorithm learned from your Likes/comments; show/sync your linked YouTube/Instagram/TikTok/Facebook/Spotify/Amazon Music and turn auto-share on/off. Example: "Publish this documentary: https://youtube.com/…"',
         'Je suis ChristMind, ton constructeur dans le Studio du Fondateur. Je peux : publier un lien/texte (post, reel, documentaire, film, podcast, musique, blog, verset, annonce) ; épingler/mettre à la une/modifier/supprimer ; changer bienvenue, à propos, annonce et titres ; changer le design (couleur rouge/bleu/violet/vert, sombre/clair, taille des icônes, densité) ; régler l’algorithme (cadence Fil/Médias, catégories, Spotify, ajouter une source YouTube, lancer la découverte) ; ajouter une église ; statistiques et invitations ; montrer/réinitialiser ce que l’algorithme a appris de tes J’aime/commentaires ; montrer/synchroniser tes réseaux liés.', 'help');
     }
     // Greeting / thanks — direct, warm, then useful next steps.
@@ -2754,6 +3082,57 @@ function createApp(db, options = {}) {
     if (/\b(thank|thanks|merci)\b/.test(t) && t.length < 60) {
       return say('You are welcome, Endel. Thank God. What shall we build next?',
         'Avec plaisir, Endel. Merci à Dieu. Que construisons-nous ensuite ?', 'chat');
+    }
+
+    // Media moderation queue (Endel, 2026-12-19): uncertain user
+    // submissions wait for him; ChristMind lists/approves/rejects.
+    if (/(moderation|pending submissions|submissions to review|review queue|media queue|soumissions en attente|file de moderation|a approuver)/.test(t) ||
+        /(approve|reject|approuve|rejette).*(submission|soumission|media)/.test(t)) {
+      const pending = await db.listMediaSubmissions({ status: 'pending', limit: 50 });
+      const idHit = t.match(/#(\d+)\b/) || t.match(/\bid\s*(\d+)\b/);
+      const target = idHit
+        ? await db.getMediaSubmission(Number(idHit[1]))
+        : pending[0];
+      if (/(approve|approuve)/.test(t)) {
+        if (!target) return say('No media submission is waiting for your review.',
+          'Aucune soumission média en attente de ta révision.', 'moderation_empty');
+        if (founderContentBlocked(target.title, target.text, target.media_url, target.image_url)) {
+          return say('I cannot approve that: it breaks the content rule (no violent, political, sexual or explicit content).',
+            'Je ne peux pas approuver cela : cela brise la règle de contenu.', 'moderation_blocked');
+        }
+        let submission = await db.updateMediaSubmission(target.id, {
+          status: 'approved', decision: 'founder', reason: 'Approved by Endel via ChristMind.',
+          reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
+        });
+        const post = await publishMediaSubmission(submission);
+        submission = await db.updateMediaSubmission(target.id, { post_id: post.id });
+        const left = await db.countPendingMediaSubmissions();
+        return say(`Approved and published in Christian Media: "${submission.title || submission.media_url}" by ${submission.author_name}. ${left} still waiting for your review.`,
+          `Approuvé et publié dans les Médias chrétiens : « ${submission.title || submission.media_url} » par ${submission.author_name}. ${left} encore en attente.`,
+          'moderation_approve', { submission, post, pending_count: left });
+      }
+      if (/(reject|rejette|refuse)/.test(t)) {
+        if (!target) return say('No media submission is waiting for your review.',
+          'Aucune soumission média en attente de ta révision.', 'moderation_empty');
+        const submission = await db.updateMediaSubmission(target.id, {
+          status: 'rejected', decision: 'founder', reason: 'Not approved by Endel via ChristMind.',
+          reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
+        });
+        const left = await db.countPendingMediaSubmissions();
+        return say(`Rejected: "${submission.title || submission.media_url}". It will not appear on JESUS. ${left} still waiting.`,
+          `Rejeté : « ${submission.title || submission.media_url} ». ${left} encore en attente.`,
+          'moderation_reject', { submission, pending_count: left });
+      }
+      if (!pending.length) {
+        return say('Your moderation queue is empty. Clear Christian media is auto-approved; only difficult submissions come to you.',
+          'Ta file de modération est vide. Les médias chrétiens clairs sont approuvés automatiquement ; seuls les cas difficiles viennent à toi.',
+          'moderation', { pending_count: 0, submissions: [] });
+      }
+      const lines = pending.slice(0, 10).map((x) =>
+        `#${x.id} "${x.title || x.media_url}" (${x.category}, ${x.media_platform || 'link'}) by ${x.author_name} — ${x.reason || 'needs review'} — ${x.media_url}`);
+      return say(`${pending.length} media submission(s) waiting for your review, Endel:\n${lines.join('\n')}\nSay "approve submission #${pending[0].id}" or "reject submission #${pending[0].id}", or open Studio → Moderation to edit first.`,
+        `${pending.length} soumission(s) média en attente de ta révision, Endel :\n${lines.join('\n')}\nDis « approuve la soumission #${pending[0].id} » ou ouvre Studio → Modération.`,
+        'moderation', { pending_count: pending.length, submissions: pending });
     }
 
     // Founder taste + linked socials (Endel, 2026-12-19).

@@ -78,6 +78,9 @@ async function main() {
       if (u.includes('duckduckgo.com/ac')) return json(['cook', ['cooking recipes', 'cooking war videos']]);
       if (u.includes('openlibrary.org')) return json({ docs: [{ title: 'The Joy of Cooking', author_name: ['Irma Rombauer'], first_publish_year: 1931, key: '/works/OL1W', cover_i: 123 }] });
       if (u.includes('bible-api.com')) return json({ reference: 'John 3:16', text: 'For God so loved the world...' });
+      if (u.includes('youtube.com/oembed')) return json({ title: 'Worship Jesus Healing Prayer', author_name: 'Test Worship', thumbnail_url: 'https://i.ytimg.com/vi/test/hqdefault.jpg' });
+      if (u.includes('open.spotify.com/oembed')) return json({ title: 'Praise Jesus Worship Song', thumbnail_url: 'https://i.scdn.co/image/test' });
+      if (u.includes('tiktok.com/oembed')) return json({ title: 'Jesus encouragement', author_name: 'Test', thumbnail_url: 'https://example.com/t.jpg' });
       return { ok: true, text: async () => assistantRss };
     },
   });
@@ -1434,6 +1437,98 @@ async function main() {
     check('christmind social auto-share toggle', r.status === 200 && r.json.action === 'social_auto' && r.json.data.account.auto_share === true);
     r = await call('POST', '/api/founder/christmind', { message: 'Sync my Facebook' }, authH(founderToken));
     check('christmind facebook sync honest setup', r.status === 200 && r.json.action === 'social_sync' && /needs setup/.test(r.json.reply), r.json.reply);
+
+    console.log('User Media submissions + moderation');
+    r = await call('POST', '/api/media/submissions', {
+      title: 'Worship Jesus Healing Prayer', text: 'Praise and worship, prayer and hope in Jesus',
+      category: 'worship', media_url: 'https://www.youtube.com/watch?v=userMedia01',
+    }, authH(aliceToken));
+    check('clear Christian media auto-approved + published',
+      r.status === 201 && r.json.status === 'auto_approved' && r.json.auto_approved === true &&
+      r.json.post && r.json.post.source === 'user-media' && r.json.post.category === 'worship',
+      JSON.stringify(r.json));
+    const autoPostId = r.json.post.id;
+    r = await call('GET', '/api/posts?media=1&category=worship');
+    check('auto-approved media visible in Media library API',
+      r.status === 200 && (r.json.posts || []).some((x) => x.id === autoPostId));
+    r = await call('POST', '/api/media/submissions', {
+      title: 'Worship Jesus Healing Prayer', category: 'worship',
+      media_url: 'https://www.youtube.com/watch?v=userMedia01',
+    }, authH(aliceToken));
+    check('duplicate media submission rejected by dedupe',
+      r.status === 422 && r.json.status === 'rejected' && /already/.test(r.json.message),
+      JSON.stringify(r.json));
+    r = await call('POST', '/api/media/submissions', {
+      title: 'Interesting video', text: 'Watch this', category: 'videos',
+      media_url: 'https://www.instagram.com/reel/UncertainVid1/',
+    }, authH(aliceToken));
+    check('uncertain media goes to founder queue, not published',
+      r.status === 201 && r.json.status === 'pending' && r.json.needs_founder_review === true &&
+      !r.json.post && r.json.pending_count >= 1,
+      JSON.stringify(r.json));
+    const pendingId = r.json.submission.id;
+    r = await call('GET', '/api/media/submissions/mine', undefined, authH(aliceToken));
+    check('user sees own submissions + statuses',
+      r.status === 200 && r.json.submissions.some((x) => x.id === pendingId && x.status === 'pending') &&
+      r.json.submissions.some((x) => x.status === 'auto_approved'));
+    r = await call('GET', '/api/founder/moderation');
+    check('moderation guest -> 401', r.status === 401);
+    r = await call('GET', '/api/founder/moderation', undefined, authH(aliceToken));
+    check('moderation non-founder -> 403', r.status === 403);
+    r = await call('GET', '/api/founder/moderation?status=pending', undefined, authH(founderToken));
+    check('founder moderation queue lists uncertain submission with checks',
+      r.status === 200 && r.json.pending_count >= 1 &&
+      r.json.submissions.some((x) => x.id === pendingId && Array.isArray(x.checks)),
+      JSON.stringify(r.json));
+    r = await call('POST', '/api/founder/christmind',
+      { message: 'Show my moderation queue' }, authH(founderToken));
+    check('christmind notifies founder of pending submissions',
+      r.status === 200 && r.json.action === 'moderation' && /waiting for your review/.test(r.json.reply),
+      r.json.reply);
+    r = await call('PATCH', `/api/founder/moderation/${pendingId}`, {
+      action: 'edit', title: 'Jesus Encouragement Video',
+      text: 'Encouragement, hope and faith in Jesus', category: 'encouragement',
+    }, authH(founderToken));
+    check('founder can edit pending submission before deciding',
+      r.status === 200 && r.json.submission.title === 'Jesus Encouragement Video' &&
+      r.json.submission.status === 'pending', JSON.stringify(r.json));
+    r = await call('POST', `/api/founder/moderation/${pendingId}/approve`, {}, authH(founderToken));
+    check('founder approve publishes pending media for everyone',
+      r.status === 200 && r.json.submission.status === 'approved' &&
+      r.json.post && r.json.post.source === 'user-media' &&
+      r.json.post.title === 'Jesus Encouragement Video',
+      JSON.stringify(r.json));
+    r = await call('POST', '/api/media/submissions', {
+      title: 'Another uncertain clip', category: 'videos',
+      media_url: 'https://www.instagram.com/reel/Uncertain123/',
+    }, authH(aliceToken));
+    const rejectId = r.json.submission.id;
+    check('second uncertain submission pending', r.json.status === 'pending');
+    r = await call('POST', '/api/founder/christmind',
+      { message: `reject submission #${rejectId}` }, authH(founderToken));
+    check('christmind reject submission', r.status === 200 && r.json.action === 'moderation_reject');
+    r = await call('POST', '/api/media/submissions', {
+      title: 'War violence explicit special', category: 'videos',
+      media_url: 'https://www.youtube.com/watch?v=blockedMedia1',
+    }, authH(aliceToken));
+    check('blocked media auto-rejected, never pending',
+      r.status === 422 && r.json.status === 'rejected' && !r.json.needs_founder_review,
+      JSON.stringify(r.json));
+    r = await call('POST', '/api/media/submissions', {
+      title: 'Praise Jesus Worship Song', category: 'music',
+      media_url: 'https://open.spotify.com/track/abcdefghijklmnopqrstuv',
+    }, authH(aliceToken));
+    check('spotify Christian song auto-approved (trusted after approvals)',
+      r.status === 201 && r.json.status === 'auto_approved' && r.json.post.media_platform === 'spotify',
+      JSON.stringify(r.json));
+    r = await call('POST', '/api/media/submissions', {
+      name: 'Guest Marie', title: 'Bible faith teaching', category: 'faith',
+      media_url: 'https://example.com/random-video',
+    });
+    check('guest generic link goes to founder review',
+      r.status === 201 && r.json.status === 'pending', JSON.stringify(r.json));
+    const guestPendingId = r.json.submission.id;
+    await call('POST', `/api/founder/moderation/${guestPendingId}/reject`, {}, authH(founderToken));
 
     // restore defaults for later checks / clean state
     await call('PUT', '/api/founder/settings',

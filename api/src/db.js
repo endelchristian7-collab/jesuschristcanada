@@ -336,6 +336,18 @@ const DDL = {
        chapter INTEGER NOT NULL, verse INTEGER, version TEXT, verse_text TEXT,
        color TEXT, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
        UNIQUE (user_id, book, chapter, verse, version))`,
+    // User Media submissions + moderation (Endel, 2026-12-19):
+    // auto-approved clear Christian media publishes immediately;
+    // uncertain items wait here for founder approve/reject/edit.
+    `CREATE TABLE IF NOT EXISTS media_submissions (
+       id SERIAL PRIMARY KEY,
+       user_id INTEGER, author_name TEXT, title TEXT, text TEXT,
+       category TEXT, media_url TEXT, media_platform TEXT, image_url TEXT,
+       status TEXT NOT NULL DEFAULT 'pending',
+       decision TEXT, reason TEXT, checks TEXT, score INTEGER,
+       post_id INTEGER, reviewed_by INTEGER, reviewed_at TEXT,
+       created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+     )`,
   ],
   sqlite: [
     `CREATE TABLE IF NOT EXISTS community_posts (
@@ -568,8 +580,29 @@ const DDL = {
        chapter INTEGER NOT NULL, verse INTEGER, version TEXT, verse_text TEXT,
        color TEXT, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
        UNIQUE (user_id, book, chapter, verse, version))`,
+    // User Media submissions + moderation (Endel, 2026-12-19):
+    // auto-approved clear Christian media publishes immediately;
+    // uncertain items wait here for founder approve/reject/edit.
+    `CREATE TABLE IF NOT EXISTS media_submissions (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       user_id INTEGER, author_name TEXT, title TEXT, text TEXT,
+       category TEXT, media_url TEXT, media_platform TEXT, image_url TEXT,
+       status TEXT NOT NULL DEFAULT 'pending',
+       decision TEXT, reason TEXT, checks TEXT, score INTEGER,
+       post_id INTEGER, reviewed_by INTEGER, reviewed_at TEXT,
+       created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+     )`,
   ],
 };
+
+function decorateMediaSubmission(row) {
+  if (!row) return null;
+  let checks = row.checks;
+  if (typeof checks === 'string') {
+    try { checks = JSON.parse(checks); } catch { checks = null; }
+  }
+  return { ...row, checks, score: row.score == null ? null : Number(row.score) };
+}
 
 function buildAdapter(kind, query, runDdl) {
   return {
@@ -618,6 +651,9 @@ function buildAdapter(kind, query, runDdl) {
         `CREATE INDEX IF NOT EXISTS idx_user_reactions_user_id ON user_reactions (user_id)`,
         `CREATE INDEX IF NOT EXISTS idx_invites_inviter_user_id ON invites (inviter_user_id)`,
         `CREATE INDEX IF NOT EXISTS idx_founder_social_platform ON founder_social_accounts (platform)`,
+        `CREATE INDEX IF NOT EXISTS idx_media_submissions_status ON media_submissions (status, id)`,
+        `CREATE INDEX IF NOT EXISTS idx_media_submissions_user ON media_submissions (user_id, id)`,
+        `CREATE INDEX IF NOT EXISTS idx_media_submissions_url ON media_submissions (media_url)`,
         // One participant row per account per conversation (guest
         // rows have user_id NULL and are exempt).
         `CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_conversation_user
@@ -2056,6 +2092,79 @@ function buildAdapter(kind, query, runDdl) {
       if (!rows.length) return false;
       await query(`DELETE FROM bible_notes WHERE id=? AND user_id=?`,[id,userId]);
       return true;
+    },
+
+    // ---- User Media submissions / moderation queue ----
+    async createMediaSubmission(m) {
+      const now = nowIso();
+      const rows = await query(
+        `INSERT INTO media_submissions
+           (user_id, author_name, title, text, category, media_url, media_platform,
+            image_url, status, decision, reason, checks, score, post_id,
+            reviewed_by, reviewed_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id`,
+        [m.user_id || null, m.author_name || null, m.title || null, m.text || null,
+         m.category || null, m.media_url || null, m.media_platform || null,
+         m.image_url || null, m.status || 'pending', m.decision || null,
+         m.reason || null, m.checks ? JSON.stringify(m.checks) : null,
+         m.score == null ? null : Number(m.score), m.post_id || null,
+         m.reviewed_by || null, m.reviewed_at || null, now, now]
+      );
+      return this.getMediaSubmission(rows[0].id);
+    },
+    async getMediaSubmission(id) {
+      const rows = await query(`SELECT * FROM media_submissions WHERE id = ?`, [id]);
+      return rows[0] ? decorateMediaSubmission(rows[0]) : null;
+    },
+    async listMediaSubmissions({ status = null, userId = null, limit = 200 } = {}) {
+      const conditions = []; const params = [];
+      if (status) { conditions.push('status = ?'); params.push(status); }
+      if (userId) { conditions.push('user_id = ?'); params.push(userId); }
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      const rows = await query(
+        `SELECT * FROM media_submissions ${where} ORDER BY id DESC LIMIT ?`,
+        [...params, limit]);
+      return rows.map(decorateMediaSubmission);
+    },
+    async findMediaSubmissionByUrl(mediaUrl) {
+      if (!mediaUrl) return null;
+      const rows = await query(
+        `SELECT * FROM media_submissions WHERE media_url = ?
+           AND status IN ('pending','approved','auto_approved')
+         ORDER BY id DESC LIMIT 1`, [mediaUrl]);
+      return rows[0] ? decorateMediaSubmission(rows[0]) : null;
+    },
+    async findPostByMediaUrl(mediaUrl) {
+      if (!mediaUrl) return null;
+      const rows = await query(
+        `SELECT id, author_name, user_id, title, kind, text, image_url, media_url,
+                media_platform, source, category, created_at
+           FROM posts WHERE media_url = ? ORDER BY id DESC LIMIT 1`, [mediaUrl]);
+      return rows[0] || null;
+    },
+    async countApprovedMediaSubmissions(userId) {
+      if (!userId) return 0;
+      const rows = await query(
+        `SELECT COUNT(*) AS count FROM media_submissions
+          WHERE user_id = ? AND status IN ('approved','auto_approved')`, [userId]);
+      return Number(rows[0] ? rows[0].count : 0);
+    },
+    async countPendingMediaSubmissions() {
+      const rows = await query(
+        `SELECT COUNT(*) AS count FROM media_submissions WHERE status = 'pending'`);
+      return Number(rows[0] ? rows[0].count : 0);
+    },
+    async updateMediaSubmission(id, fields) {
+      const allowed = ['title','text','category','media_url','media_platform','image_url',
+        'status','decision','reason','checks','score','post_id','reviewed_by','reviewed_at'];
+      const entries = Object.entries(fields || {}).filter(([k]) => allowed.includes(k));
+      if (!entries.length) return this.getMediaSubmission(id);
+      const sets = entries.map(([k]) => `${k} = ?`).join(', ');
+      const values = entries.map(([k, v]) => k === 'checks' && v && typeof v === 'object' ? JSON.stringify(v) : v);
+      await query(`UPDATE media_submissions SET ${sets}, updated_at = ? WHERE id = ?`,
+        [...values, nowIso(), id]);
+      return this.getMediaSubmission(id);
     },
 
     // ---- Site settings (Founder Studio page texts) ----
