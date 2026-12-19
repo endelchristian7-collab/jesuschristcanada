@@ -13972,5 +13972,390 @@ section.block .section-title{margin-top:.1rem!important}
 }
 </style>
 
+<!-- jesus-founder-studio: Founder Builder power (Endel, 2026-12-19).
+     Logged-in founder only: publish to Feed/Community/Media, blog/
+     verse/announcement, pin/featured, manage posts/churches/
+     portfolios, edit page texts via API settings, + Add media in
+     each Media section. Preserve/re-append after every export. -->
+<style id="jesus-founder-studio-style">
+#founder-studio .fs-grid{display:grid;gap:1rem}
+@media(min-width:900px){#founder-studio .fs-grid{grid-template-columns:1fr 1fr}}
+.fs-card{border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:1rem}
+.fs-card h3{margin:.1rem 0 .8rem;display:flex;gap:.5rem;align-items:center}
+.fs-tabs{display:flex;gap:.45rem;overflow-x:auto;padding:.2rem 0 .8rem}
+.fs-tabs button,.fs-chip{flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:.55rem .9rem;font:inherit;font-weight:750;cursor:pointer}
+.fs-tabs button[aria-selected="true"]{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+.fs-field{display:block;margin:.65rem 0}.fs-field span{display:block;font-weight:750;font-size:.9rem;margin-bottom:.3rem}
+.fs-field input,.fs-field textarea,.fs-field select{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:14px;background:var(--bg);color:var(--text);padding:.7rem .85rem;font:inherit}
+.fs-checks{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.fs-checks label{display:inline-flex;gap:.4rem;align-items:center;border:1px solid var(--border);border-radius:999px;padding:.45rem .75rem;font-weight:700}
+.fs-btn{border:0;border-radius:999px;background:#9E0A1F;color:#fff;padding:.75rem 1.2rem;font:inherit;font-weight:850;cursor:pointer}
+.fs-btn.secondary{background:var(--surface-alt,var(--surface));color:var(--text);border:1px solid var(--border)}
+.fs-row{display:flex;gap:.6rem;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--border);padding:.7rem 0}
+.fs-row:first-child{border-top:0}.fs-row p{margin:.15rem 0;color:var(--dim);overflow-wrap:anywhere}
+.fs-actions{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:flex-end}
+.fs-actions button{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:.4rem .65rem;font:inherit;font-size:.85rem;font-weight:750;cursor:pointer}
+.fs-status{min-height:1.4rem;color:var(--dim);font-weight:700}.fs-status.error{color:#9E0A1F}
+.fs-badge{display:inline-flex;margin:.35rem .35rem 0 0;padding:.18rem .55rem;border-radius:999px;background:#9E0A1F;color:#fff;font-size:.78rem;font-weight:850}
+.fs-title{font-size:1.25rem;line-height:1.3;margin:.5rem 0}
+#fs-media-add{border:0!important;background:#9E0A1F!important;color:#fff!important;font-weight:850!important}
+.fs-menu-link{border-color:#9E0A1F!important}
+#fs-announcement{margin:.5rem auto;max-width:78rem;padding:.7rem 1rem;border-radius:16px;background:#9E0A1F;color:#fff;font-weight:750;text-align:center}
+</style>
+<script id="jesus-founder-studio">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+var D={
+studio:["Founder Studio","Studio du Fondateur","Estudio del Fundador","Estúdio do Fundador"],
+publish:["Publish","Publier","Publicar","Publicar"],manage:["Manage","Gérer","Gestionar","Gerenciar"],
+pages:["Page texts","Textes des pages","Textos de páginas","Textos das páginas"],
+churches:["Churches","Églises","Iglesias","Igrejas"],portfolios:["Portfolios","Portfolios","Portafolios","Portfólios"],
+addMedia:["+ Add media","+ Ajouter un média","+ Añadir medio","+ Adicionar mídia"],
+kind:["Type","Type","Tipo","Tipo"],category:["Section / category","Section / catégorie","Sección / categoría","Seção / categoria"],
+title:["Title","Titre","Título","Título"],text:["Text","Texte","Texto","Texto"],
+media:["Media link (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon)","Lien média (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon)","Enlace multimedia (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon)","Link de mídia (YouTube, Instagram, Facebook, TikTok, Spotify, Amazon)"],
+imageUrl:["Image link","Lien d'image","Enlace de imagen","Link de imagem"],imageFile:["Or upload a picture","Ou téléverser une image","O subir una imagen","Ou enviar uma imagem"],
+showOn:["Show on","Afficher sur","Mostrar en","Mostrar em"],pin:["Pin","Épingler","Fijar","Fixar"],
+featured:["Featured","À la une","Destacado","Destaque"],done:["Published. Everyone can see it now.","Publié. Tout le monde peut le voir.","Publicado. Todos pueden verlo.","Publicado. Todos podem ver."],
+save:["Save","Enregistrer","Guardar","Salvar"],edit:["Edit","Modifier","Editar","Editar"],del:["Delete","Supprimer","Eliminar","Excluir"],
+welcome:["Welcome message (JESUS menu)","Message de bienvenue (menu JESUS)","Mensaje de bienvenida (menú JESUS)","Mensagem de boas-vindas (menu JESUS)"],
+mission:["About / mission","À propos / mission","Acerca de / misión","Sobre / missão"],
+announcement:["Announcement banner","Bannière d'annonce","Banner de anuncio","Banner de anúncio"],
+sectionTitles:["Section titles","Titres des sections","Títulos de secciones","Títulos das seções"],
+addChurch:["Add church","Ajouter une église","Añadir iglesia","Adicionar igreja"],
+addPortfolio:["Add portfolio","Ajouter un portfolio","Añadir portafolio","Adicionar portfólio"],
+name:["Name","Nom","Nombre","Nome"],city:["City","Ville","Ciudad","Cidade"],bio:["Bio / testimony","Bio / témoignage","Bio / testimonio","Bio / testemunho"],
+website:["Website","Site web","Sitio web","Site"],loading:["Loading…","Chargement…","Cargando…","Carregando…"],
+confirmDelete:["Delete this for everyone?","Supprimer pour tout le monde ?","¿Eliminar para todos?","Excluir para todos?"],
+serverWait:["Server builder is activating. Try again after the server update.","Le constructeur serveur s'active. Réessayez après la mise à jour.","El constructor del servidor se está activando. Inténtalo tras la actualización.","O construtor do servidor está ativando. Tente após a atualização."],
+viewFeed:["View Feed","Voir le Fil","Ver el Feed","Ver o Feed"]};
+var CATS=[["faith","Faith"],["encouragement","Encouragement"],["prophetic","Prophetic"],["worship","Worship"],["music","Music"],["videos","Videos"],["movies","Movies"],["documentaries","Documentaries"],["podcast","Podcasts"],["books","Books"]];
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";return["en","fr","es","pt"].indexOf(l)>=0?l:"en";}
+function T(k){return D[k][["en","fr","es","pt"].indexOf(lang())]||D[k][0];}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function user(){try{return JSON.parse(localStorage.getItem("jesus-auth-user")||"null");}catch(e){return null;}}
+function token(){return localStorage.getItem("jesus-auth-token")||"";}
+function isFounder(){var u=user();return !!(u&&(u.role==="founder"||u.founder===true)&&token());}
+function api(path,opts){opts=opts||{};opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{});
+ if(token())opts.headers.Authorization="Bearer "+token();
+ return fetch(API+path,opts).then(function(r){return r.json().catch(function(){return{};}).then(function(j){
+  if(!r.ok){var e=new Error(j.error||("HTTP "+r.status));e.status=r.status;throw e;}return j;});});}
+function el(html){var d=document.createElement("div");d.innerHTML=html;return d.firstElementChild;}
+
+var section=el('<section class="block page" id="founder-studio" data-page="founder-studio" hidden><div class="wrap">'+
+ '<h2 class="section-title">✦ <span data-fs="studio"></span></h2>'+
+ '<div class="fs-tabs" role="tablist">'+
+ ["publish","manage","pages","churches","portfolios"].map(function(k,i){
+  return '<button type="button" role="tab" data-fs-tab="'+k+'" aria-selected="'+(i===0)+'"></button>';}).join("")+'</div>'+
+ '<p class="fs-status" id="fs-status" role="status"></p><div id="fs-body"></div></div></section>');
+var main=document.querySelector("main")||document.body;main.appendChild(section);
+var body=section.querySelector("#fs-body"),statusEl=section.querySelector("#fs-status");
+var overview=null,activeTab="publish",presetCategory="";
+function status(msg,err){statusEl.textContent=msg||"";statusEl.className="fs-status"+(err?" error":"");}
+function field(label,inner){return '<label class="fs-field"><span>'+esc(label)+'</span>'+inner+'</label>';}
+function catOptions(sel){return CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===sel?" selected":"")+'>'+c[1]+'</option>';}).join("");}
+
+function renderPublish(){
+ body.innerHTML='<form class="fs-card" id="fs-publish-form"><h3>＋ '+esc(T("publish"))+'</h3>'+
+ field(T("kind"),'<select name="kind"><option value="post">Post / Media</option><option value="blog">Blog</option><option value="verse">Daily verse</option><option value="announcement">Announcement</option></select>')+
+ field(T("category"),'<select name="category">'+catOptions(presetCategory||"faith")+'</select>')+
+ field(T("title"),'<input name="title" maxlength="200">')+
+ field(T("text"),'<textarea name="text" rows="5" maxlength="8000"></textarea>')+
+ field(T("media"),'<input name="media_url" inputmode="url" placeholder="https://…">')+
+ field(T("imageUrl"),'<input name="image_url" inputmode="url" placeholder="https://…">')+
+ field(T("imageFile"),'<input name="image_file" type="file" accept="image/*">')+
+ '<strong>'+esc(T("showOn"))+'</strong><div class="fs-checks">'+
+ ["feed","community","media"].map(function(d){return '<label><input type="checkbox" name="dest" value="'+d+'" checked> '+d[0].toUpperCase()+d.slice(1)+'</label>';}).join("")+
+ '<label><input type="checkbox" name="pinned"> 📌 '+esc(T("pin"))+'</label>'+
+ '<label><input type="checkbox" name="featured"> ★ '+esc(T("featured"))+'</label></div>'+
+ '<button class="fs-btn" type="submit">＋ '+esc(T("publish"))+'</button></form>';
+ body.querySelector("form").addEventListener("submit",publish);
+}
+function readImage(file){
+ return new Promise(function(resolve,reject){
+  if(!file)return resolve(null);
+  var img=new Image(),url=URL.createObjectURL(file);
+  img.onload=function(){var scale=Math.min(1,1000/Math.max(img.width,img.height));
+   var c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+   c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+   resolve(c.toDataURL("image/jpeg",0.82));};
+  img.onerror=reject;img.src=url;});
+}
+function publish(ev){
+ ev.preventDefault();var f=ev.target;status(T("loading"));
+ readImage(f.image_file.files[0]).then(function(imageData){
+  var payload={kind:f.kind.value,category:f.category.value,title:f.title.value.trim(),
+   text:f.text.value.trim(),media_url:f.media_url.value.trim()||null,
+   image_url:f.image_url.value.trim()||null,image_data:imageData,
+   destinations:Array.prototype.map.call(f.querySelectorAll("[name=dest]:checked"),function(x){return x.value;}),
+   pinned:f.pinned.checked,featured:f.featured.checked};
+  return api("/api/founder/publish",{method:"POST",body:JSON.stringify(payload)})
+  .catch(function(e){
+   if(e.status!==404)throw e;
+   /* Until Railway redeploys: publish through the live posts API. */
+   return api("/api/posts",{method:"POST",body:JSON.stringify({
+    text:[payload.title,payload.text].filter(Boolean).join("\n\n"),
+    category:payload.category,media_url:payload.media_url,
+    image_url:payload.image_url,image_data:payload.image_data})});
+  });
+ }).then(function(){
+  status(T("done"));f.reset();overview=null;refreshPublic();
+  var a=document.createElement("a");a.href="#feed";a.textContent=T("viewFeed");a.className="fs-chip";
+  statusEl.appendChild(document.createTextNode(" "));statusEl.appendChild(a);
+ }).catch(function(e){status(e.message||T("serverWait"),true);});
+}
+function loadOverview(){
+ if(overview)return Promise.resolve(overview);
+ status(T("loading"));
+ return api("/api/founder/overview").then(function(j){overview=j;status("");return j;})
+ .catch(function(e){status(T("serverWait"),true);throw e;});
+}
+function rowHtml(item,kind){
+ var title=item.title||item.name||item.author_name||("#"+item.id);
+ var sub=[item.category,item.source,item.city,item.kind].filter(Boolean).join(" · ");
+ var text=(item.text||item.bio||"").slice(0,180);
+ return '<div class="fs-row" data-fs-row="'+kind+':'+item.id+'"><div><strong>'+esc(title)+'</strong>'+
+ (sub?'<p>'+esc(sub)+'</p>':'')+(text?'<p>'+esc(text)+'</p>':'')+'</div><div class="fs-actions">'+
+ (kind==="posts"?'<button data-act="pin">📌</button><button data-act="featured">★</button>':'')+
+ '<button data-act="edit">✎ '+esc(T("edit"))+'</button><button data-act="delete">🗑 '+esc(T("del"))+'</button></div></div>';
+}
+function bindRows(kind,items){
+ body.querySelectorAll("[data-fs-row^='"+kind+":']").forEach(function(row){
+  var id=row.getAttribute("data-fs-row").split(":")[1];
+  var item=items.filter(function(x){return String(x.id)===id;})[0];
+  row.querySelectorAll("button").forEach(function(btn){btn.addEventListener("click",function(){
+   var act=btn.getAttribute("data-act");
+   if(act==="pin"||act==="featured"){
+    var payload={};payload[act==="pin"?"pinned":"featured"]=!(item[act==="pin"?"pinned":"featured"]);
+    api("/api/founder/posts/"+id,{method:"PATCH",body:JSON.stringify(payload)})
+     .then(function(){overview=null;render();refreshPublic();}).catch(function(e){status(e.message,true);});
+   }else if(act==="delete"){
+    if(!confirm(T("confirmDelete")))return;
+    var path=kind==="posts"?"/api/founder/posts/"+id:"/api/admin/"+kind+"/"+id;
+    api(path,{method:"DELETE"}).then(function(){overview=null;render();refreshPublic();})
+     .catch(function(e){status(e.message,true);});
+   }else if(act==="edit"){
+    var payload={};
+    if(kind==="posts"){
+     var title=prompt(T("title"),item.title||"");if(title===null)return;
+     var text=prompt(T("text"),item.text||"");if(text===null)return;
+     var cat=prompt(T("category")+" ("+CATS.map(function(c){return c[0];}).join(", ")+")",item.category||"faith");
+     if(cat===null)return;payload={title:title,text:text,category:cat};
+     api("/api/founder/posts/"+id,{method:"PATCH",body:JSON.stringify(payload)})
+      .then(function(){overview=null;render();refreshPublic();}).catch(function(e){status(e.message,true);});
+    }else{
+     if(kind==="churches"){var n=prompt(T("name"),item.name||"");if(n===null)return;
+      var c=prompt(T("city"),item.city||"");if(c===null)return;payload={name:n,city:c};}
+     else{var n2=prompt(T("name"),item.name||"");if(n2===null)return;
+      var b=prompt(T("bio"),item.bio||"");if(b===null)return;payload={name:n2,bio:b};}
+     api("/api/admin/"+kind+"/"+id,{method:"PATCH",body:JSON.stringify(payload)})
+      .then(function(){overview=null;render();}).catch(function(e){status(e.message,true);});
+    }
+   }
+  });});
+ });
+}
+function renderManage(){
+ loadOverview().then(function(j){
+  body.innerHTML='<div class="fs-card"><h3>✎ '+esc(T("manage"))+' ('+j.posts.length+')</h3>'+
+   j.posts.map(function(p){return rowHtml(p,"posts");}).join("")+'</div>';
+  bindRows("posts",j.posts);
+ }).catch(function(){});
+}
+function renderPages(){
+ loadOverview().then(function(j){
+  var s=j.settings||{},titles=s.section_titles||{};
+  body.innerHTML='<form class="fs-card" id="fs-settings"><h3>✎ '+esc(T("pages"))+'</h3>'+
+   field(T("welcome"),'<input name="welcome" maxlength="300" value="'+esc(s.welcome||"Welcome to the House of JESUS")+'">')+
+   field(T("mission"),'<textarea name="about_mission" rows="4" maxlength="2000">'+esc(s.about_mission||"")+'</textarea>')+
+   field(T("announcement"),'<input name="announcement" maxlength="500" value="'+esc(s.announcement||"")+'">')+
+   '<strong>'+esc(T("sectionTitles"))+'</strong>'+
+   ["feed","bible","media","messages","blog","community","churches"].map(function(k){
+    return field(k,'<input name="title_'+k+'" maxlength="80" value="'+esc(titles[k]||"")+'">');}).join("")+
+   '<button class="fs-btn" type="submit">'+esc(T("save"))+'</button></form>';
+  body.querySelector("form").addEventListener("submit",function(ev){
+   ev.preventDefault();var f=ev.target,t={};
+   ["feed","bible","media","messages","blog","community","churches"].forEach(function(k){
+    if(f["title_"+k].value.trim())t[k]=f["title_"+k].value.trim();});
+   api("/api/founder/settings",{method:"PUT",body:JSON.stringify({
+    welcome:f.welcome.value.trim(),about_mission:f.about_mission.value.trim(),
+    announcement:f.announcement.value.trim()||null,section_titles:t})})
+   .then(function(){overview=null;status(T("done"));applySettings();})
+   .catch(function(e){status(e.message,true);});
+  });
+ }).catch(function(){});
+}
+function renderChurches(){
+ loadOverview().then(function(j){
+  body.innerHTML='<div class="fs-grid"><form class="fs-card" id="fs-church"><h3>＋ '+esc(T("addChurch"))+'</h3>'+
+   field(T("name"),'<input name="name" required>')+field(T("city"),'<input name="city" required>')+
+   field(T("website"),'<input name="website" inputmode="url">')+
+   '<button class="fs-btn">'+esc(T("addChurch"))+'</button></form>'+
+   '<div class="fs-card"><h3>⛪ '+esc(T("churches"))+'</h3>'+
+   j.churches.map(function(c){return rowHtml(c,"churches");}).join("")+'</div></div>';
+  bindRows("churches",j.churches);
+  body.querySelector("#fs-church").addEventListener("submit",function(ev){ev.preventDefault();var f=ev.target;
+   api("/api/founder/churches",{method:"POST",body:JSON.stringify({name:f.name.value,city:f.city.value,website:f.website.value||null})})
+   .then(function(){overview=null;render();}).catch(function(e){status(e.message,true);});});
+ }).catch(function(){});
+}
+function renderPortfolios(){
+ loadOverview().then(function(j){
+  body.innerHTML='<div class="fs-grid"><form class="fs-card" id="fs-portfolio"><h3>＋ '+esc(T("addPortfolio"))+'</h3>'+
+   field(T("name"),'<input name="name" required>')+field(T("bio"),'<textarea name="bio" rows="3"></textarea>')+
+   field("YouTube",'<input name="youtube">')+field("Instagram",'<input name="instagram">')+
+   field(T("website"),'<input name="website" inputmode="url">')+
+   '<button class="fs-btn">'+esc(T("addPortfolio"))+'</button></form>'+
+   '<div class="fs-card"><h3>◉ '+esc(T("portfolios"))+'</h3>'+
+   j.portfolios.map(function(p){return rowHtml(p,"portfolios");}).join("")+'</div></div>';
+  bindRows("portfolios",j.portfolios);
+  body.querySelector("#fs-portfolio").addEventListener("submit",function(ev){ev.preventDefault();var f=ev.target;
+   api("/api/founder/portfolios",{method:"POST",body:JSON.stringify({name:f.name.value,bio:f.bio.value,
+    youtube:f.youtube.value||null,instagram:f.instagram.value||null,website:f.website.value||null})})
+   .then(function(){overview=null;render();}).catch(function(e){status(e.message,true);});});
+ }).catch(function(){});
+}
+function render(){
+ section.querySelector("[data-fs=studio]").textContent=T("studio");
+ section.querySelectorAll("[data-fs-tab]").forEach(function(b){
+  b.textContent=T(b.getAttribute("data-fs-tab"));
+  b.setAttribute("aria-selected",String(b.getAttribute("data-fs-tab")===activeTab));});
+ if(!isFounder()){body.innerHTML="";return;}
+ ({publish:renderPublish,manage:renderManage,pages:renderPages,
+   churches:renderChurches,portfolios:renderPortfolios}[activeTab]||renderPublish)();
+}
+section.querySelectorAll("[data-fs-tab]").forEach(function(b){
+ b.addEventListener("click",function(){activeTab=b.getAttribute("data-fs-tab");render();});});
+
+/* Menu + profile entry, founder only */
+var menuLink=el('<a href="#founder-studio" class="fs-menu-link" hidden><span class="jm-icon" aria-hidden="true">✦</span><span data-fs-menu></span></a>');
+function paintEntries(){
+ var show=isFounder();
+ menuLink.hidden=!show;
+ menuLink.querySelector("[data-fs-menu]").textContent=T("studio");
+ var grid=document.querySelector("#menu-panel .menu-grid");
+ if(grid&&menuLink.parentNode!==grid)grid.appendChild(menuLink);
+ var card=document.getElementById("auth-account-card");
+ if(card&&show&&!card.querySelector("[data-fs-profile]")){
+  var a=document.createElement("a");a.href="#founder-studio";a.setAttribute("data-fs-profile","");
+  a.className="auth-btn";a.textContent="✦ "+T("studio");card.appendChild(a);}
+ if(card&&!show){var old=card.querySelector("[data-fs-profile]");if(old)old.remove();}
+ paintMediaAdd();
+}
+menuLink.addEventListener("click",function(){
+ var panel=document.getElementById("menu-panel");if(panel)panel.hidden=true;});
+
+/* + Add media in each Media section page, founder only */
+function mediaSection(){
+ var h=(location.hash||"").replace(/^#/,"");
+ return h.indexOf("media/")===0?h.slice(6):"";
+}
+function paintMediaAdd(){
+ var bar=document.querySelector("#media .media-library-bar");
+ var btn=document.getElementById("fs-media-add");
+ if(!bar)return;
+ if(!btn){btn=document.createElement("button");btn.id="fs-media-add";btn.type="button";
+  btn.addEventListener("click",function(){
+   var sec=mediaSection();
+   presetCategory=sec==="podcasts"?"podcast":sec;activeTab="publish";
+   location.hash="#founder-studio";render();});
+  bar.appendChild(btn);}
+ btn.textContent=T("addMedia");
+ btn.hidden=!(isFounder()&&mediaSection());
+}
+
+/* Routing */
+function route(){
+ var studio=(location.hash||"")==="#founder-studio";
+ if(studio&&isFounder()){
+  document.querySelectorAll("[data-page]").forEach(function(p){p.hidden=p!==section;});
+  section.hidden=false;render();window.scrollTo(0,0);
+ }else{
+  section.hidden=true;
+  if(studio&&!isFounder())location.hash="#feed";
+ }
+ paintEntries();
+}
+window.addEventListener("hashchange",function(){setTimeout(route,30);});
+document.addEventListener("jesus-auth-changed",function(){overview=null;setTimeout(route,30);});
+document.addEventListener("jesus-lang",function(){render();paintEntries();});
+document.addEventListener("jesus-lang-changed",function(){render();paintEntries();});
+
+/* Public settings + founder post titles/badges/destinations/blog */
+var publicPosts={};
+function applySettings(){
+ return fetch(API+"/api/settings").then(function(r){return r.ok?r.json():{settings:{}};})
+ .then(function(j){
+  var s=j.settings||{};
+  if(s.welcome)document.querySelectorAll("#menu-panel *").forEach(function(n){
+   if(n.children.length===0&&/Welcome to the House|Bienvenue dans la maison|Bienvenido a la casa|Bem-vindo à casa/.test(n.textContent))
+    n.textContent=s.welcome;});
+  if(s.about_mission){
+   var about=document.getElementById("about");
+   if(about)about.querySelectorAll("p").forEach(function(p){
+    if(/Christian social media platform|plateforme chrétienne|plataforma cristiana|plataforma cristã/.test(p.textContent))
+     p.textContent=s.about_mission;});
+  }
+  if(s.section_titles)Object.keys(s.section_titles).forEach(function(k){
+   var page=document.querySelector('[data-page="'+k+'"] .section-title');
+   if(page)page.textContent=s.section_titles[k];});
+  var old=document.getElementById("fs-announcement");if(old)old.remove();
+  if(s.announcement){var b=document.createElement("div");b.id="fs-announcement";
+   b.textContent=s.announcement;main.insertBefore(b,main.firstChild);}
+ }).catch(function(){});
+}
+function refreshPublic(){
+ return fetch(API+"/api/posts").then(function(r){return r.ok?r.json():{posts:[]};})
+ .then(function(j){
+  publicPosts={};(j.posts||[]).forEach(function(p){publicPosts[String(p.id)]=p;});
+  paintPublic();renderBlogPosts(j.posts||[]);
+ }).catch(function(){});
+}
+function paintPublic(){
+ [["feed-list","feed"],["community-shared-posts","community"],["media-shared-gallery","media"]]
+ .forEach(function(pair){
+  var box=document.getElementById(pair[0]);if(!box)return;
+  box.querySelectorAll("[data-api-post-id]").forEach(function(card){
+   var p=publicPosts[card.getAttribute("data-api-post-id")];if(!p)return;
+   var dest=p.destinations||["feed","community","media"];
+   if(dest.indexOf(pair[1])<0){card.hidden=true;return;}
+   if(card.querySelector("[data-fs-badge]"))return;
+   var head=card.querySelector(".post-head")||card.firstElementChild;
+   var wrap=document.createElement("div");wrap.setAttribute("data-fs-badge","");
+   if(p.title){var h=document.createElement("h3");h.className="fs-title";h.textContent=p.title;wrap.appendChild(h);}
+   if(p.pinned)wrap.insertAdjacentHTML("beforeend",'<span class="fs-badge">📌 '+esc(T("pin"))+'</span>');
+   if(p.featured)wrap.insertAdjacentHTML("beforeend",'<span class="fs-badge">★ '+esc(T("featured"))+'</span>');
+   if(p.kind&&p.kind!=="post")wrap.insertAdjacentHTML("beforeend",'<span class="fs-badge">'+esc(p.kind)+'</span>');
+   if(head&&head.nextSibling)card.insertBefore(wrap,head.nextSibling);else card.prepend(wrap);
+  });
+ });
+}
+function renderBlogPosts(posts){
+ var blog=document.getElementById("blog");if(!blog)return;
+ blog.querySelectorAll("[data-fs-blog]").forEach(function(n){n.remove();});
+ var wrap=blog.querySelector(".wrap")||blog;
+ var first=wrap.querySelector(".blog-post");
+ posts.filter(function(p){return p.kind==="blog";}).forEach(function(p){
+  var a=document.createElement("article");a.className="card roomy blog-post";
+  a.setAttribute("data-fs-blog",String(p.id));
+  var img=p.image_path?API+p.image_path:p.image_url;
+  a.innerHTML=(img?'<img class="pub-img" loading="lazy" decoding="async" alt="" src="'+esc(img)+'">':'')+
+   '<h3>'+esc(p.title||"Blog")+'</h3><p class="blog-date">'+esc(String(p.created_at||"").slice(0,10))+'</p>'+
+   '<p>'+esc(p.text||"").replace(/\n/g,"<br>")+'</p>'+
+   (p.media_url?'<p><a href="'+esc(p.media_url)+'" target="_blank" rel="noreferrer">'+esc(p.media_url)+'</a></p>':'');
+  if(first)wrap.insertBefore(a,first);else wrap.appendChild(a);
+ });
+}
+var paintTimer=null;
+new MutationObserver(function(){
+ clearTimeout(paintTimer);paintTimer=setTimeout(function(){paintPublic();paintEntries();},250);
+}).observe(document.body,{childList:true,subtree:true});
+applySettings();refreshPublic();route();
+setInterval(paintEntries,3000);
+window.JesusFounderStudio={isFounder:isFounder,refresh:refreshPublic};
+})();
+</script>
+
 </body>
 </html>
