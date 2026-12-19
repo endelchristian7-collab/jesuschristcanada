@@ -16416,7 +16416,7 @@ function ensureConnectCards(){
  var form=document.getElementById("mc-link-form");
  if(form)form.addEventListener("submit",function(ev){
   ev.preventDefault();var note=form.querySelector(".mc-note");
-  var payload={email_public:form.email_public.checked};
+  var payload={email_public:form.querySelector('[name="email_public"]').checked};
   fields.forEach(function(f){payload[f[0]]=form[f[0]].value.trim();});
   fetch(API+"/api/auth/me",{method:"PATCH",
    headers:{"Content-Type":"application/json",Authorization:"Bearer "+token()},
@@ -16515,6 +16515,291 @@ var _ensureAll=ensureAll;
 ensureAll=function(){_ensureAll();decorateContacts();};
 ensureAll();
 window.JesusMessagesConnect={open:openSocial,refresh:ensureAll};
+})();
+</script>
+
+<!-- jesus-messages-connect-fix (Endel 2026-12-19: accounts visible
+     but clicking nothing). Self-contained delegated handlers for
+     Contacts/Friends/Followers + address book/email/social connect:
+     every tap gives visible panel/toast/navigation, no reliance on
+     hidden tabs or timing. Preserve/re-append after exports. -->
+<style id="jesus-messages-connect-fix-style">
+#mc-row,#mc-connect{position:relative;z-index:35;pointer-events:auto}
+#mc-row button,#mc-connect button{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(158,10,31,.25)}
+#mc-row button:active,#mc-connect button:active{transform:scale(.97)}
+#sn-social-panel{position:relative;z-index:20;pointer-events:auto}
+#sn-social-panel button,#sn-social-panel a,#sn-social-panel input,#sn-social-panel label{touch-action:manipulation}
+.sn-member{cursor:pointer}
+#mcf-toast{position:fixed;left:50%;bottom:6.4rem;transform:translateX(-50%);z-index:1500;
+ background:#9E0A1F;color:#fff;font-weight:850;border-radius:999px;padding:.75rem 1.15rem;
+ box-shadow:0 12px 34px rgba(0,0,0,.32);max-width:92vw;text-align:center}
+.mcf-status{font-weight:800;color:#9E0A1F}
+</style>
+<script id="jesus-messages-connect-fix">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function token(){return localStorage.getItem("jesus-auth-token")||"";}
+function user(){try{return JSON.parse(localStorage.getItem("jesus-auth-user")||"null");}catch(e){return null;}}
+function toast(msg){var t=document.getElementById("mcf-toast");
+ if(!t){t=document.createElement("div");t.id="mcf-toast";t.setAttribute("role","status");
+  document.body.appendChild(t);}
+ t.textContent=msg;t.hidden=false;clearTimeout(t._h);
+ t._h=setTimeout(function(){t.hidden=true;},3400);}
+function api(path,opts){opts=opts||{};opts.headers=Object.assign(
+ {"Content-Type":"application/json"},opts.headers||{});
+ if(token())opts.headers.Authorization="Bearer "+token();
+ return fetch(API+path,opts).then(function(r){
+  return r.json().catch(function(){return{};}).then(function(j){
+   if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;});});}
+function inviteUrl(){return location.origin+"/?#invite";}
+function inviteText(){return "Come join me on JESUS — Bible reading, Christian media and fellowship: "+inviteUrl();}
+function panel(){var p=document.getElementById("sn-social-panel");
+ if(!p){var tabs=document.getElementById("msg-tabs");if(!tabs)return null;
+  p=document.createElement("div");p.id="sn-social-panel";p.className="msg-panel";
+  tabs.parentNode.insertBefore(p,tabs.nextSibling);}
+ return p;}
+function show(html){var p=panel();if(!p){toast("Open Messages first");return null;}
+ document.querySelectorAll("#messages .msg-panel").forEach(function(x){x.hidden=true;});
+ p.hidden=false;p.innerHTML=html;
+ setTimeout(function(){p.scrollIntoView({behavior:"smooth",block:"start"});},40);
+ return p;}
+function mark(kind){document.querySelectorAll("#mc-row button").forEach(function(b){
+ b.setAttribute("aria-selected",b.getAttribute("data-mc")===kind?"true":"false");});}
+function loginHtml(what){return '<div class="mc-card"><h3>'+esc(what)+'</h3>'+
+ '<p class="mc-note">Log in to your JESUS account to use this. Your founder account works here too.</p>'+
+ '<div class="mc-share"><button type="button" class="primary" data-mcf="login">Log in</button></div></div>';}
+function shareHtml(){var t=encodeURIComponent(inviteText()),u=encodeURIComponent(inviteUrl());
+ return '<div class="mc-share">'+
+ '<a class="primary" target="_blank" rel="noreferrer" href="https://wa.me/?text='+t+'">WhatsApp</a>'+
+ '<a target="_blank" rel="noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+u+'">Facebook</a>'+
+ '<a href="mailto:?subject='+encodeURIComponent("Join me on JESUS")+'&body='+t+'">Email</a>'+
+ '<a href="sms:?&body='+t+'">SMS</a>'+
+ '<button type="button" data-mcf="copy">Copy invite</button>'+
+ '<a href="#invite">QR / Invite</a></div>';}
+function profileUrl(platform,val){if(!val)return"";
+ if(/^https?:\/\//i.test(val))return val;var h=String(val).replace(/^@/,"");
+ return{instagram:"https://instagram.com/"+h,facebook:"https://facebook.com/"+h,
+  tiktok:"https://tiktok.com/@"+h,youtube:"https://youtube.com/@"+h}[platform]||val;}
+function memberHtml(m){var me=user(),isMe=me&&Number(me.id)===Number(m.id);
+ var t=encodeURIComponent(inviteText());
+ var email=m.public_email||(m.founder?"endelchristian7@gmail.com":"");
+ var acts='<div class="mc-share" data-mcf-actions="1">';
+ if(!isMe)acts+='<button type="button" class="primary" data-mcf="dm" data-id="'+m.id+
+  '" data-name="'+esc(m.display_name)+'">Message on JESUS</button>';
+ if(email)acts+='<a href="mailto:'+esc(email)+'">Email</a>';
+ acts+='<a target="_blank" rel="noreferrer" href="https://wa.me/?text='+t+'">WhatsApp</a>'+
+  '<a href="sms:?&body='+t+'">SMS</a>';
+ [["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],
+  ["youtube","YouTube"],["spotify","Spotify"],["amazon_music","Amazon Music"],
+  ["website","Website"]].forEach(function(p){var url=profileUrl(p[0],m[p[0]]);
+  if(url)acts+='<a target="_blank" rel="noreferrer" href="'+esc(url)+'">'+p[1]+"</a>";});
+ if(!isMe&&token()){
+  acts+='<button type="button" data-mcf="follow" data-id="'+m.id+'" data-on="'+
+   (m.following?"1":"")+'">'+(m.following?"Following ✓":"Follow")+"</button>";
+  if(m.friendship_status==="accepted")acts+='<button type="button" disabled>Friends ✓</button>';
+  else if(m.friendship_status==="pending"&&m.friendship_direction==="incoming")
+   acts+='<button type="button" class="primary" data-mcf="accept" data-id="'+m.id+
+    '">Accept</button><button type="button" data-mcf="decline" data-id="'+m.id+'">Decline</button>';
+  else if(m.friendship_status==="pending")acts+='<button type="button" disabled>Requested</button>';
+  else acts+='<button type="button" data-mcf="friend" data-id="'+m.id+'">Add friend</button>';}
+ acts+="</div>";
+ return '<div class="sn-row sn-member" data-mcf-member="'+m.id+'"><div class="sn-avatar">'+
+  esc(String(m.display_name||"?").slice(0,1).toUpperCase())+"</div><div><strong>"+
+  esc(m.display_name)+(m.founder?" ✦ Founder":"")+"</strong>"+
+  (m.bio?"<p>"+esc(m.bio)+"</p>":"")+"<p>"+(m.followers_count||0)+" followers · "+
+  (m.following_count||0)+" following</p>"+acts+"</div></div>";}
+var current="contacts";
+function openKind(kind){current=kind;mark(kind);
+ var title={contacts:"Contacts",friends:"Friends",followers:"Followers"}[kind];
+ toast(title+" — opening…");
+ if(kind!=="contacts"&&!token()){show(loginHtml(title));return;}
+ show('<div class="mc-card"><h3>'+title+'</h3><p class="mc-note mcf-status">Loading…</p></div>');
+ if(kind==="contacts"){
+  api("/api/members").then(function(d){
+   show(connectCardsHtml()+'<div class="mc-card"><h3>Contacts on JESUS</h3>'+
+    '<label class="mc-field"><span>Search members</span>'+
+    '<input id="mcf-search" placeholder="Search members…"></label>'+
+    '<div id="mcf-members">'+((d.members||[]).map(memberHtml).join("")||
+     '<p class="mc-note">No members yet — invite your friends below.</p>')+"</div></div>");
+  }).catch(function(e){show('<div class="mc-card"><h3>Contacts</h3><p class="mc-note">'+
+   esc(e.message)+'</p><div class="mc-share"><button type="button" class="primary" '+
+   'data-mcf="retry">Try again</button></div></div>');});
+  return;}
+ api("/api/social/me").then(function(d){
+  var html="";
+  if(kind==="friends"){
+   if(d.incoming_requests&&d.incoming_requests.length)
+    html+='<div class="mc-card"><h3>Friend requests ('+d.incoming_requests.length+")</h3>"+
+     d.incoming_requests.map(memberHtml).join("")+"</div>";
+   html+='<div class="mc-card"><h3>Friends ('+d.counts.friends+")</h3>"+
+    (d.friends.map(memberHtml).join("")||
+     '<p class="mc-note">No friends yet. Tap Contacts and Add friend.</p>')+"</div>"+
+    '<div class="mc-card"><h3>Members to connect with</h3>'+
+    (d.suggestions.map(memberHtml).join("")||'<p class="mc-note">—</p>')+"</div>";
+  }else{
+   html='<div class="mc-card"><h3>Followers ('+d.counts.followers+")</h3>"+
+    (d.followers.map(memberHtml).join("")||
+     '<p class="mc-note">No followers yet. Invite your social-media followers:</p>'+shareHtml())+
+    '</div><div class="mc-card"><h3>Following ('+d.counts.following+")</h3>"+
+    (d.following.map(memberHtml).join("")||'<p class="mc-note">—</p>')+"</div>";}
+  show(html);
+ }).catch(function(e){show('<div class="mc-card"><h3>'+title+'</h3><p class="mc-note">'+
+  esc(e.message)+'</p><div class="mc-share"><button type="button" class="primary" '+
+  'data-mcf="retry">Try again</button></div></div>');});}
+function connectCardsHtml(){
+ return '<div class="mc-card"><h3>Connect your people</h3>'+
+ '<p class="mc-note">Bring your address book, email friends and social-media '+
+ 'followers/friends to JESUS. Contacts stay on this device — nothing is uploaded.</p>'+
+ '<div class="mc-share">'+
+ '<button type="button" class="primary" data-mcf="address">My address book</button>'+
+ '<button type="button" data-mcf="email-connect">Connect email</button>'+
+ '<button type="button" data-mcf="social-connect">Connect social media</button></div>'+
+ '<h3>Invite my followers &amp; friends</h3>'+shareHtml()+'</div>';}
+function openAddress(){mark("contacts");current="contacts";
+ var hasPicker=!!(navigator.contacts&&navigator.contacts.select);
+ show('<div class="mc-card"><h3>My address book</h3>'+
+ '<p class="mc-note">Choose contacts on this device and invite who you want. '+
+ 'Nothing is uploaded to the JESUS server.</p><div class="mc-share">'+
+ (hasPicker?'<button type="button" class="primary" data-mcf="pick">Choose from my device contacts</button>'
+  :'<p class="mc-note mcf-status">This browser cannot open the address book directly — '+
+   'import a vCard or invite by email below.</p>')+
+ '<label class="mc-share" style="margin:0"><span style="border:1px solid var(--border);'+
+ 'border-radius:999px;padding:.55rem .9rem;font-weight:800;cursor:pointer">Import vCard (.vcf)</span>'+
+ '<input id="mcf-vcard" type="file" accept=".vcf,text/vcard" hidden></label>'+
+ '<button type="button" data-mcf="copy">Copy invite</button></div>'+
+ '<label class="mc-field"><span>Friend\'s email</span>'+
+ '<input id="mcf-manual" type="email" placeholder="friend@example.com"></label>'+
+ '<div class="mc-share"><button type="button" class="primary" data-mcf="manual-invite">Invite by email</button></div>'+
+ '<div id="mcf-local"></div><p class="mc-note" role="status" id="mcf-address-status"></p></div>');
+ toast("My address book");}
+function renderLocal(list){var host=document.getElementById("mcf-local");if(!host)return;
+ var t=encodeURIComponent(inviteText());
+ host.innerHTML=list.length?list.map(function(c){
+  return '<div class="sn-row"><strong>'+esc(c.name||c.email)+"</strong><p>"+esc(c.email||"")+
+  '</p><div class="mc-share">'+(c.email?'<a href="mailto:'+esc(c.email)+
+   '?subject='+encodeURIComponent("Join me on JESUS")+'&body='+t+'">Email invite</a>':"")+
+  '<a target="_blank" rel="noreferrer" href="https://wa.me/?text='+t+'">WhatsApp</a>'+
+  '<a href="sms:?&body='+t+'">SMS</a></div></div>';}).join("")
+  :'<p class="mc-note">No contacts with email found.</p>';
+ toast(list.length+" contact(s) ready to invite");}
+function openLinkForm(focus){mark("contacts");current="contacts";
+ if(!token()){show(loginHtml("Connect email & social media"));return;}
+ var u=user()||{};
+ var defaults=u.founder?{instagram:"@endelchris",tiktok:"@endel.christian.a",
+  youtube:"https://youtube.com/@endel_christian"}:{};
+ var fields=[["public_email","Email"],["instagram","Instagram"],["facebook","Facebook"],
+  ["tiktok","TikTok"],["youtube","YouTube"],["spotify","Spotify"],
+  ["amazon_music","Amazon Music"],["website","Website"]];
+ show('<div class="mc-card" id="mc-link-card"><h3>Link my email &amp; social media'+
+  (u.founder?" ✦ Founder":"")+'</h3><form id="mcf-link-form">'+
+  fields.map(function(f){return '<label class="mc-field"><span>'+f[1]+
+   '</span><input name="'+f[0]+'" value="'+esc(u[f[0]]||defaults[f[0]]||"")+
+   '" placeholder="'+f[1]+'"></label>';}).join("")+
+  '<label><input type="checkbox" name="email_public" '+(u.email_public?"checked":"")+
+  '> Show this email publicly</label>'+
+  '<div class="mc-share"><button type="submit" class="primary">Save links</button></div>'+
+  '<p class="mc-note" role="status" id="mcf-link-status"></p></form>'+
+  '<h3>Invite my followers &amp; friends</h3>'+shareHtml()+'</div>');
+ var input=document.querySelector('#mcf-link-form [name="'+focus+'"]');
+ if(input)setTimeout(function(){input.focus();input.scrollIntoView({block:"center"});},80);
+ toast(focus==="public_email"?"Connect email":"Connect social media");}
+function doAction(act,el){
+ if(act==="login"){var b=document.getElementById("auth-header-btn");
+  if(b){b.click();toast("Log in to connect");}else toast("Tap Login at the top");return;}
+ if(act==="retry"){openKind(current);return;}
+ if(act==="copy"){if(navigator.share)navigator.share({title:"JESUS",text:inviteText(),url:inviteUrl()});
+  else if(navigator.clipboard)navigator.clipboard.writeText(inviteText()).then(
+   function(){toast("✓ Invite copied");});
+  else toast(inviteUrl());return;}
+ if(act==="address"){openAddress();return;}
+ if(act==="email-connect"){openLinkForm("public_email");return;}
+ if(act==="social-connect"){openLinkForm("instagram");return;}
+ if(act==="pick"){toast("Opening your contacts…");
+  navigator.contacts.select(["name","email"],{multiple:true}).then(function(list){
+   renderLocal((list||[]).map(function(c){return{name:(c.name||[])[0]||"",
+    email:(c.email||[])[0]||""};}).filter(function(c){return c.email;}));
+  }).catch(function(){var s=document.getElementById("mcf-address-status");
+   if(s)s.textContent="Contact picker closed — you can import a vCard or invite by email.";
+   toast("No contacts chosen");});return;}
+ if(act==="manual-invite"){var input=document.getElementById("mcf-manual");
+  var email=input?input.value.trim():"";
+  if(!email||email.indexOf("@")<0){toast("Type your friend's email first");
+   if(input)input.focus();return;}
+  toast("Opening email invite…");
+  location.href="mailto:"+encodeURIComponent(email)+"?subject="+
+   encodeURIComponent("Join me on JESUS")+"&body="+encodeURIComponent(inviteText());return;}
+ if(act==="dm"){var name=el.getAttribute("data-name")||"";
+  var tab=document.querySelector('[data-msg-tab="dm"]');if(tab)tab.click();
+  var p=panel();if(p)p.hidden=true;mark("");
+  setTimeout(function(){var other=document.getElementById("msg-dm-other");
+   if(other){other.value=name;other.scrollIntoView({block:"center"});other.focus();}
+   toast("Message "+name+" on JESUS");},120);return;}
+ var id=el.getAttribute("data-id");
+ var calls={follow:function(){return api("/api/social/follow/"+id,
+   {method:el.getAttribute("data-on")?"DELETE":"POST",
+    body:el.getAttribute("data-on")?undefined:"{}"});},
+  friend:function(){return api("/api/social/friends/"+id,{method:"POST",body:"{}"});},
+  accept:function(){return api("/api/social/friends/"+id+"/accept",{method:"POST",body:"{}"});},
+  decline:function(){return api("/api/social/friends/"+id+"/decline",{method:"POST",body:"{}"});}};
+ if(calls[act]){el.disabled=true;toast("Saving…");
+  calls[act]().then(function(){toast("✓ Done");openKind(current);})
+  .catch(function(e){el.disabled=false;toast(e.message);});}}
+/* Capture-phase delegation: runs before any older/dead handler. */
+document.addEventListener("click",function(e){
+ var t=e.target;if(!t.closest)return;
+ var big=t.closest("#mc-row button[data-mc]");
+ if(big){e.preventDefault();e.stopPropagation();openKind(big.getAttribute("data-mc"));return;}
+ var conn=t.closest("#mc-connect button[data-mc-connect]");
+ if(conn){e.preventDefault();e.stopPropagation();
+  var k=conn.getAttribute("data-mc-connect");
+  if(k==="address")openAddress();
+  else if(k==="email")openLinkForm("public_email");
+  else openLinkForm("instagram");return;}
+ var act=t.closest("[data-mcf]");
+ if(act){e.preventDefault();e.stopPropagation();doAction(act.getAttribute("data-mcf"),act);return;}
+ var member=t.closest("#sn-social-panel .sn-member");
+ if(member&&!t.closest("a,button,input,label,form")){
+  var dm=member.querySelector('[data-mcf="dm"],[data-mc-dm]');
+  toast("Tap Message on JESUS, Email, WhatsApp or a social link");
+  if(dm)dm.scrollIntoView({block:"center"});return;}
+},true);
+document.addEventListener("change",function(e){
+ if(e.target.id!=="mcf-vcard")return;
+ var file=e.target.files&&e.target.files[0];if(!file)return;
+ toast("Reading vCard…");
+ file.text().then(function(text){var list=[];
+  text.split(/BEGIN:VCARD/i).slice(1).forEach(function(card){
+   var name=(card.match(/^FN[^:]*:(.+)$/im)||[])[1]||"";
+   var email=(card.match(/^EMAIL[^:]*:(.+)$/im)||[])[1]||"";
+   if(email)list.push({name:name.trim(),email:email.trim()});});
+  renderLocal(list);}).catch(function(){toast("Could not read that vCard");});
+},true);
+document.addEventListener("input",function(e){
+ if(e.target.id!=="mcf-search")return;
+ var q=e.target.value.trim();
+ api("/api/members"+(q?"?q="+encodeURIComponent(q):"")).then(function(d){
+  var box=document.getElementById("mcf-members");
+  if(box)box.innerHTML=(d.members||[]).map(memberHtml).join("")||
+   '<p class="mc-note">No member found.</p>';}).catch(function(){});
+},true);
+document.addEventListener("submit",function(e){
+ if(e.target.id!=="mcf-link-form")return;
+ e.preventDefault();e.stopPropagation();
+ var form=e.target,status=document.getElementById("mcf-link-status");
+ var payload={email_public:form.querySelector('[name="email_public"]').checked};
+ ["public_email","instagram","facebook","tiktok","youtube","spotify",
+  "amazon_music","website"].forEach(function(k){payload[k]=form.querySelector('[name="'+k+'"]').value.trim();});
+ if(status)status.textContent="Saving…";toast("Saving your links…");
+ api("/api/auth/me",{method:"PATCH",body:JSON.stringify(payload)})
+ .then(function(d){localStorage.setItem("jesus-auth-user",JSON.stringify(d.user));
+  if(status)status.textContent="✓ Saved — your accounts are connected.";
+  toast("✓ Accounts connected");})
+ .catch(function(err){if(status)status.textContent=err.message;toast(err.message);});
+},true);
+window.JesusMessagesConnectFix={open:openKind,address:openAddress,link:openLinkForm};
 })();
 </script>
 
