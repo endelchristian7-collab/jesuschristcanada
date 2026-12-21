@@ -17380,5 +17380,431 @@ scan();
 window.JesusChurchesLiveVideo={refresh:scan};
 })();
 </script>
+<!-- jesus-bible-book-mode (Endel 2026-12-20): third Bible mode
+     "Book" like a real Bible — flip pages with swipe, tap edges
+     or arrows, page-turn animation. Simple Reading + Scroll Bible
+     unchanged. Chapter pages of verse text, version/book/chapter
+     picker, Listen (male voice), tap verse highlight/notes/share/
+     post via Bible Smart, place remembered.
+     Preserve/re-append after every export/mirror. -->
+<style id="jesus-bible-book-mode-style">
+.mode-toggle{grid-template-columns:repeat(3,1fr)!important}
+@media(max-width:520px){.mode-toggle .mode-desc{display:none}
+ .mode-toggle .mode-name{font-size:.92rem}}
+#mode-book[aria-pressed="true"]{background:#9E0A1F;color:#fff;border-color:#9E0A1F}
+.jbb-picker{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.6rem;margin:0 0 .8rem}
+@media(max-width:560px){.jbb-picker{grid-template-columns:1fr 1fr}
+ .jbb-picker .jbb-ver{grid-column:1/-1}}
+.jbb-picker label{display:block;font-size:.8rem;font-weight:800;margin-bottom:.3rem}
+.jbb-picker select{width:100%;box-sizing:border-box;border:1px solid var(--border);
+ border-radius:12px;background:var(--surface);color:var(--text);
+ padding:.65rem .7rem;font:inherit}
+.jbb-stage{position:relative;perspective:1400px;max-width:680px;margin:0 auto}
+.jbb-book{position:relative;border-radius:6px 18px 18px 6px;
+ background:linear-gradient(90deg,rgba(0,0,0,.14),rgba(0,0,0,0) 4%),
+  var(--surface);border:1px solid var(--border);
+ box-shadow:0 18px 44px rgba(0,0,0,.20),inset 4px 0 10px rgba(0,0,0,.08);
+ padding:1.4rem 1.35rem 1.1rem 1.7rem;min-height:58vh;box-sizing:border-box;
+ transform-origin:left center}
+.jbb-book.flip-next{animation:jbbNext .55s ease}
+.jbb-book.flip-prev{animation:jbbPrev .55s ease}
+@keyframes jbbNext{0%{transform:rotateY(0)}45%{transform:rotateY(-72deg);
+ opacity:.55}100%{transform:rotateY(0)}}
+@keyframes jbbPrev{0%{transform:rotateY(0)}45%{transform:rotateY(58deg);
+ opacity:.55}100%{transform:rotateY(0)}}
+@media(prefers-reduced-motion:reduce){.jbb-book.flip-next,
+ .jbb-book.flip-prev{animation:none}}
+.jbb-head{text-align:center;margin-bottom:1rem}
+.jbb-title{font-family:Georgia,'Times New Roman',serif;font-size:1.55rem;
+ margin:.1rem 0 .2rem}
+.jbb-version{color:var(--muted);font-size:.88rem;margin:0}
+.jbb-rule{width:64px;height:3px;background:#9E0A1F;border-radius:99px;
+ margin:.7rem auto 0}
+.jbb-text{font-family:Georgia,'Times New Roman',serif;line-height:1.85;
+ text-align:justify}
+.jbb-text .rv{cursor:pointer;border-radius:6px;padding:0 .12em}
+.jbb-text .rv sup{color:#9E0A1F;font-weight:800;font-size:.62em;margin-right:.18em}
+.jbb-text .rv.listen-now{background:rgba(158,10,31,.16)}
+.jbb-foot{display:flex;justify-content:space-between;color:var(--muted);
+ font-size:.82rem;margin-top:1.1rem;border-top:1px solid var(--border);
+ padding-top:.6rem}
+.jbb-edge{position:absolute;top:0;bottom:0;width:11%;border:0;background:transparent;
+ cursor:pointer;z-index:3;color:transparent}
+.jbb-edge.prev{left:0}.jbb-edge.next{right:0}
+.jbb-nav{display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+ max-width:680px;margin:.85rem auto 0}
+.jbb-nav button{border:1px solid var(--border);background:var(--surface);
+ color:var(--text);border-radius:999px;padding:.65rem 1.05rem;font:inherit;
+ font-weight:850;cursor:pointer}
+.jbb-nav button.primary{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+.jbb-nav button:disabled{opacity:.45;cursor:default}
+.jbb-pageinfo{font-weight:800;color:var(--muted);font-size:.9rem;text-align:center}
+.jbb-tools{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center;margin:0 auto .8rem;max-width:680px}
+.jbb-tools button{border:1px solid var(--border);background:var(--surface);
+ color:var(--text);border-radius:999px;padding:.55rem .95rem;font:inherit;
+ font-weight:800;cursor:pointer}
+.jbb-tools button.primary{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+.jbb-status{text-align:center;font-weight:750;color:var(--muted);min-height:1.2em}
+</style>
+<script id="jesus-bible-book-mode">
+(function(){
+"use strict";
+var BOOKS=[["Genesis",50],["Exodus",40],["Leviticus",27],["Numbers",36],["Deuteronomy",34],["Joshua",24],["Judges",21],["Ruth",4],["1 Samuel",31],["2 Samuel",24],["1 Kings",22],["2 Kings",25],["1 Chronicles",29],["2 Chronicles",36],["Ezra",10],["Nehemiah",13],["Esther",10],["Job",42],["Psalms",150],["Proverbs",31],["Ecclesiastes",12],["Song of Solomon",8],["Isaiah",66],["Jeremiah",52],["Lamentations",5],["Ezekiel",48],["Daniel",12],["Hosea",14],["Joel",3],["Amos",9],["Obadiah",1],["Jonah",4],["Micah",7],["Nahum",3],["Habakkuk",3],["Zephaniah",3],["Haggai",2],["Zechariah",14],["Malachi",4],["Matthew",28],["Mark",16],["Luke",24],["John",21],["Acts",28],["Romans",16],["1 Corinthians",16],["2 Corinthians",13],["Galatians",6],["Ephesians",6],["Philippians",4],["Colossians",4],["1 Thessalonians",5],["2 Thessalonians",3],["1 Timothy",6],["2 Timothy",4],["Titus",3],["Philemon",1],["Hebrews",13],["James",5],["1 Peter",5],["2 Peter",3],["1 John",5],["2 John",1],["3 John",1],["Jude",1],["Revelation",22]];
+var CODES=["GEN","EXO","LEV","NUM","DEU","JOS","JDG","RUT","1SA","2SA","1KI","2KI","1CH","2CH","EZR","NEH","EST","JOB","PSA","PRO","ECC","SNG","ISA","JER","LAM","EZK","DAN","HOS","JOL","AMO","OBA","JON","MIC","NAM","HAB","ZEP","HAG","ZEC","MAL","MAT","MRK","LUK","JHN","ACT","ROM","1CO","2CO","GAL","EPH","PHP","COL","1TH","2TH","1TI","2TI","TIT","PHM","HEB","JAS","1PE","2PE","1JN","2JN","3JN","JUD","REV"];
+var SINGLE={"Obadiah":21,"Philemon":25,"2 John":13,"3 John":14,"Jude":25};
+var VERLANG={kjv:"en",web:"en",asv:"en",bsb:"en",darby:"en",ls1910:"fr",rv1909:"es",arc1911:"pt",luther1912:"de",riveduta:"it"};
+var L={book:{en:"Book",fr:"Livre",es:"Libro",pt:"Livro"},
+ desc:{en:"Flip pages, like a real Bible",fr:"Tourne les pages",es:"Pasa las páginas",pt:"Vire as páginas"},
+ version:{en:"Version",fr:"Version",es:"Versión",pt:"Versão"},
+ bookL:{en:"Book",fr:"Livre",es:"Libro",pt:"Livro"},
+ chapter:{en:"Chapter",fr:"Chapitre",es:"Capítulo",pt:"Capítulo"},
+ prev:{en:"← Page",fr:"← Page",es:"← Página",pt:"← Página"},
+ next:{en:"Page →",fr:"Page →",es:"Página →",pt:"Página →"},
+ page:{en:"Page",fr:"Page",es:"Página",pt:"Página"},
+ of:{en:"of",fr:"sur",es:"de",pt:"de"},
+ listen:{en:"▶ Listen",fr:"▶ Écouter",es:"▶ Escuchar",pt:"▶ Ouvir"},
+ pause:{en:"Pause",fr:"Pause",es:"Pausa",pt:"Pausar"},
+ resume:{en:"Resume",fr:"Reprendre",es:"Seguir",pt:"Continuar"},
+ stop:{en:"Stop",fr:"Arrêter",es:"Parar",pt:"Parar"},
+ loading:{en:"Opening the page…",fr:"Ouverture de la page…",es:"Abriendo la página…",pt:"Abrindo a página…"},
+ error:{en:"This chapter could not load. Check your connection and tap the chapter again.",fr:"Ce chapitre n’a pas pu charger. Vérifie ta connexion.",es:"Este capítulo no cargó. Revisa tu conexión.",pt:"Este capítulo não carregou. Verifique sua conexão."},
+ swipe:{en:"Swipe or tap the page edge to turn",fr:"Glisse ou touche le bord pour tourner",es:"Desliza o toca el borde para pasar",pt:"Deslize ou toque na borda para virar"}};
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";return L.book[l]?l:"en";}
+function T(k){return L[k][lang()]||L[k].en;}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function idx(book){for(var i=0;i<BOOKS.length;i++)if(BOOKS[i][0]===book)return i;return 0;}
+var state={active:false,book:"John",chapter:1,page:0,pages:[],verses:[],
+ bookName:"",version:"kjv",gen:0,playing:false,paused:false,qi:0,queue:[]};
+try{var pos=JSON.parse(localStorage.getItem("jesus-bible-position")||"null");
+ if(pos&&pos.book){state.book=pos.book;state.chapter=pos.chapter||1;}
+ var bp=JSON.parse(localStorage.getItem("jesus-bible-book")||"null");
+ if(bp&&bp.book===state.book&&bp.chapter===state.chapter)state.page=bp.page||0;
+}catch(e){}
+var cache={};
+function fetchChapter(book,chapter,version){
+ var key=version+"|"+book+" "+chapter;
+ if(cache[key])return Promise.resolve(cache[key]);
+ var url;
+ if(version==="ls1910")url="https://api.getbible.net/v2/ls1910/"+(idx(book)+1)+"/"+chapter+".json";
+ else{var ref=CODES[idx(book)]+" "+chapter;
+  if(SINGLE[book])ref+=":1-"+SINGLE[book];
+  url="https://bible-api.com/"+encodeURIComponent(ref)+"?translation="+version;}
+ return fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+ .then(function(d){if(!d.verses||!d.verses.length)throw new Error("empty");
+  var out={verses:d.verses,bookName:d.book_name||(d.verses[0]&&d.verses[0].book_name)||book};
+  cache[key]=out;return out;});
+}
+function paginate(verses){
+ var pages=[],cur=[],chars=0;
+ verses.forEach(function(v){
+  var len=String(v.text||"").length+8;
+  if(cur.length&&(chars+len>1450||cur.length>=14)){pages.push(cur);cur=[];chars=0;}
+  cur.push(v);chars+=len;});
+ if(cur.length)pages.push(cur);
+ return pages.length?pages:[[]];
+}
+function savePlace(){
+ var first=state.pages[state.page]&&state.pages[state.page][0];
+ try{
+  localStorage.setItem("jesus-bible-position",JSON.stringify(
+   {book:state.book,chapter:state.chapter,verse:first?first.verse:1}));
+  localStorage.setItem("jesus-bible-book",JSON.stringify(
+   {book:state.book,chapter:state.chapter,page:state.page,version:state.version}));
+ }catch(e){}
+}
+/* Keep Simple Reading's DOM in sync (hidden) so Bible Smart
+   highlight/notes/share/post work from Book pages too. */
+function syncReaderDom(){
+ var rb=$("reader-book"),rc=$("reader-chapter"),rv=$("reader-version"),
+  rt=$("reader-text"),title=$("reader-title");
+ if(rb)rb.value=state.book;
+ if(rc){rc.innerHTML="";
+  for(var i=1;i<=BOOKS[idx(state.book)][1];i++){
+   var o=document.createElement("option");o.value=String(i);
+   o.textContent=T("chapter")+" "+i;rc.appendChild(o);}
+  rc.value=String(state.chapter);}
+ if(rv)rv.value=state.version;
+ if(title)title.textContent=state.bookName+" "+state.chapter;
+ if(rt){rt.innerHTML="";
+  state.verses.forEach(function(v){
+   var s=document.createElement("span");s.className="rv";
+   s.setAttribute("data-verse",String(v.verse));
+   var sup=document.createElement("sup");sup.textContent=String(v.verse);
+   s.appendChild(sup);
+   s.appendChild(document.createTextNode(
+    String(v.text||"").replace(/\s+/g," ").trim()+" "));
+   rt.appendChild(s);});}
+ if(window.JesusBibleSmart)window.JesusBibleSmart.load();
+ setTimeout(syncHighlights,350);
+}
+function syncHighlights(){
+ document.querySelectorAll("#jbb-text .rv").forEach(function(span){
+  var v=span.getAttribute("data-verse");
+  var src=document.querySelector('#reader-text .rv[data-verse="'+v+'"]');
+  if(!src)return;
+  Array.from(span.classList).forEach(function(c){
+   if(c.indexOf("jbs-hl-")===0)span.classList.remove(c);});
+  Array.from(src.classList).forEach(function(c){
+   if(c.indexOf("jbs-hl-")===0)span.classList.add(c);});
+ });
+}
+function fontSize(){
+ var steps=[1.02,1.12,1.22,1.34,1.46],i=2;
+ try{i=parseInt(localStorage.getItem("jesus-bible-font"),10);
+  if(!(i>=0&&i<steps.length))i=2;}catch(e){}
+ return steps[i]+"rem";
+}
+function render(flip){
+ var bookEl=$("jbb-book");if(!bookEl)return;
+ var page=state.pages[state.page]||[];
+ $("jbb-title").textContent=state.bookName+" "+state.chapter;
+ var rv=$("reader-version");
+ $("jbb-version").textContent=rv&&rv.selectedOptions[0]?
+  rv.selectedOptions[0].textContent:state.version.toUpperCase();
+ var text=$("jbb-text");text.style.fontSize=fontSize();
+ text.innerHTML=page.map(function(v){
+  return '<span class="rv" data-verse="'+v.verse+'"><sup>'+v.verse+"</sup>"+
+   esc(String(v.text||"").replace(/\s+/g," ").trim())+" </span>";}).join("");
+ $("jbb-foot-ref").textContent=state.bookName+" "+state.chapter;
+ $("jbb-foot-page").textContent=T("page")+" "+(state.page+1)+" "+T("of")+" "+state.pages.length;
+ $("jbb-pageinfo").textContent=state.bookName+" "+state.chapter+" · "+
+  T("page")+" "+(state.page+1)+" "+T("of")+" "+state.pages.length;
+ $("jbb-prev").disabled=!prevTarget();
+ $("jbb-next").disabled=!nextTarget();
+ syncHighlights();savePlace();
+ if(flip){bookEl.classList.remove("flip-next","flip-prev");
+  void bookEl.offsetWidth;bookEl.classList.add(flip);}
+}
+function prevTarget(){
+ if(state.page>0)return{page:state.page-1};
+ if(state.chapter>1)return{book:state.book,chapter:state.chapter-1,last:true};
+ var i=idx(state.book);
+ if(i>0)return{book:BOOKS[i-1][0],chapter:BOOKS[i-1][1],last:true};
+ return null;
+}
+function nextTarget(){
+ if(state.page<state.pages.length-1)return{page:state.page+1};
+ if(state.chapter<BOOKS[idx(state.book)][1])
+  return{book:state.book,chapter:state.chapter+1,page:0};
+ var i=idx(state.book);
+ if(i<BOOKS.length-1)return{book:BOOKS[i+1][0],chapter:1,page:0};
+ return null;
+}
+function go(target,flip){
+ if(!target)return;
+ stopListen();
+ if(target.book===undefined||(target.book===state.book&&target.chapter===state.chapter)){
+  state.page=target.page;render(flip);return;}
+ load(target.book,target.chapter,target.last?"last":(target.page||0),flip);
+}
+function load(book,chapter,page,flip){
+ var gen=++state.gen;
+ state.book=book;state.chapter=chapter;
+ state.version=($("jbb-version-sel")||{}).value||
+  localStorage.getItem("jesus-bible-version")||"kjv";
+ var st=$("jbb-status");if(st)st.textContent=T("loading");
+ fetchChapter(book,chapter,state.version).then(function(d){
+  if(gen!==state.gen)return;
+  state.verses=d.verses;state.bookName=d.bookName;
+  state.pages=paginate(d.verses);
+  state.page=page==="last"?state.pages.length-1:
+   Math.min(Math.max(page||0,0),state.pages.length-1);
+  if(st)st.textContent=T("swipe");
+  fillPicker();render(flip);syncReaderDom();
+ }).catch(function(){if(gen===state.gen&&st)st.textContent=T("error");});
+}
+function fillPicker(){
+ var vs=$("jbb-version-sel"),bs=$("jbb-book-sel"),cs=$("jbb-chapter-sel");
+ var rv=$("reader-version");
+ if(vs&&rv&&!vs.options.length)vs.innerHTML=rv.innerHTML;
+ if(vs)vs.value=state.version;
+ if(bs&&!bs.options.length){
+  var rb=$("reader-book");
+  bs.innerHTML=rb?rb.innerHTML:BOOKS.map(function(b){
+   return '<option value="'+esc(b[0])+'">'+esc(b[0])+"</option>";}).join("");}
+ if(bs)bs.value=state.book;
+ if(cs){cs.innerHTML="";
+  for(var i=1;i<=BOOKS[idx(state.book)][1];i++){
+   var o=document.createElement("option");o.value=String(i);
+   o.textContent=T("chapter")+" "+i;cs.appendChild(o);}
+  cs.value=String(state.chapter);}
+}
+/* Listen: male voice picker from auth-listen layer. */
+function paintListen(){
+ var p=$("jbb-listen"),pa=$("jbb-pause"),s=$("jbb-stop");
+ if(p)p.textContent=T("listen");
+ if(pa){pa.textContent=state.paused?T("resume"):T("pause");
+  pa.disabled=!state.playing;}
+ if(s){s.textContent=T("stop");s.disabled=!state.playing;}
+}
+function speakNext(){
+ if(!state.playing)return;
+ if(state.qi>=state.queue.length){stopListen();return;}
+ var item=state.queue[state.qi];
+ document.querySelectorAll("#jbb-text .rv.listen-now")
+  .forEach(function(x){x.classList.remove("listen-now");});
+ var el=document.querySelector('#jbb-text .rv[data-verse="'+item.verse+'"]');
+ if(el)el.classList.add("listen-now");
+ var code=VERLANG[state.version]||"en";
+ var picked=window.JesusListenVoice?
+  window.JesusListenVoice.pick(code,state.version):{voice:null,pitch:.9,locale:"en-US"};
+ var u=new SpeechSynthesisUtterance(item.text);
+ u.lang=picked.locale;if(picked.voice)u.voice=picked.voice;
+ u.pitch=picked.pitch;
+ var rate=parseFloat(localStorage.getItem("jesus-listen-rate")||"1")||1;
+ u.rate=rate;
+ u.onend=function(){state.qi++;speakNext();};
+ u.onerror=function(){if(state.playing){state.qi++;speakNext();}};
+ speechSynthesis.speak(u);
+}
+function stopListen(){
+ state.playing=false;state.paused=false;state.qi=0;state.queue=[];
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ document.querySelectorAll("#jbb-text .rv.listen-now")
+  .forEach(function(x){x.classList.remove("listen-now");});
+ paintListen();
+}
+function build(){
+ var section=$("bible");if(!section||$("mode-book"))return;
+ var toggle=section.querySelector(".mode-toggle");if(!toggle)return;
+ var btn=document.createElement("button");
+ btn.type="button";btn.className="mode-btn";btn.id="mode-book";
+ btn.setAttribute("aria-pressed","false");
+ btn.innerHTML='<span class="mode-name">📖 '+esc(T("book"))+'</span>'+
+  '<span class="mode-desc">'+esc(T("desc"))+"</span>";
+ toggle.appendChild(btn);
+ var wrap=document.createElement("div");
+ wrap.id="bible-book-mode";wrap.hidden=true;
+ wrap.innerHTML=
+  '<div class="jbb-picker">'+
+  '<div class="jbb-ver"><label for="jbb-version-sel">'+esc(T("version"))+'</label>'+
+  '<select id="jbb-version-sel"></select></div>'+
+  '<div><label for="jbb-book-sel">'+esc(T("bookL"))+'</label>'+
+  '<select id="jbb-book-sel"></select></div>'+
+  '<div><label for="jbb-chapter-sel">'+esc(T("chapter"))+'</label>'+
+  '<select id="jbb-chapter-sel"></select></div></div>'+
+  '<div class="jbb-tools"><button type="button" class="primary" id="jbb-listen">'+esc(T("listen"))+'</button>'+
+  '<button type="button" id="jbb-pause" disabled>'+esc(T("pause"))+'</button>'+
+  '<button type="button" id="jbb-stop" disabled>'+esc(T("stop"))+"</button></div>"+
+  '<div class="jbb-stage"><article class="jbb-book" id="jbb-book">'+
+  '<div class="jbb-head"><h3 class="jbb-title" id="jbb-title"></h3>'+
+  '<p class="jbb-version" id="jbb-version"></p><div class="jbb-rule"></div></div>'+
+  '<p class="jbb-text" id="jbb-text"></p>'+
+  '<div class="jbb-foot"><span id="jbb-foot-ref"></span>'+
+  '<span id="jbb-foot-page"></span></div>'+
+  '<button type="button" class="jbb-edge prev" id="jbb-edge-prev" aria-label="'+esc(T("prev"))+'">‹</button>'+
+  '<button type="button" class="jbb-edge next" id="jbb-edge-next" aria-label="'+esc(T("next"))+'">›</button>'+
+  "</article></div>"+
+  '<p class="jbb-status" id="jbb-status" role="status"></p>'+
+  '<div class="jbb-nav"><button type="button" id="jbb-prev">'+esc(T("prev"))+'</button>'+
+  '<span class="jbb-pageinfo" id="jbb-pageinfo"></span>'+
+  '<button type="button" class="primary" id="jbb-next">'+esc(T("next"))+"</button></div>";
+ var reader=$("bible-reader-mode");
+ if(reader&&reader.parentNode)reader.parentNode.insertBefore(wrap,reader.nextSibling);
+ else section.appendChild(wrap);
+ btn.addEventListener("click",function(){activate();});
+ ["mode-reader","mode-scroll"].forEach(function(id){
+  var b=$(id);if(b)b.addEventListener("click",function(){deactivate();});});
+ $("jbb-next").addEventListener("click",function(){go(nextTarget(),"flip-next");});
+ $("jbb-prev").addEventListener("click",function(){go(prevTarget(),"flip-prev");});
+ $("jbb-edge-next").addEventListener("click",function(){go(nextTarget(),"flip-next");});
+ $("jbb-edge-prev").addEventListener("click",function(){go(prevTarget(),"flip-prev");});
+ $("jbb-book-sel").addEventListener("change",function(){
+  load(this.value,1,0,"flip-next");});
+ $("jbb-chapter-sel").addEventListener("change",function(){
+  load(state.book,Number(this.value),0,"flip-next");});
+ $("jbb-version-sel").addEventListener("change",function(){
+  state.version=this.value;
+  try{localStorage.setItem("jesus-bible-version",state.version);}catch(e){}
+  var rv=$("reader-version");
+  if(rv&&rv.value!==state.version){rv.value=state.version;
+   rv.dispatchEvent(new Event("change",{bubbles:true}));}
+  load(state.book,state.chapter,state.page,null);});
+ /* Verse tap -> Bible Smart toolbar via synced reader DOM. */
+ $("jbb-text").addEventListener("click",function(e){
+  var span=e.target.closest&&e.target.closest(".rv");if(!span)return;
+  var src=document.querySelector(
+   '#reader-text .rv[data-verse="'+span.getAttribute("data-verse")+'"]');
+  if(src)src.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  setTimeout(syncHighlights,400);
+ });
+ /* Swipe to turn pages. */
+ var tx=null,ty=null,bookEl=$("jbb-book");
+ bookEl.addEventListener("touchstart",function(e){
+  tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+ bookEl.addEventListener("touchend",function(e){
+  if(tx===null)return;
+  var dx=e.changedTouches[0].clientX-tx,
+      dy=e.changedTouches[0].clientY-ty;
+  tx=null;
+  if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4){
+   if(dx<0)go(nextTarget(),"flip-next");
+   else go(prevTarget(),"flip-prev");}
+ },{passive:true});
+ document.addEventListener("keydown",function(e){
+  if(!state.active||section.hidden)return;
+  if(e.key==="ArrowRight")go(nextTarget(),"flip-next");
+  if(e.key==="ArrowLeft")go(prevTarget(),"flip-prev");});
+ $("jbb-listen").addEventListener("click",function(){
+  if(!window.speechSynthesis)return;
+  if(state.playing&&state.paused){speechSynthesis.resume();
+   state.paused=false;paintListen();return;}
+  stopListen();
+  state.queue=state.verses.map(function(v){return{verse:v.verse,
+   text:String(v.text||"").replace(/\s+/g," ").trim()};})
+   .filter(function(x){return x.text;});
+  state.queue.unshift({verse:0,text:state.bookName+" "+state.chapter+"."});
+  state.playing=true;state.paused=false;state.qi=0;paintListen();
+  speakNext();});
+ $("jbb-pause").addEventListener("click",function(){
+  if(!state.playing)return;
+  if(state.paused){speechSynthesis.resume();state.paused=false;}
+  else{speechSynthesis.pause();state.paused=true;}
+  paintListen();});
+ $("jbb-stop").addEventListener("click",stopListen);
+ new MutationObserver(function(){syncHighlights();})
+  .observe($("reader-text")||document.body,
+   {attributes:true,subtree:true,attributeFilter:["class"]});
+ if(localStorage.getItem("jesus-bible-mode")==="book"&&
+    (location.hash||"")==="#bible")activate();
+}
+function activate(){
+ state.active=true;
+ try{localStorage.setItem("jesus-bible-mode","book");}catch(e){}
+ var s=$("bible-scroll-mode"),r=$("bible-reader-mode"),b=$("bible-book-mode");
+ if(s)s.hidden=true;if(r)r.hidden=true;if(b)b.hidden=false;
+ var mb=$("mode-book"),mr=$("mode-reader"),ms=$("mode-scroll");
+ if(mb)mb.setAttribute("aria-pressed","true");
+ if(mr)mr.setAttribute("aria-pressed","false");
+ if(ms)ms.setAttribute("aria-pressed","false");
+ try{var pos=JSON.parse(localStorage.getItem("jesus-bible-position")||"null");
+  if(pos&&pos.book&&(pos.book!==state.book||pos.chapter!==state.chapter)){
+   state.book=pos.book;state.chapter=pos.chapter||1;state.page=0;}
+ }catch(e){}
+ state.version=localStorage.getItem("jesus-bible-version")||state.version;
+ fillPicker();
+ load(state.book,state.chapter,state.page,null);
+}
+function deactivate(){
+ if(!state.active)return;
+ state.active=false;stopListen();
+ var b=$("bible-book-mode");if(b)b.hidden=true;
+ var mb=$("mode-book");if(mb)mb.setAttribute("aria-pressed","false");
+}
+window.addEventListener("hashchange",function(){
+ if((location.hash||"")==="#bible"&&
+    localStorage.getItem("jesus-bible-mode")==="book"&&!state.active)
+  setTimeout(activate,80);
+ if((location.hash||"")!=="#bible")stopListen();});
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);
+ timer=setTimeout(build,250);})
+ .observe(document.body,{childList:true,subtree:true});
+build();
+window.JesusBibleBook={activate:activate,next:function(){go(nextTarget(),"flip-next");},
+ prev:function(){go(prevTarget(),"flip-prev");},state:function(){return state;}};
+})();
+</script>
 </body>
 </html>
