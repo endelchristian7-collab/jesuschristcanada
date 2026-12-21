@@ -1323,6 +1323,54 @@ async function main() {
     check('jesusmind adds church', r.status === 200 && r.json.action === 'church');
     r = await call('POST', '/api/founder/jesusmind', { message: 'List churches' }, authH(founderToken));
     check('jesusmind lists churches', r.status === 200 && /Grace Chapel/.test(r.json.reply));
+
+    console.log('Churches live / near / register');
+    r = await call('POST', '/api/churches', {
+      name: 'Église Espoir', city: 'Joliette', country: 'Canada', language: 'fr',
+      live_url: 'https://www.youtube.com/@endel_christian/live',
+      latitude: 46.02, longitude: -73.44, service_times: 'Dimanche 10h',
+    });
+    check('church register with language+live+coords -> 201', r.status === 201 &&
+      r.json.church.language === 'fr' && /live/.test(r.json.church.live_url), JSON.stringify(r.json));
+    const espoirId = r.json.church.id;
+    r = await call('GET', '/api/churches?language=fr');
+    check('churches language filter fr', r.status === 200 &&
+      r.json.churches.some((c) => c.id === espoirId) &&
+      r.json.churches.every((c) => (c.language || 'en') === 'fr'));
+    r = await call('GET', '/api/churches?near=46.03,-73.45');
+    check('churches near me distance sorted', r.status === 200 &&
+      r.json.churches[0].id === espoirId && r.json.churches[0].distance_km < 5,
+      JSON.stringify(r.json.churches[0]));
+    r = await call('GET', '/api/churches?city=joliette');
+    check('churches manual city search', r.status === 200 &&
+      r.json.churches.some((c) => c.id === espoirId));
+    r = await call('GET', '/api/churches/live');
+    check('live churches curated + registered + searches', r.status === 200 &&
+      r.json.live.some((c) => c.name === 'Elevation Church' && /\/live$/.test(c.live_url)) &&
+      r.json.live.some((c) => c.registered && c.name === 'Église Espoir') &&
+      r.json.searches.length === 4);
+    r = await call('GET', '/api/churches/live?language=es');
+    check('live churches language filter + es search', r.status === 200 &&
+      r.json.live.every((c) => c.language === 'es') &&
+      r.json.searches.length === 1 && /culto en vivo/.test(r.json.searches[0].query));
+    r = await call('POST', '/api/churches/register-interest',
+      { church_id: espoirId, church_name: 'Église Espoir', city: 'Joliette', language: 'fr' });
+    check('register interest guest -> 201 not saved to account', r.status === 201 &&
+      r.json.saved_to_account === false);
+    r = await call('POST', '/api/churches/register-interest',
+      { church_name: 'Église Espoir', city: 'Joliette', language: 'fr',
+        interest: 'I want to visit Sunday.' }, authH(aliceToken));
+    check('register interest logged in saved to account', r.status === 201 &&
+      r.json.saved_to_account === true && r.json.registration.user_id === aliceId);
+    r = await call('GET', '/api/churches/my-registrations');
+    check('my registrations guest -> 401', r.status === 401);
+    r = await call('GET', '/api/churches/my-registrations', undefined, authH(aliceToken));
+    check('my registrations lists saved interest', r.status === 200 &&
+      r.json.registrations.some((x) => x.church_name === 'Église Espoir'));
+    r = await call('GET', '/api/founder/church-registrations', undefined, authH(aliceToken));
+    check('founder registrations non-founder -> 403', r.status === 403);
+    r = await call('GET', '/api/founder/church-registrations', undefined, authH(founderToken));
+    check('founder sees church registrations', r.status === 200 && r.json.registrations.length >= 2);
     r = await call('POST', '/api/founder/jesusmind', { message: 'Move latest to media only' }, authH(founderToken));
     check('jesusmind post destinations edit', r.status === 200 && r.json.action === 'edit' && r.json.data.destinations === 'media', JSON.stringify(r.json));
     r = await call('POST', '/api/founder/jesusmind', { message: 'Can you build everything?' }, authH(founderToken));

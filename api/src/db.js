@@ -33,7 +33,7 @@ const EDITABLE_FIELDS = {
   posts: ['author_name', 'title', 'kind', 'text', 'category', 'image_url', 'media_url', 'media_platform', 'pinned', 'featured', 'destinations'],
   community: ['name', 'message'],
   prayers: ['name', 'request'],
-  churches: ['name', 'city', 'province', 'country', 'address', 'service_times', 'contact_email', 'website'],
+  churches: ['name', 'city', 'province', 'country', 'address', 'service_times', 'contact_email', 'website', 'language', 'live_url', 'latitude', 'longitude'],
   portfolios: ['name', 'bio', 'picture_url', 'instagram', 'facebook', 'tiktok', 'youtube', 'website', 'blog'],
   comments: ['author_name', 'text'],
   conversations: ['name'],
@@ -128,6 +128,22 @@ const DDL = {
        service_times TEXT,
        contact_email TEXT,
        website TEXT,
+       language TEXT,
+       live_url TEXT,
+       latitude DOUBLE PRECISION,
+       longitude DOUBLE PRECISION,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS church_registrations (
+       id SERIAL PRIMARY KEY,
+       user_id INTEGER,
+       church_id INTEGER,
+       church_name TEXT,
+       city TEXT,
+       language TEXT,
+       interest TEXT,
+       name TEXT,
+       contact_email TEXT,
        created_at TEXT NOT NULL
      )`,
     `CREATE TABLE IF NOT EXISTS donations (
@@ -392,6 +408,22 @@ const DDL = {
        service_times TEXT,
        contact_email TEXT,
        website TEXT,
+       language TEXT,
+       live_url TEXT,
+       latitude REAL,
+       longitude REAL,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS church_registrations (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       user_id INTEGER,
+       church_id INTEGER,
+       church_name TEXT,
+       city TEXT,
+       language TEXT,
+       interest TEXT,
+       name TEXT,
+       contact_email TEXT,
        created_at TEXT NOT NULL
      )`,
     `CREATE TABLE IF NOT EXISTS donations (
@@ -686,7 +718,12 @@ function buildAdapter(kind, query, runDdl) {
         `ALTER TABLE posts ADD COLUMN kind TEXT NOT NULL DEFAULT 'post'`,
         `ALTER TABLE posts ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`,
         `ALTER TABLE posts ADD COLUMN featured INTEGER NOT NULL DEFAULT 0`,
-        `ALTER TABLE posts ADD COLUMN destinations TEXT NOT NULL DEFAULT 'feed,community,media'`, 
+        `ALTER TABLE posts ADD COLUMN destinations TEXT NOT NULL DEFAULT 'feed,community,media'`,
+        // Churches live/near/language (2026-12-20).
+        `ALTER TABLE churches ADD COLUMN language TEXT`,
+        `ALTER TABLE churches ADD COLUMN live_url TEXT`,
+        `ALTER TABLE churches ADD COLUMN latitude REAL`,
+        `ALTER TABLE churches ADD COLUMN longitude REAL`, 
       ]) {
         try { await query(stmt); } catch { /* already migrated */ }
       }
@@ -775,7 +812,7 @@ function buildAdapter(kind, query, runDdl) {
     async listChurches(limit = 500) {
       return query(
         `SELECT id, name, city, province, country, address, service_times,
-                contact_email, website, created_at
+                contact_email, website, language, live_url, latitude, longitude, created_at
            FROM churches ORDER BY name ASC, id ASC LIMIT ?`,
         [limit]
       );
@@ -784,23 +821,46 @@ function buildAdapter(kind, query, runDdl) {
       const rows = await query(
         `INSERT INTO churches
            (name, city, province, country, address, service_times,
-            contact_email, website, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            contact_email, website, language, live_url, latitude, longitude, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING id, name, city, province, country, address, service_times,
-                   contact_email, website, created_at`,
+                   contact_email, website, language, live_url, latitude, longitude, created_at`,
         [
-          c.name,
-          c.city,
-          c.province,
-          c.country,
-          c.address,
-          c.service_times,
-          c.contact_email,
-          c.website,
+          c.name, c.city, c.province || null, c.country || null, c.address || null,
+          c.service_times || null, c.contact_email || null, c.website || null,
+          c.language || null, c.live_url || null,
+          c.latitude == null ? null : Number(c.latitude),
+          c.longitude == null ? null : Number(c.longitude),
           nowIso(),
         ]
       );
       return rows[0];
+    },
+
+    async createChurchRegistration(r) {
+      const rows = await query(
+        `INSERT INTO church_registrations
+           (user_id, church_id, church_name, city, language, interest, name, contact_email, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id, user_id, church_id, church_name, city, language, interest, name, contact_email, created_at`,
+        [r.user_id || null, r.church_id || null, r.church_name || null, r.city || null,
+         r.language || null, r.interest || null, r.name || null, r.contact_email || null, nowIso()]
+      );
+      return rows[0];
+    },
+    async listChurchRegistrationsByUser(userId, limit = 100) {
+      return query(
+        `SELECT id, user_id, church_id, church_name, city, language, interest, name, contact_email, created_at
+           FROM church_registrations WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+        [userId, limit]
+      );
+    },
+    async listChurchRegistrations(limit = 200) {
+      return query(
+        `SELECT id, user_id, church_id, church_name, city, language, interest, name, contact_email, created_at
+           FROM church_registrations ORDER BY id DESC LIMIT ?`,
+        [limit]
+      );
     },
 
     // ---- Donations ----

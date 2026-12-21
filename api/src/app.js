@@ -276,6 +276,10 @@ function createApp(db, options = {}) {
     max: 10,
     message: 'Too many submissions. Please wait a few minutes and try again.',
   });
+  const churchLimit = rateLimit({
+    windowMs: 10 * 60 * 1000, max: 30,
+    message: 'Too many church submissions. Please wait a few minutes and try again.',
+  });
   const tapLimit = rateLimit({ windowMs: 60 * 1000, max: 60 });
   const checkoutLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 20 });
   const messageLimit = rateLimit({
@@ -1071,26 +1075,122 @@ function createApp(db, options = {}) {
     })
   );
 
-  // ---- Church directory ----
-  app.get(
-    '/api/churches',
+  // ---- Church directory + live services + near me (2026-12-20) ----
+  const CHURCH_LANGUAGES = ['en', 'fr', 'es', 'pt', 'other'];
+  // Curated live-service channels (official YouTube /live pages).
+  // A channel is live on its own schedule; /live opens the current
+  // or next service, /streams lists upcoming. FR/ES/PT also get
+  // YouTube live-search links per language (lawful, no scraping).
+  const LIVE_CHURCHES = [
+    { name: 'Elevation Church', language: 'en', city: 'Charlotte, USA', handle: '@ElevationChurch' },
+    { name: 'Hillsong Worship', language: 'en', city: 'Sydney, Australia', handle: '@hillsongworship' },
+    { name: 'Bethel Music', language: 'en', city: 'Redding, USA', handle: '@bethelmusic' },
+    { name: 'TBN', language: 'en', city: 'USA', handle: '@tbn' },
+    { name: "The Potter's House", language: 'en', city: 'Dallas, USA', handle: '@tphdallas' },
+    { name: 'Joel Osteen / Lakewood', language: 'en', city: 'Houston, USA', handle: '@JoelOsteen' },
+    { name: 'Endel Christian', language: 'fr', city: 'Joliette, Canada', handle: '@endel_christian' },
+  ].map((c) => ({
+    ...c,
+    live_url: `https://www.youtube.com/${c.handle}/live`,
+    upcoming_url: `https://www.youtube.com/${c.handle}/streams`,
+    platform: 'youtube',
+  }));
+  const LIVE_SEARCH = {
+    en: 'church service live now', fr: 'culte en direct église',
+    es: 'culto en vivo iglesia', pt: 'culto ao vivo igreja',
+  };
+  function churchDistanceKm(aLat, aLng, bLat, bLng) {
+    const R = 6371, rad = (x) => (x * Math.PI) / 180;
+    const dLat = rad(bLat - aLat), dLng = rad(bLng - aLng);
+    const h = Math.sin(dLat / 2) ** 2 +
+      Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 10) / 10;
+  }
+  app.get('/api/churches/live', wrap(async (req, res) => {
+    const language = cleanText(req.query.language).toLowerCase();
+    const registered = (await db.listChurches(500))
+      .filter((c) => c.live_url)
+      .map((c) => ({ name: c.name, language: c.language || 'en', city: c.city,
+        live_url: c.live_url, upcoming_url: c.live_url, platform: 'church', registered: true }));
+    let live = [...registered, ...LIVE_CHURCHES];
+    if (CHURCH_LANGUAGES.includes(language)) {
+      live = live.filter((c) => c.language === language);
+    }
+    const searches = Object.entries(LIVE_SEARCH)
+      .filter(([lang]) => !language || lang === language)
+      .map(([lang, q]) => ({ language: lang, query: q,
+        url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=EgJAAQ%253D%253D` }));
+    res.json({ live, searches,
+      note: 'Live pages open the current or next service on the church channel schedule.' });
+  }));
+  app.get('/api/churches', wrap(async (req, res) => {
+    let churches = await db.listChurches(500);
+    const language = cleanText(req.query.language).toLowerCase();
+    const city = cleanText(req.query.city).toLowerCase();
+    if (CHURCH_LANGUAGES.includes(language)) {
+      churches = churches.filter((c) => (c.language || 'en') === language);
+    }
+    if (city) {
+      churches = churches.filter((c) =>
+        `${c.city || ''} ${c.province || ''} ${c.country || ''}`.toLowerCase().includes(city));
+    }
+    const near = cleanText(req.query.near).split(',').map(Number);
+    if (near.length === 2 && near.every(Number.isFinite) &&
+        Math.abs(near[0]) <= 90 && Math.abs(near[1]) <= 180) {
+      churches = churches.map((c) => ({
+        ...c,
+        distance_km: c.latitude != null && c.longitude != null
+          ? churchDistanceKm(near[0], near[1], Number(c.latitude), Number(c.longitude))
+          : null,
+      })).sort((a, b) => (a.distance_km == null) - (b.distance_km == null) ||
+        (a.distance_km || 0) - (b.distance_km || 0));
+    }
+    res.json({ churches });
+  }));
+  app.post('/api/churches/register-interest', churchLimit, honeypot('company'),
     wrap(async (req, res) => {
-      res.json({ churches: await db.listChurches(500) });
-    })
-  );
-
-  app.post(
-    '/api/churches',
-    createLimit,
-    honeypot('company'),
+      const body = req.body || {};
+      const churchName = optionalText(body.church_name, 160);
+      const city = optionalText(body.city, 120);
+      if (!churchName && !city) {
+        return res.status(400).json({ error: 'Tell us a church name or your city.' });
+      }
+      const language = CHURCH_LANGUAGES.includes(cleanText(body.language).toLowerCase())
+        ? cleanText(body.language).toLowerCase() : 'en';
+      const contactEmail = optionalText(body.contact_email, 120);
+      if (contactEmail && !EMAIL_RE.test(contactEmail)) {
+        return res.status(400).json({ error: 'Contact email does not look valid.' });
+      }
+      if (founderContentBlocked(churchName, city, body.interest)) {
+        return res.status(422).json({ error: 'This does not fit the platform content rule.' });
+      }
+      const registration = await db.createChurchRegistration({
+        user_id: req.user ? req.user.id : null,
+        church_id: Number.isInteger(Number(body.church_id)) && Number(body.church_id) > 0
+          ? Number(body.church_id) : null,
+        church_name: churchName, city, language,
+        interest: optionalText(body.interest, 500) || 'I want to join / visit this church.',
+        name: optionalText(body.name, 120) || (req.user ? req.user.display_name : null),
+        contact_email: contactEmail,
+      });
+      res.status(201).json({ ok: true, registration,
+        saved_to_account: Boolean(req.user) });
+    }));
+  app.get('/api/churches/my-registrations', wrap(async (req, res) => {
+    if (!req.user) return res.status(401).json({ error: 'Log in to see your church registrations.' });
+    res.json({ registrations: await db.listChurchRegistrationsByUser(req.user.id) });
+  }));
+  app.get('/api/founder/church-registrations', wrap(async (req, res) => {
+    if (!requireFounderSession(req, res)) return;
+    res.json({ registrations: await db.listChurchRegistrations(200) });
+  }));
+  app.post('/api/churches', churchLimit, honeypot('company'),
     wrap(async (req, res) => {
       const body = req.body || {};
       const name = cleanText(body.name);
       const city = cleanText(body.city);
       if (name.length < 1 || name.length > 120) {
-        return res
-          .status(400)
-          .json({ error: 'Church name is required (max 120 characters).' });
+        return res.status(400).json({ error: 'Church name is required (max 120 characters).' });
       }
       if (city.length < 1 || city.length > 80) {
         return res.status(400).json({ error: 'City is required (max 80 characters).' });
@@ -1101,23 +1201,34 @@ function createApp(db, options = {}) {
       }
       let website = optionalText(body.website, 300);
       if (website && !/^https?:\/\//i.test(website)) {
-        return res
-          .status(400)
-          .json({ error: 'Website must start with http:// or https://.' });
+        return res.status(400).json({ error: 'Website must start with http:// or https://.' });
+      }
+      let liveUrl = optionalText(body.live_url, 500);
+      if (liveUrl && !/^https?:\/\//i.test(liveUrl)) {
+        return res.status(400).json({ error: 'Live link must start with http:// or https://.' });
+      }
+      const language = CHURCH_LANGUAGES.includes(cleanText(body.language).toLowerCase())
+        ? cleanText(body.language).toLowerCase() : 'en';
+      const latitude = body.latitude === '' || body.latitude == null ? null : Number(body.latitude);
+      const longitude = body.longitude === '' || body.longitude == null ? null : Number(body.longitude);
+      if ((latitude != null && (!Number.isFinite(latitude) || Math.abs(latitude) > 90)) ||
+          (longitude != null && (!Number.isFinite(longitude) || Math.abs(longitude) > 180))) {
+        return res.status(400).json({ error: 'Location coordinates are invalid.' });
+      }
+      if (founderContentBlocked(name, city, body.address)) {
+        return res.status(422).json({ error: 'This does not fit the platform content rule.' });
       }
       const church = await db.createChurch({
-        name,
-        city,
+        name, city,
         province: optionalText(body.province, 80),
         country: optionalText(body.country, 80),
         address: optionalText(body.address, 200),
         service_times: optionalText(body.service_times, 200),
-        contact_email: contactEmail,
-        website,
+        contact_email: contactEmail, website, language,
+        live_url: liveUrl, latitude, longitude,
       });
       res.status(201).json({ church });
-    })
-  );
+    }));
 
   // ---- Messages: groups, teams, DMs ----
   // Logged in, identity is the account (user id + forced display
