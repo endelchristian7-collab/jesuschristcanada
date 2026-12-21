@@ -17096,5 +17096,73 @@ build();
 window.JesusChurchesLive={refresh:function(){loadLive();loadNear();loadMine();}};
 })();
 </script>
+<!-- jesus-churches-bottom-nav layer (Endel 2026-12-20): Churches on the main page
+     bottom nav before Media: Feed Bible Churches Media Messages Profile.
+     Preserve/re-append after every export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-churches-bottom-nav-style">
+.bottom-nav a{flex:1 1 0!important;min-width:0!important}
+@media(max-width:860px){
+ .bottom-nav{gap:0!important;padding-left:.25rem!important;padding-right:.25rem!important}
+ .bottom-nav a{font-size:.66rem!important;padding:.45rem 0!important;letter-spacing:-.01em}
+ .bottom-nav a svg{width:21px!important;height:21px!important}
+}
+@media(max-width:380px){
+ .bottom-nav a{font-size:.6rem!important}
+ .bottom-nav a svg{width:20px!important;height:20px!important}
+}
+</style>
+<script id="jesus-churches-bottom-nav">
+(function(){
+"use strict";
+var LABELS={en:"Churches",fr:"Églises",es:"Iglesias",pt:"Igrejas"};
+var ICON='<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v4M10 4.5h4"/><path d="M5 21V11l7-4.5L19 11v10"/><path d="M3 21h18M10 21v-5a2 2 0 0 1 4 0v5"/></svg>';
+function lang(){
+ var l=(document.documentElement.lang||"").slice(0,2).toLowerCase();
+ if(!LABELS[l]){try{l=(localStorage.getItem("jesus-lang")||"en").slice(0,2);}catch(e){l="en";}}
+ return LABELS[l]?l:"en";
+}
+function label(a){
+ var want=LABELS[lang()];
+ Array.prototype.forEach.call(a.childNodes,function(n){
+  if(n.nodeType===3&&n.textContent.trim()&&n.textContent.trim()!==want)
+   n.textContent=n.textContent.replace(n.textContent.trim(),want);
+ });
+ a.setAttribute("aria-label",want);
+}
+function syncActive(a){
+ var hash=(window.location.hash||"").replace(/^#/,"").split("?")[0];
+ var active=hash==="churches";
+ a.classList.toggle("active",active);
+ if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+}
+function build(){
+ var nav=document.querySelector(".bottom-nav");if(!nav)return;
+ var a=nav.querySelector('a[data-nav="churches"]');
+ var media=nav.querySelector('a[data-nav="media"]');
+ if(!a){
+  a=document.createElement("a");
+  a.href="#churches";a.setAttribute("data-nav","churches");
+  a.innerHTML=ICON+"\n        Churches\n      ";
+  a.addEventListener("click",function(){
+   if(window.location.hash==="#churches"){
+    try{window.scrollTo({top:0,left:0,behavior:"instant"});}
+    catch(e){window.scrollTo(0,0);}
+   }
+  });
+ }
+ if(media&&a.nextSibling!==media)nav.insertBefore(a,media);
+ else if(!media&&a.parentNode!==nav)nav.appendChild(a);
+ label(a);syncActive(a);
+}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(build,120);})
+ .observe(document.body,{childList:true,subtree:true});
+new MutationObserver(build).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+document.addEventListener("jesus-lang-changed",function(){setTimeout(build,60);});
+window.addEventListener("hashchange",build);
+build();
+window.JesusChurchesBottomNav={refresh:build};
+})();
+</script>
 </body>
 </html>
