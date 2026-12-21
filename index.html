@@ -17236,5 +17236,149 @@ window.JesusChurchesBottomNav={refresh:build};
  .bottom-nav a svg{width:19px!important;height:19px!important}
 }
 </style>
+<!-- jesus-churches-live-video (Endel 2026-12-20): live church cards
+     show a 16:9 YouTube screen (poster + LIVE badge), tap plays
+     inline (channel live_stream embed or video embed), poster
+     fallback, language filters keep working (re-enhance on
+     re-render), phone fit, pause offscreen / single media.
+     Preserve/re-append after every export/mirror. -->
+<style id="jesus-churches-live-video-style">
+#churches .chl-item{min-width:0;box-sizing:border-box}
+.chlv-stage{position:relative;width:100%;max-width:100%;aspect-ratio:16/9;
+ border-radius:14px;overflow:hidden;margin:0 0 .7rem;background:#111;
+ box-sizing:border-box}
+.chlv-poster{position:absolute;inset:0;width:100%;height:100%;border:0;
+ padding:0;cursor:pointer;display:block;color:#fff;font:inherit;
+ background:linear-gradient(135deg,#9E0A1F 0%,#5c0613 55%,#1a1a2e 100%)}
+.chlv-poster img{position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;display:block}
+.chlv-shade{position:absolute;inset:0;
+ background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.55))}
+.chlv-initial{position:absolute;inset:0;display:flex;align-items:center;
+ justify-content:center;font-size:3.2rem;font-weight:900;
+ color:rgba(255,255,255,.28);letter-spacing:.02em}
+.chlv-live{position:absolute;top:.6rem;left:.6rem;background:#e11d48;
+ color:#fff;font-size:.72rem;font-weight:900;letter-spacing:.08em;
+ padding:.28rem .55rem;border-radius:6px;display:inline-flex;
+ align-items:center;gap:.35rem}
+.chlv-live i{width:.45rem;height:.45rem;border-radius:50%;background:#fff;
+ display:inline-block}
+.chlv-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:3.6rem;height:3.6rem;border-radius:50%;background:rgba(158,10,31,.94);
+ display:flex;align-items:center;justify-content:center;
+ box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.chlv-play svg{width:1.5rem;height:1.5rem;fill:#fff;margin-left:.18rem}
+.chlv-name{position:absolute;left:.7rem;right:.7rem;bottom:1.9rem;
+ font-weight:850;font-size:1rem;text-align:left;text-shadow:0 2px 8px rgba(0,0,0,.6);
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chlv-tap{position:absolute;left:.7rem;bottom:.55rem;font-size:.82rem;
+ font-weight:750;opacity:.95;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.chlv-stage iframe{position:absolute;inset:0;width:100%;height:100%;
+ border:0;display:block;background:#000}
+@media(max-width:380px){.chlv-initial{font-size:2.6rem}
+ .chlv-play{width:3.1rem;height:3.1rem}.chlv-name{font-size:.92rem}}
+</style>
+<script id="jesus-churches-live-video">
+(function(){
+"use strict";
+/* Curated live channels: handle -> YouTube channel ID (from the
+   platform discovery registry) so the live screen can embed via
+   youtube.com/embed/live_stream?channel=ID. */
+var CHANNELS={
+ "@elevationchurch":"UCIQqvZbHSwX0yKNVK1MyYjQ",
+ "@hillsongworship":"UC4q12NoPNySbVqwpw4iO5Vg",
+ "@bethelmusic":"UCbertc-gMbkkHuSmg0qwnxw",
+ "@tbn":"UCq1BLq3MpYj0-77WKQPu5Cg",
+ "@tphdallas":"UCjQbTcszB-gRhDByY9WhySw",
+ "@joelosteen":"UCvxWyn4rfcI2H9APhfUIB1Q",
+ "@endel_christian":"UCbO8XtGLWwOrsy8yc5Hb1Rg"};
+var TAP={en:"Tap to watch live",fr:"Touche pour regarder en direct",
+ es:"Toca para ver en vivo",pt:"Toque para assistir ao vivo"};
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||
+ localStorage.getItem("jesus-lang")||"en";
+ return TAP[l]?l:"en";}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function embedFor(url){
+ if(!url)return null;
+ var m=url.match(/[?&]v=([A-Za-z0-9_-]{6,})/)||
+  url.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/)||
+  url.match(/youtube\.com\/(?:live|embed|shorts)\/([A-Za-z0-9_-]{6,})/);
+ if(m&&m[1]!=="live_stream")
+  return{src:"https://www.youtube-nocookie.com/embed/"+m[1],
+   thumb:"https://i.ytimg.com/vi/"+m[1]+"/hqdefault.jpg"};
+ m=url.match(/youtube\.com\/channel\/(UC[A-Za-z0-9_-]{10,})/);
+ if(m)return{src:"https://www.youtube-nocookie.com/embed/live_stream?channel="+m[1],thumb:""};
+ m=url.match(/youtube\.com\/(@[A-Za-z0-9_.-]+)/);
+ if(m&&CHANNELS[m[1].toLowerCase()])
+  return{src:"https://www.youtube-nocookie.com/embed/live_stream?channel="+
+   CHANNELS[m[1].toLowerCase()],thumb:""};
+ return null;
+}
+function pauseFrame(frame){
+ try{frame.contentWindow.postMessage(JSON.stringify(
+  {event:"command",func:"pauseVideo",args:[]}),"*");}catch(e){}
+}
+var io=("IntersectionObserver" in window)?new IntersectionObserver(function(es){
+ es.forEach(function(en){
+  var frame=en.target.querySelector("iframe");
+  if(frame&&en.intersectionRatio<0.25)pauseFrame(frame);
+ });
+},{threshold:[0,0.25,0.5]}):null;
+function enhance(item){
+ if(!item||item.querySelector(".chlv-stage"))return;
+ var link=item.querySelector('.chl-actions a[href*="youtube"]')||
+  item.querySelector('a[href*="youtube"]');
+ if(!link)return;
+ var info=embedFor(link.href);if(!info)return;
+ var nameEl=item.querySelector("b");
+ var name=nameEl?nameEl.textContent.replace(/^\s+/,""):"Live";
+ var stage=document.createElement("div");stage.className="chlv-stage";
+ stage.innerHTML='<button type="button" class="chlv-poster" '+
+  'aria-label="'+esc(name)+' — '+esc(TAP[lang()])+'">'+
+  (info.thumb?'<img loading="lazy" decoding="async" alt="" src="'+
+   esc(info.thumb)+'">':"")+
+  '<span class="chlv-shade"></span>'+
+  (info.thumb?"":'<span class="chlv-initial">'+esc(name.slice(0,1))+'</span>')+
+  '<span class="chlv-live"><i></i>LIVE</span>'+
+  '<span class="chlv-play"><svg viewBox="0 0 24 24" aria-hidden="true">'+
+  '<path d="M8 5v14l11-7z"/></svg></span>'+
+  '<span class="chlv-name">'+esc(name)+'</span>'+
+  '<span class="chlv-tap">'+esc(TAP[lang()])+'</span></button>';
+ var img=stage.querySelector("img");
+ if(img)img.addEventListener("error",function(){img.remove();});
+ stage.querySelector(".chlv-poster").addEventListener("click",function(){
+  if(window.JesusSingleMedia)window.JesusSingleMedia.pauseAll();
+  document.querySelectorAll(".chlv-stage iframe").forEach(pauseFrame);
+  var frame=document.createElement("iframe");
+  frame.src=info.src+(info.src.indexOf("?")>=0?"&":"?")+
+   "autoplay=1&playsinline=1&enablejsapi=1&rel=0";
+  frame.title=name;
+  frame.allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen";
+  frame.allowFullscreen=true;
+  frame.setAttribute("allowfullscreen","");
+  stage.innerHTML="";stage.appendChild(frame);
+  if(io)io.observe(stage);
+ });
+ item.insertBefore(stage,item.firstChild);
+}
+function scan(){
+ document.querySelectorAll("#chl-live .chl-item, #chl-near .chl-item")
+  .forEach(enhance);
+}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);
+ timer=setTimeout(scan,200);})
+ .observe(document.body,{childList:true,subtree:true});
+window.addEventListener("hashchange",function(){
+ document.querySelectorAll(".chlv-stage iframe").forEach(pauseFrame);
+ setTimeout(scan,80);});
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden)
+  document.querySelectorAll(".chlv-stage iframe").forEach(pauseFrame);});
+scan();
+window.JesusChurchesLiveVideo={refresh:scan};
+})();
+</script>
 </body>
 </html>
