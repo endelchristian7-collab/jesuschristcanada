@@ -2175,6 +2175,7 @@ function createApp(db, options = {}) {
   const SETTING_KEYS = {
     welcome: 300, about_mission: 2000, announcement: 500,
     section_titles: 4000, design: 1000, algorithm: 6000,
+    custom_pages: 12000, custom_media_categories: 2000,
   };
   app.get('/api/settings', wrap(async (req, res) => {
     res.json({ settings: await db.getSettings() });
@@ -2209,6 +2210,14 @@ function createApp(db, options = {}) {
             if (!['compact', 'comfortable'].includes(raw.feed_density)) return res.status(400).json({ error: 'feed_density must be compact or comfortable.' });
             value.feed_density = raw.feed_density;
           }
+          if ('font_scale' in raw) {
+            if (!['small', 'normal', 'large'].includes(raw.font_scale)) return res.status(400).json({ error: 'font_scale must be small, normal or large.' });
+            value.font_scale = raw.font_scale;
+          }
+          if ('corner_style' in raw) {
+            if (!['rounded', 'square'].includes(raw.corner_style)) return res.status(400).json({ error: 'corner_style must be rounded or square.' });
+            value.corner_style = raw.corner_style;
+          }
         } else {
           for (const field of ['feed_minutes', 'media_minutes']) {
             if (field in raw) {
@@ -2237,6 +2246,12 @@ function createApp(db, options = {}) {
           if (JSON.stringify(value).length > SETTING_KEYS.algorithm) {
             return res.status(400).json({ error: 'algorithm settings are too long.' });
           }
+        }
+      } else if (key === 'custom_pages' || key === 'custom_media_categories') {
+        if (!Array.isArray(raw)) return res.status(400).json({ error: `${key} must be an array.` });
+        value = raw.slice(0, 40);
+        if (JSON.stringify(value).length > SETTING_KEYS[key]) {
+          return res.status(400).json({ error: `${key} is too long.` });
         }
       } else if (key === 'section_titles') {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -3270,8 +3285,8 @@ function createApp(db, options = {}) {
     })
   );
 
-  // ---- ChristMind builder AI (Endel, 2026-12-19) ----
-  // Guided builder AI inside Founder Studio: natural commands in
+  // ---- JesusMind builder AI (Endel, 2026-12-19; renamed JesusMind 2026-12-20, ChristMind alias kept) ----
+  // Guided builder AI (JesusMind) inside Founder Studio: natural commands in
   // English/French execute REAL founder actions (publish, pin,
   // design presets, algorithm setup, stats). Honest limit: no LLM
   // key is configured, so this is a command engine, not ChatGPT;
@@ -3286,7 +3301,7 @@ function createApp(db, options = {}) {
   function cmNorm(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
-  async function christMind(req, body) {
+  async function christMindSingle(req, body) {
     const raw = cleanText(body.message).slice(0, 2000);
     const lang = cleanText(body.language).toLowerCase().startsWith('fr') ||
       /\b(bonjour|publie|ajoute|change|supprime|epingle|aide|merci|combien|membres|gens|cliquent|statistiques|activite|populaires|decouverte|plateforme)\b/.test(cmNorm(raw)) ? 'fr' : 'en';
@@ -3313,14 +3328,15 @@ function createApp(db, options = {}) {
     const quoted = (raw.match(/["«](.+?)["»]/) || [])[1] || null;
 
     // Help / explain platform
-    if (/\b(help|aide|what can you do|que peux|explain|explique|commands|commandes)\b/.test(t)) {
-      return say('I am ChristMind, your builder in Founder Studio. I can: publish a link/text as post, reel, documentary, movie, podcast, music, blog, verse or announcement; pin/feature/edit/delete content; change welcome, about, announcement and section titles; change design (accent red/blue/purple/green, dark/light default, icon size, feed density); set the algorithm (Feed/Media cadence, categories on/off, Spotify on/off, add a YouTube source, run discovery now); add a church; answer with real analytics; review user Media submissions waiting for you ("moderation queue", "approve submission #id"); show/reset/boost what the algorithm learned from your Likes/comments; show/sync your linked YouTube/Instagram/TikTok/Facebook/Spotify/Amazon Music and turn auto-share on/off. Example: "Publish this documentary: https://youtube.com/…"',
-        'Je suis ChristMind, ton constructeur dans le Studio du Fondateur. Je peux : publier un lien/texte (post, reel, documentaire, film, podcast, musique, blog, verset, annonce) ; épingler/mettre à la une/modifier/supprimer ; changer bienvenue, à propos, annonce et titres ; changer le design (couleur rouge/bleu/violet/vert, sombre/clair, taille des icônes, densité) ; régler l’algorithme (cadence Fil/Médias, catégories, Spotify, ajouter une source YouTube, lancer la découverte) ; ajouter une église ; statistiques et invitations ; montrer/réinitialiser ce que l’algorithme a appris de tes J’aime/commentaires ; montrer/synchroniser tes réseaux liés.', 'help');
+    if (/\b(help|aide|what can you do|que peux|explain|explique|commands|commandes|everything|anything|build anything|tout construire|jesusmind|christmind)\b/.test(t) &&
+        !/(publish|publie|create|cree|build|construis|add|ajoute)\s+(a |an |the |une |un |le |la )?(page|section|post|reel|blog|verse|verset|church|eglise|portfolio)/.test(t)) {
+      return say('I am JesusMind, your builder in Founder Studio, Endel. Tell me what to build and I execute it: create/edit/delete/hide your own pages and sections ("Create a page called Prayer Wall: text…", "List my pages"); publish post/reel/documentary/movie/podcast/music/blog/verse/announcement; pin/feature/edit title-text-category-destinations/delete content (delete asks confirmation); welcome/about/announcement/section titles; design accent, dark/light, icon size, feed density, font size, rounded/square corners; algorithm cadence/categories/Spotify/YouTube sources/run discovery; taste learning; linked socials sync/share/auto-share; moderation queue approve/reject; churches and portfolios add/edit/delete/list; users list/search, make moderator/admin/member (founder protected); media categories; real analytics answers. Multi-step works: "Create a page called Youth: … then pin latest then show stats". Honest limit: I am a guided builder executing supported commands, not a general LLM — if a request needs new code, I will say so clearly instead of faking it.',
+        'Je suis JesusMind, ton constructeur dans le Studio du Fondateur, Endel. Dis-moi quoi construire et je l’exécute : créer/modifier/supprimer/cacher tes pages et sections (« Crée une page appelée Mur de prière : texte… ») ; publier post/reel/documentaire/film/podcast/musique/blog/verset/annonce ; épingler/mettre à la une/modifier/supprimer (confirmation avant suppression) ; bienvenue/à propos/annonce/titres ; design couleur, sombre/clair, icônes, densité, taille du texte, coins ronds/carrés ; algorithme, goût appris, réseaux liés, modération, églises, portfolios, utilisateurs, catégories média, statistiques réelles. Plusieurs étapes : « Crée une page… puis épingle le dernier puis montre les statistiques ». Limite honnête : je suis un constructeur guidé qui exécute les commandes prises en charge, pas un modèle général — si ça demande du nouveau code, je le dis clairement.', 'help');
     }
     // Greeting / thanks — direct, warm, then useful next steps.
     if (/^(hi|hello|hey|bonjour|salut|peace|shalom)\b/.test(t) && t.length < 40) {
-      return say('Peace, Endel. I am ChristMind, your builder. Ask me directly: "Are people clicking the platform?", "How many members?", "Top posts", or tell me what to build.',
-        'Paix, Endel. Je suis ChristMind, ton constructeur. Demande-moi directement : « Les gens cliquent-ils sur la plateforme ? », « Combien de membres ? », « Publications populaires », ou dis-moi quoi construire.', 'chat');
+      return say('Peace, Endel. I am JesusMind, your builder. Ask me directly: "Are people clicking the platform?", "How many members?", "Top posts", or tell me what to build.',
+        'Paix, Endel. Je suis JesusMind, ton constructeur. Demande-moi directement : « Les gens cliquent-ils sur la plateforme ? », « Combien de membres ? », « Publications populaires », ou dis-moi quoi construire.', 'chat');
     }
     if (/\b(thank|thanks|merci)\b/.test(t) && t.length < 60) {
       return say('You are welcome, Endel. Thank God. What shall we build next?',
@@ -3328,7 +3344,7 @@ function createApp(db, options = {}) {
     }
 
     // Media moderation queue (Endel, 2026-12-19): uncertain user
-    // submissions wait for him; ChristMind lists/approves/rejects.
+    // submissions wait for him; JesusMind lists/approves/rejects.
     if (/(moderation|pending submissions|submissions to review|review queue|media queue|soumissions en attente|file de moderation|a approuver)/.test(t) ||
         /(approve|reject|approuve|rejette).*(submission|soumission|media)/.test(t)) {
       const pending = await db.listMediaSubmissions({ status: 'pending', limit: 50 });
@@ -3344,7 +3360,7 @@ function createApp(db, options = {}) {
             'Je ne peux pas approuver cela : cela brise la règle de contenu.', 'moderation_blocked');
         }
         let submission = await db.updateMediaSubmission(target.id, {
-          status: 'approved', decision: 'founder', reason: 'Approved by Endel via ChristMind.',
+          status: 'approved', decision: 'founder', reason: 'Approved by Endel via JesusMind.',
           reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
         });
         const post = await publishMediaSubmission(submission);
@@ -3359,7 +3375,7 @@ function createApp(db, options = {}) {
         if (!target) return say('No media submission is waiting for your review.',
           'Aucune soumission média en attente de ta révision.', 'moderation_empty');
         const submission = await db.updateMediaSubmission(target.id, {
-          status: 'rejected', decision: 'founder', reason: 'Not approved by Endel via ChristMind.',
+          status: 'rejected', decision: 'founder', reason: 'Not approved by Endel via JesusMind.',
           reviewed_by: req.user.id, reviewed_at: new Date().toISOString(),
         });
         await notifyMediaDecision(submission, req.user.id);
@@ -3667,10 +3683,174 @@ function createApp(db, options = {}) {
       const name = optionalText(parts[0], 120);
       const city = optionalText(parts[1] || 'Joliette', 120);
       if (name) {
-        const church = await db.createChurch({ name, city });
+        const church = await db.createChurch({ name, city, province: null, country: null, address: null, service_times: null, contact_email: null, website: null });
         return say(`Church added: ${name}, ${city}. Visible in Churches.`, `Église ajoutée : ${name}, ${city}.`, 'church', { church });
       }
     }
+
+    // ---- JesusMind expanded builder (Endel, 2026-12-20) ----
+    const slugify = (v) => cmNorm(v).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+    const confirmNeeded = (en, frText, action, data) => ({
+      ...say(en, frText, action, data), needs_confirmation: true, confirm_message: raw,
+    });
+    // Custom pages / sections he creates himself
+    if (/(page|section)/.test(t) && /(create|build|add|make|cree|construis|ajoute|nouvelle|new)/.test(t) &&
+        !/(delete|supprime|remove|retire|edit|modifie|list|show|montre|hide|cache)/.test(t)) {
+      const named = raw.match(/(?:called|named|appel[ée]e?|nomm[ée]e?|intitul[ée]e?)\s+["«]?([^":»]+)["»]?\s*(?::|$)/i);
+      const title = optionalText(quoted || (named && named[1]) || (afterColon && !url ? '' : ''), 80) ||
+        optionalText((raw.match(/(?:page|section)\s+["«](.+?)["»]/i) || [])[1], 80);
+      if (!title) return say('Name the page: "Create a page called Prayer Wall: Share your prayer requests here."',
+        'Nomme la page : « Crée une page appelée Mur de prière : Partage tes demandes ici. »', 'page_help');
+      const pageText = optionalText(afterColon && cmNorm(afterColon) !== cmNorm(title) ? afterColon : '', 4000) ||
+        'Welcome to this page of the House of JESUS. Jesus is Lord.';
+      if (founderContentBlocked(title, pageText)) return say('I cannot create that page: content rule.', 'Je ne peux pas créer cette page : règle de contenu.', 'blocked');
+      const settings = await db.getSettings();
+      const pages = Array.isArray(settings.custom_pages) ? settings.custom_pages : [];
+      const slug = slugify(title) || 'page';
+      const existing = pages.findIndex((x) => x.slug === slug);
+      const page = { slug, title, text: pageText, visible: true, updated_at: new Date().toISOString() };
+      if (existing >= 0) pages[existing] = { ...pages[existing], ...page }; else pages.push(page);
+      await db.setSetting('custom_pages', pages.slice(0, 40));
+      return say(`Page built, Endel: "${title}" is now in the JESUS menu for everyone at #page/${slug}. Say "edit page ${slug}: new text" to change it.`,
+        `Page construite, Endel : « ${title} » est dans le menu JESUS pour tout le monde à #page/${slug}.`, 'page_create', { page, custom_pages: pages });
+    }
+    if (/(list|show|montre|mes|my).*(pages|sections)|(pages|sections).*(list|show)/.test(t)) {
+      const settings = await db.getSettings();
+      const pages = Array.isArray(settings.custom_pages) ? settings.custom_pages : [];
+      return say(pages.length ? `Your pages:\n${pages.map((x) => `• ${x.title} (#page/${x.slug})${x.visible === false ? ' — hidden' : ''}`).join('\n')}`
+        : 'No custom page yet. Say: "Create a page called Prayer Wall: Share your prayer requests here."',
+        pages.length ? `Tes pages :\n${pages.map((x) => `• ${x.title} (#page/${x.slug})`).join('\n')}` : 'Aucune page personnalisée. Dis : « Crée une page appelée Mur de prière : … »',
+        'page_list', { custom_pages: pages });
+    }
+    if (/(page|section)/.test(t) && /(edit|modifie|change|update|hide|cache|show|montre|delete|supprime|remove|retire)/.test(t)) {
+      const settings = await db.getSettings();
+      const pages = Array.isArray(settings.custom_pages) ? settings.custom_pages : [];
+      const page = pages.find((x) => t.includes(x.slug) || t.includes(cmNorm(x.title))) || pages[pages.length - 1];
+      if (!page) return say('No custom page found. Say "list my pages".', 'Aucune page trouvée. Dis « montre mes pages ».', 'page_none');
+      if (/(delete|supprime|remove|retire)/.test(t)) {
+        if (body.confirm !== true) return confirmNeeded(`Delete page "${page.title}" for everyone? Tap Confirm.`,
+          `Supprimer la page « ${page.title} » pour tout le monde ? Touche Confirmer.`, 'confirm_delete', { slug: page.slug });
+        const next = pages.filter((x) => x.slug !== page.slug);
+        await db.setSetting('custom_pages', next);
+        return say(`Page "${page.title}" deleted.`, `Page « ${page.title} » supprimée.`, 'page_delete', { custom_pages: next });
+      }
+      if (/(hide|cache)/.test(t) || (/(show|montre)/.test(t) && page.visible === false)) {
+        page.visible = /(hide|cache)/.test(t) ? false : true;
+        await db.setSetting('custom_pages', pages);
+        return say(`Page "${page.title}" is now ${page.visible ? 'visible in the menu' : 'hidden from the menu'}.`,
+          `Page « ${page.title} » ${page.visible ? 'visible' : 'cachée'}.`, 'page_visibility', { page });
+      }
+      if (textValue) {
+        if (founderContentBlocked(textValue)) return say('I cannot use that text: content rule.', 'Texte refusé : règle de contenu.', 'blocked');
+        page.text = optionalText(textValue, 4000); page.updated_at = new Date().toISOString();
+        await db.setSetting('custom_pages', pages);
+        return say(`Page "${page.title}" updated for everyone.`, `Page « ${page.title} » mise à jour.`, 'page_edit', { page });
+      }
+      return say(`Send the new text: "Edit page ${page.slug}: new text…"`, `Envoie le nouveau texte : « Modifie la page ${page.slug} : … »`, 'page_help');
+    }
+    // Design: font size + corners; clear texts
+    if (/(font|text size|taille du texte|texte plus|bigger text|smaller text|text bigger|text smaller)/.test(t) && /(big|large|grand|small|petit|size|taille|plus|moins)/.test(t)) {
+      const size = /(small|petit|moins)/.test(t) ? 'small' : 'large';
+      const design = await mergeSetting('design', { font_scale: size });
+      return say(`Design updated: text is ${size} site-wide.`, `Design mis à jour : texte ${size === 'small' ? 'petit' : 'grand'}.`, 'design', { design });
+    }
+    if (/(corner|coins|rounded|rond|square|carre)/.test(t) && /(design|corner|coins|rounded|rond|square|carre|make|change)/.test(t)) {
+      const style = /(square|carre)/.test(t) ? 'square' : 'rounded';
+      const design = await mergeSetting('design', { corner_style: style });
+      return say(`Design updated: ${style} corners site-wide.`, `Design mis à jour : coins ${style === 'square' ? 'carrés' : 'ronds'}.`, 'design', { design });
+    }
+    if (/(clear|remove|retire|efface|supprime).*(announcement|annonce|banner|banniere|welcome|bienvenue)/.test(t)) {
+      const key = /(welcome|bienvenue)/.test(t) ? 'welcome' : 'announcement';
+      await db.setSetting(key, '');
+      return say(`${key === 'welcome' ? 'Welcome message' : 'Announcement banner'} cleared.`,
+        `${key === 'welcome' ? 'Message de bienvenue' : 'Bannière'} effacé.`, 'settings');
+    }
+    // Media categories he creates
+    if (/(media categor|categorie media|category|categorie)/.test(t) && /(create|add|new|cree|ajoute|nouvelle)/.test(t)) {
+      const name = optionalText(quoted || afterColon, 60);
+      if (!name) return say('Name it: "Create media category: Testimonies"', 'Nomme-la : « Crée une catégorie média : Témoignages »', 'category_help');
+      const settings = await db.getSettings();
+      const cats = Array.isArray(settings.custom_media_categories) ? settings.custom_media_categories : [];
+      if (!cats.some((c) => cmNorm(c.name) === cmNorm(name))) cats.push({ slug: slugify(name), name });
+      await db.setSetting('custom_media_categories', cats.slice(0, 40));
+      return say(`Media category built: "${name}". Publish into it from Studio or tell me "publish … in ${name}".`,
+        `Catégorie média construite : « ${name} ».`, 'media_category', { custom_media_categories: cats });
+    }
+    // Users: list/search/roles/delete (founder protected)
+    if (/(users|members|utilisateurs|membres)/.test(t) && /(list|show|search|find|montre|cherche|qui|who)/.test(t) &&
+        !/(how many|combien)/.test(t)) {
+      const users = await db.listUsers(500);
+      const q = quoted ? cmNorm(quoted) : null;
+      const shown = (q ? users.filter((u) => cmNorm(u.display_name).includes(q)) : users).slice(0, 25);
+      return say(`${users.length} member account(s):\n${shown.map((u) => `• ${u.display_name} — ${u.role}`).join('\n') || '• none matching'}`,
+        `${users.length} compte(s) membre :\n${shown.map((u) => `• ${u.display_name} — ${u.role}`).join('\n')}`,
+        'users', { users: shown.map((u) => ({ id: u.id, display_name: u.display_name, role: u.role })) });
+    }
+    if (/(make|set|promote|demote|donne|retire).*(moderator|admin|member|moderateur|membre)/.test(t) || /(role)/.test(t)) {
+      const role = /moderator|moderateur/.test(t) ? 'moderator' : /admin/.test(t) ? 'admin' : 'member';
+      const users = await db.listUsers(500);
+      const user = users.find((u) => t.includes(cmNorm(u.display_name)) && u.role !== 'founder');
+      if (!user) return say('Which member? Say: "Make <member name> moderator". Founder role is protected and cannot be given or removed here.',
+        'Quel membre ? Dis : « Mets <nom> modérateur ». Le rôle fondateur est protégé.', 'user_help');
+      await db.updateUser(user.id, { role });
+      return say(`${user.display_name} is now ${role}.`, `${user.display_name} est maintenant ${role}.`, 'user_role', { user_id: user.id, role });
+    }
+    if (/(delete|supprime|remove|retire).*(user|member|utilisateur|membre)/.test(t)) {
+      const users = await db.listUsers(500);
+      const user = users.find((u) => t.includes(cmNorm(u.display_name)));
+      if (!user) return say('Which member? Say "list users" first.', 'Quel membre ? Dis « montre les utilisateurs ».', 'user_help');
+      if (user.role === 'founder') return say('The founder account is protected. I will not delete it.', 'Le compte fondateur est protégé.', 'user_protected');
+      if (body.confirm !== true) return confirmNeeded(`Delete member "${user.display_name}" and their account? Tap Confirm.`,
+        `Supprimer le membre « ${user.display_name} » ? Touche Confirmer.`, 'confirm_delete', { user_id: user.id });
+      await db.deleteResource('users', user.id);
+      return say(`Member "${user.display_name}" deleted.`, `Membre « ${user.display_name} » supprimé.`, 'user_delete', { user_id: user.id });
+    }
+    // Portfolios + churches manage
+    if (/(portfolio)/.test(t) && /(list|show|montre)/.test(t)) {
+      const portfolios = await db.listPortfolios(200);
+      return say(`${portfolios.length} portfolio(s):\n${portfolios.slice(0, 20).map((x) => `• #${x.id} ${x.name}`).join('\n')}`,
+        `${portfolios.length} portfolio(s) :\n${portfolios.slice(0, 20).map((x) => `• #${x.id} ${x.name}`).join('\n')}`,
+        'portfolios', { portfolios: portfolios.slice(0, 20) });
+    }
+    if (/(add|create|ajoute|cree).*(portfolio)/.test(t)) {
+      const segments = afterColon ? afterColon.split(':').map((x) => x.trim()).filter(Boolean) : [];
+      const name = optionalText(quoted || segments[0] || '', 120);
+      if (!name) return say('Name it: "Add portfolio: Marie Grace: Singer for Jesus"', 'Nomme-le : « Ajoute un portfolio : Marie Grace : Chantre pour Jésus »', 'portfolio_help');
+      const bio = optionalText(segments.slice(1).join(': ') || '', 1000);
+      if (founderContentBlocked(name, bio)) return say('I cannot add that portfolio: content rule.', 'Portfolio refusé : règle de contenu.', 'blocked');
+      const portfolio = await db.createPortfolio({ name, bio: bio || null, picture_url: null, picture_data: null, instagram: null, facebook: null, tiktok: null, youtube: null, website: null, blog: null, featured_links: [] });
+      return say(`Portfolio built: ${name} (#${portfolio.id}), visible in Community/About.`,
+        `Portfolio construit : ${name} (#${portfolio.id}).`, 'portfolio', { portfolio });
+    }
+    if (/(portfolio|church|eglise)/.test(t) && /(delete|supprime|remove|retire|edit|modifie)/.test(t)) {
+      const isChurch = /(church|eglise)/.test(t);
+      const items = isChurch ? await db.listChurches(500) : await db.listPortfolios(500);
+      const idHit = t.match(/#(\d+)\b/) || t.match(/\bid\s*(\d+)\b/);
+      const item = (idHit && items.find((x) => String(x.id) === idHit[1])) ||
+        items.find((x) => t.includes(cmNorm(x.name)));
+      if (!item) return say(`Which ${isChurch ? 'church' : 'portfolio'}? Say "list ${isChurch ? 'churches' : 'portfolios'}".`,
+        `Lequel ? Dis « montre les ${isChurch ? 'églises' : 'portfolios'} ».`, 'manage_help');
+      if (/(delete|supprime|remove|retire)/.test(t)) {
+        if (body.confirm !== true) return confirmNeeded(`Delete ${isChurch ? 'church' : 'portfolio'} "${item.name}" for everyone? Tap Confirm.`,
+          `Supprimer « ${item.name} » pour tout le monde ? Touche Confirmer.`, 'confirm_delete', { id: item.id });
+        await db.deleteResource(isChurch ? 'churches' : 'portfolios', item.id);
+        return say(`"${item.name}" deleted.`, `« ${item.name} » supprimé.`, isChurch ? 'church_delete' : 'portfolio_delete', { id: item.id });
+      }
+      if (textValue) {
+        const field = isChurch && /(city|ville)/.test(t) ? 'city' : isChurch ? 'name' : 'bio';
+        await db.updateResource(isChurch ? 'churches' : 'portfolios', item.id, { [field]: optionalText(textValue, 1000) });
+        return say(`"${item.name}" updated (${field}).`, `« ${item.name} » mis à jour.`, 'manage_edit', { id: item.id, field });
+      }
+      return say(`Send the new text after a colon: "Edit ${isChurch ? 'church' : 'portfolio'} #${item.id}: …"`,
+        `Envoie le nouveau texte après les deux-points.`, 'manage_help');
+    }
+    if (/(list|show|montre).*(churches|eglises)/.test(t)) {
+      const churches = await db.listChurches(500);
+      return say(`${churches.length} church(es):\n${churches.slice(0, 25).map((c) => `• #${c.id} ${c.name}, ${c.city || ''}`).join('\n') || '• none yet — "Add church: Name in City"'}`,
+        `${churches.length} église(s) :\n${churches.slice(0, 25).map((c) => `• #${c.id} ${c.name}, ${c.city || ''}`).join('\n')}`,
+        'churches', { churches: churches.slice(0, 25) });
+    }
+
     // Pin / feature / delete / edit a post (by id, title words, or latest)
     const posts = await db.listPosts(100);
     const idMatch = t.match(/#(\d+)\b/) || t.match(/\bid\s*(\d+)\b/);
@@ -3698,6 +3878,31 @@ function createApp(db, options = {}) {
     if (target && /(feature|featured|une|highlight)/.test(t)) {
       await db.updateResource('posts', target.id, { featured: 1 });
       return say('Featured with a ★ badge.', 'Mis à la une avec ★.', 'feature', { post_id: target.id });
+    }
+    if (target && /(category|categorie|move|deplace|only in|seulement|destinations?)/.test(t)) {
+      const catMap2 = [[/documentar|documentaire/, 'documentaries'], [/movie|film/, 'movies'],
+        [/podcast/, 'podcast'], [/music|musique|song|chanson/, 'music'],
+        [/worship|louange/, 'worship'], [/prophetic|prophetique/, 'prophetic'],
+        [/encouragement/, 'encouragement'], [/book|livre/, 'books'],
+        [/reel|video/, 'videos'], [/faith|foi/, 'faith']];
+      const cat = (catMap2.find(([re]) => re.test(t)) || [])[1];
+      const dests = ['feed', 'community', 'media'].filter((d) => new RegExp(`\\b${d}\\b`).test(t));
+      const patch = {};
+      if (cat) patch.category = cat;
+      if (dests.length && /(only|seulement|move|deplace|destination)/.test(t)) patch.destinations = dests.join(',');
+      if (Object.keys(patch).length) {
+        await db.updateResource('posts', target.id, patch);
+        return say(`Post updated${cat ? ` in ${cat}` : ''}${patch.destinations ? `, shown in ${dests.join(', ')}` : ''}.`,
+          `Publication mise à jour${cat ? ` dans ${cat}` : ''}.`, 'edit', { post_id: target.id, ...patch });
+      }
+    }
+    if (target && /(rename|title|titre)/.test(t) && textValue) {
+      await db.updateResource('posts', target.id, { title: optionalText(textValue, 200) });
+      return say(`Post title updated: "${textValue}"`, `Titre mis à jour : « ${textValue} »`, 'edit', { post_id: target.id });
+    }
+    if (target && /(unfeature|remove feature|retire la une)/.test(t)) {
+      await db.updateResource('posts', target.id, { featured: 0 });
+      return say('Removed from featured.', 'Retiré de la une.', 'feature', { post_id: target.id, featured: false });
     }
     if (target && /(edit|modifie|change)/.test(t) && textValue) {
       await db.updateResource('posts', target.id, { text: optionalText(textValue, 8000) });
@@ -3737,15 +3942,38 @@ function createApp(db, options = {}) {
       return say(`Published for everyone${post.category ? ` in ${post.category}` : ''}. It stays on the platform. Say "pin latest" to pin it.`,
         `Publié pour tout le monde${post.category ? ` dans ${post.category}` : ''}. Dis « épingle le dernier » pour l’épingler.`, 'publish', { post });
     }
-    return say('I can build that with a clear command. Try "help", or: "Publish this reel: https://…", "Change accent to purple", "Media algorithm every 5 minutes", "Show stats".',
-      'Je peux le construire avec une commande claire. Essaie « aide », ou : « Publie ce reel : https://… », « Change la couleur en violet », « Statistiques ».', 'chat');
+    return say('I am JesusMind, your guided builder. I can build that with a clear command — try "help" for everything I execute, or give it step by step with "then". Try "help", or: "Publish this reel: https://…", "Change accent to purple", "Media algorithm every 5 minutes", "Show stats".',
+      'Je suis JesusMind, ton constructeur guidé. Je peux le construire avec une commande claire — essaie « aide », ou donne les étapes avec « puis ». Essaie « aide », ou : « Publie ce reel : https://… », « Change la couleur en violet », « Statistiques ».', 'chat');
   }
-  app.post('/api/founder/christmind', wrap(async (req, res) => {
+  // JesusMind multi-step: "Create a page … then pin latest then
+  // show stats" executes each step in order and reports all.
+  async function christMind(req, body) {
+    const raw = cleanText(body.message);
+    const parts = raw.split(/\s+(?:and then|then|ensuite|puis)\s+|;\s*/i)
+      .map((x) => x.trim()).filter(Boolean);
+    if (parts.length < 2 || body.confirm === true) return christMindSingle(req, body);
+    const results = [];
+    for (const part of parts.slice(0, 6)) {
+      const r = await christMindSingle(req, { ...body, message: part });
+      results.push(r);
+      if (r.needs_confirmation) {
+        return { ...r, reply: `${results.slice(0, -1).map((x) => x.reply).join('\n')}${results.length > 1 ? '\n' : ''}${r.reply}`,
+          confirm_message: part, data: { steps: results } };
+      }
+    }
+    const last = results[results.length - 1];
+    return { ...last, action: 'multi_step',
+      reply: results.map((r, i) => `${i + 1}. ${r.reply}`).join('\n'),
+      data: { steps: results } };
+  }
+  const jesusMindHandler = wrap(async (req, res) => {
     if (!requireFounderSession(req, res)) return;
     const body = req.body || {};
     if (!cleanText(body.message)) return res.status(400).json({ error: 'message is required.' });
     res.json(await christMind(req, body));
-  }));
+  });
+  app.post('/api/founder/jesusmind', jesusMindHandler);
+  app.post('/api/founder/christmind', jesusMindHandler); // alias kept
 
   // ---- Admin moderation (founder edit + delete) ----
   // Endel as founder edits/deletes platform content himself. Every

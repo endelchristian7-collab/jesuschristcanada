@@ -1210,13 +1210,13 @@ async function main() {
     r = await call('DELETE', `/api/founder/posts/${studioPostId}`, undefined, authH(founderToken));
     check('founder delete studio post -> 200', r.status === 200 && r.json.ok === true);
 
-    console.log('ChristMind builder AI');
+    console.log('JesusMind builder AI (ChristMind alias)');
     r = await call('POST', '/api/founder/christmind', { message: 'help' });
     check('christmind guest -> 401', r.status === 401);
     r = await call('POST', '/api/founder/christmind', { message: 'help' }, authH(aliceToken));
     check('christmind non-founder -> 403', r.status === 403);
     r = await call('POST', '/api/founder/christmind', { message: 'help' }, authH(founderToken));
-    check('christmind help lists builder powers', r.status === 200 && /ChristMind/.test(r.json.reply) && /algorithm/i.test(r.json.reply));
+    check('jesusmind help lists builder powers + honest limit', r.status === 200 && /JesusMind/.test(r.json.reply) && /algorithm/i.test(r.json.reply) && /guided builder/i.test(r.json.reply), r.json.reply);
     r = await call('POST', '/api/founder/christmind',
       { message: 'Publish this documentary: https://www.youtube.com/watch?v=christmind1' }, authH(founderToken));
     check('christmind publishes documentary for everyone', r.status === 200 && r.json.action === 'publish' && r.json.data.post.category === 'documentaries', JSON.stringify(r.json));
@@ -1271,6 +1271,62 @@ async function main() {
     r = await call('POST', '/api/founder/christmind',
       { message: 'Publie ce reel: https://www.youtube.com/watch?v=christmind2', language: 'fr' }, authH(founderToken));
     check('christmind French publish', r.status === 200 && r.json.action === 'publish' && /Publié/.test(r.json.reply), JSON.stringify(r.json));
+
+    console.log('JesusMind expanded builder');
+    r = await call('POST', '/api/founder/jesusmind', { message: 'help' });
+    check('jesusmind guest -> 401', r.status === 401);
+    r = await call('POST', '/api/founder/jesusmind',
+      { message: 'Create a page called Prayer Wall: Share your prayer requests here, Jesus hears you.' }, authH(founderToken));
+    check('jesusmind creates custom page', r.status === 200 && r.json.action === 'page_create' && r.json.data.page.slug === 'prayer-wall', JSON.stringify(r.json));
+    r = await call('GET', '/api/settings');
+    check('custom page public in settings', Array.isArray(r.json.settings.custom_pages) &&
+      r.json.settings.custom_pages.some((x) => x.slug === 'prayer-wall' && x.visible === true));
+    r = await call('POST', '/api/founder/jesusmind',
+      { message: 'Edit page prayer-wall: New text, God is good and His love endures.' }, authH(founderToken));
+    check('jesusmind edits custom page', r.status === 200 && r.json.action === 'page_edit' && /God is good/.test(r.json.data.page.text));
+    r = await call('POST', '/api/founder/jesusmind', { message: 'List my pages' }, authH(founderToken));
+    check('jesusmind lists pages', r.status === 200 && r.json.action === 'page_list' && /Prayer Wall/.test(r.json.reply));
+    r = await call('POST', '/api/founder/jesusmind',
+      { message: 'Crée une page appelée Jeunesse : Les jeunes pour Jésus, foi et joie.', language: 'fr' }, authH(founderToken));
+    check('jesusmind French create page', r.status === 200 && r.json.action === 'page_create' && r.json.data.page.slug === 'jeunesse', JSON.stringify(r.json));
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Delete page jeunesse' }, authH(founderToken));
+    check('jesusmind page delete asks confirmation', r.status === 200 && r.json.needs_confirmation === true);
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Delete page jeunesse', confirm: true }, authH(founderToken));
+    check('jesusmind page delete after confirm', r.status === 200 && r.json.action === 'page_delete');
+    r = await call('POST', '/api/founder/jesusmind',
+      { message: 'Create a page called Youth Night: Worship and faith for youth then pin latest then show stats' }, authH(founderToken));
+    check('jesusmind multi-step then commands', r.status === 200 && r.json.action === 'multi_step' &&
+      r.json.data.steps.length === 3 && /Page built/.test(r.json.reply) && /Members:/.test(r.json.reply), r.json.reply);
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Make text bigger' }, authH(founderToken));
+    check('jesusmind design font large', r.status === 200 && r.json.data.design.font_scale === 'large');
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Square corners design' }, authH(founderToken));
+    check('jesusmind design square corners', r.status === 200 && r.json.data.design.corner_style === 'square');
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Create media category: Testimonies' }, authH(founderToken));
+    check('jesusmind creates media category', r.status === 200 && r.json.action === 'media_category');
+    r = await call('POST', '/api/founder/jesusmind', { message: 'List users' }, authH(founderToken));
+    check('jesusmind lists users no emails', r.status === 200 && r.json.action === 'users' && !/@/.test(r.json.reply), r.json.reply);
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Make Alice Faith moderator' }, authH(founderToken));
+    check('jesusmind user role moderator', r.status === 200 && r.json.action === 'user_role' && r.json.data.role === 'moderator', JSON.stringify(r.json));
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Make Alice Faith member' }, authH(founderToken));
+    check('jesusmind user role back to member', r.status === 200 && r.json.data.role === 'member');
+    r = await call('POST', '/api/founder/jesusmind',
+      { message: 'Add portfolio: Marie Grace: Singer for Jesus, worship and faith' }, authH(founderToken));
+    check('jesusmind adds portfolio', r.status === 200 && r.json.action === 'portfolio' && r.json.data.portfolio.name === 'Marie Grace', JSON.stringify(r.json));
+    const jmPortfolioId = r.json.data.portfolio.id;
+    r = await call('POST', '/api/founder/jesusmind', { message: 'List portfolios' }, authH(founderToken));
+    check('jesusmind lists portfolios', r.status === 200 && /Marie Grace/.test(r.json.reply));
+    r = await call('POST', '/api/founder/jesusmind', { message: `Delete portfolio #${jmPortfolioId}` }, authH(founderToken));
+    check('jesusmind portfolio delete confirmation', r.json.needs_confirmation === true);
+    r = await call('POST', '/api/founder/jesusmind', { message: `Delete portfolio #${jmPortfolioId}`, confirm: true }, authH(founderToken));
+    check('jesusmind portfolio deleted', r.status === 200 && r.json.action === 'portfolio_delete');
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Add church: Grace Chapel in Joliette' }, authH(founderToken));
+    check('jesusmind adds church', r.status === 200 && r.json.action === 'church');
+    r = await call('POST', '/api/founder/jesusmind', { message: 'List churches' }, authH(founderToken));
+    check('jesusmind lists churches', r.status === 200 && /Grace Chapel/.test(r.json.reply));
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Move latest to media only' }, authH(founderToken));
+    check('jesusmind post destinations edit', r.status === 200 && r.json.action === 'edit' && r.json.data.destinations === 'media', JSON.stringify(r.json));
+    r = await call('POST', '/api/founder/jesusmind', { message: 'Can you build everything?' }, authH(founderToken));
+    check('jesusmind honest everything answer', r.status === 200 && /JesusMind/.test(r.json.reply) && /guided builder/i.test(r.json.reply));
 
     console.log('Founder taste learning + linked socials');
     r = await call('GET', '/api/founder/taste');
