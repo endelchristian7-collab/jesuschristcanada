@@ -13260,7 +13260,7 @@ body.jm-open header.site{-webkit-backdrop-filter:none!important;backdrop-filter:
 <script id="jesus-jesus-menu">
 (function(){
 "use strict";
-var ORDER=["#feed","#bible","#jesus-school","#devotional","#about","#blog","#media","#messages","#faith-chat","#community","#prophetic","#prayers","#churches","#evangelist","#help-the-poor","#give-and-receive","#invite","#search","#profile"];
+var ORDER=["#feed","#bible","#jesus-school","#devotional","#about","#blog","#media","#messages","#churches","#faith-chat","#community","#prophetic","#prayers","#evangelist","#help-the-poor","#give-and-receive","#invite","#search","#profile"];
 var L={
  en:{menu:"JESUS menu",close:"Close",profile:"Profile"},
  fr:{menu:"Menu JESUS",close:"Fermer",profile:"Profil"},
@@ -16879,5 +16879,222 @@ window.JesusMessagesConnectFix={open:openKind,address:openAddress,link:openLinkF
 })();
 </script>
 
+<!-- jesus-churches-live: Churches close to Messages in JESUS menu;
+     live church services worldwide by language, find near me
+     (location permission or manual city, Google Maps search),
+     register for a church / register interest saved to account
+     (Endel, 2026-12-20). Preserve/re-append after every
+     export/mirror until baked natively. -->
+<style id="jesus-churches-live-style">
+.chl-wrap{display:grid;gap:1rem;margin:1rem 0}
+.chl-card{border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:1rem}
+.chl-card h3{margin:.1rem 0 .7rem}
+.chl-chips{display:flex;gap:.45rem;overflow-x:auto;padding:.15rem 0}
+.chl-chips button{flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:.5rem .9rem;font:inherit;font-weight:750;cursor:pointer}
+.chl-chips button[aria-pressed="true"]{background:#9E0A1F;border-color:#9E0A1F;color:#fff}
+.chl-grid{display:grid;gap:.7rem}
+@media(min-width:640px){.chl-grid{grid-template-columns:1fr 1fr}}
+.chl-item{border:1px solid var(--border);border-radius:16px;padding:.85rem;background:var(--surface-alt,var(--surface))}
+.chl-item b{display:block}
+.chl-item small{color:var(--muted)}
+.chl-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}
+.chl-actions a,.chl-actions button{border:0;border-radius:999px;background:#9E0A1F;color:#fff;padding:.55rem .95rem;font:inherit;font-weight:800;text-decoration:none;cursor:pointer}
+.chl-actions a.alt,.chl-actions button.alt{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.chl-row{display:flex;gap:.5rem;flex-wrap:wrap}
+.chl-row input,.chl-row select,.chl-form input,.chl-form select,.chl-form textarea{box-sizing:border-box;border:1px solid var(--border);border-radius:14px;background:var(--bg);color:var(--text);padding:.7rem .85rem;font:inherit}
+.chl-row input{flex:1;min-width:10rem}
+.chl-form{display:grid;gap:.55rem}
+.chl-status{font-weight:700}
+.chl-live-dot{display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#e11d48;margin-right:.35rem}
+</style>
+<script id="jesus-churches-live">
+(function(){
+"use strict";
+var API="https://api.jesuschristcanada.com";
+function lang(){var l=(window.JesusI18n&&window.JesusI18n.lang())||localStorage.getItem("jesus-lang")||"en";return["en","fr","es","pt"].indexOf(l)>=0?l:"en";}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+var L={
+ live:{en:"Live church services",fr:"Cultes en direct",es:"Cultos en vivo",pt:"Cultos ao vivo"},
+ all:{en:"All",fr:"Tous",es:"Todos",pt:"Todos"},
+ watch:{en:"Watch live",fr:"Regarder en direct",es:"Ver en vivo",pt:"Assistir ao vivo"},
+ upcoming:{en:"Upcoming",fr:"À venir",es:"Próximos",pt:"Próximos"},
+ searchLive:{en:"More live services",fr:"Plus de cultes en direct",es:"Más cultos en vivo",pt:"Mais cultos ao vivo"},
+ near:{en:"Find churches near me",fr:"Églises près de moi",es:"Iglesias cerca de mí",pt:"Igrejas perto de mim"},
+ useLoc:{en:"Use my location",fr:"Utiliser ma position",es:"Usar mi ubicación",pt:"Usar minha localização"},
+ cityPh:{en:"Or type your city…",fr:"Ou écris ta ville…",es:"O escribe tu ciudad…",pt:"Ou escreva sua cidade…"},
+ search:{en:"Search",fr:"Chercher",es:"Buscar",pt:"Buscar"},
+ maps:{en:"Open in Google Maps",fr:"Ouvrir dans Google Maps",es:"Abrir en Google Maps",pt:"Abrir no Google Maps"},
+ register:{en:"Register for a church",fr:"S’inscrire à une église",es:"Registrarse en una iglesia",pt:"Registrar-se em uma igreja"},
+ churchPh:{en:"Church name",fr:"Nom de l’église",es:"Nombre de la iglesia",pt:"Nome da igreja"},
+ city:{en:"City",fr:"Ville",es:"Ciudad",pt:"Cidade"},
+ interest:{en:"I want to visit / join this church",fr:"Je veux visiter / rejoindre cette église",es:"Quiero visitar / unirme a esta iglesia",pt:"Quero visitar / juntar-me a esta igreja"},
+ send:{en:"Register my interest",fr:"Enregistrer mon intérêt",es:"Registrar mi interés",pt:"Registrar meu interesse"},
+ saved:{en:"Saved to your account. God bless you!",fr:"Enregistré dans ton compte. Que Dieu te bénisse !",es:"Guardado en tu cuenta. ¡Dios te bendiga!",pt:"Guardado na sua conta. Deus te abençoe!"},
+ sent:{en:"Registered. Log in next time and it saves to your account.",fr:"Enregistré. Connecte-toi la prochaine fois pour l’enregistrer dans ton compte.",es:"Registrado. Inicia sesión la próxima vez.",pt:"Registrado. Entre na próxima vez."},
+ mine:{en:"My church registrations",fr:"Mes inscriptions d’église",es:"Mis registros de iglesia",pt:"Meus registros de igreja"},
+ locating:{en:"Finding churches near you…",fr:"Recherche d’églises près de toi…",es:"Buscando iglesias cerca…",pt:"Procurando igrejas perto…"},
+ noLoc:{en:"Location not shared — type your city instead.",fr:"Position non partagée — écris ta ville.",es:"Ubicación no compartida — escribe tu ciudad.",pt:"Localização não compartilhada — escreva sua cidade."},
+ none:{en:"No registered church there yet — open Google Maps results or register your interest below.",fr:"Aucune église inscrite là pour l’instant — ouvre Google Maps ou enregistre ton intérêt ci-dessous.",es:"Aún no hay iglesia registrada allí — abre Google Maps o registra tu interés.",pt:"Ainda não há igreja registrada aí — abra o Google Maps ou registre seu interesse."},
+ km:{en:"km away",fr:"km",es:"km",pt:"km"}};
+function T(k){return L[k][lang()]||L[k].en;}
+var LANGS=[["","all"],["en","English"],["fr","Français"],["es","Español"],["pt","Português"]];
+var state={language:"",live:[],searches:[],near:null,city:""};
+
+function token(){return localStorage.getItem("jesus-auth-token")||"";}
+function api(path,opts){
+ opts=opts||{};var h={"Content-Type":"application/json"};
+ if(token())h.Authorization="Bearer "+token();
+ return fetch(API+path,{method:opts.method||"GET",headers:h,
+  body:opts.body?JSON.stringify(opts.body):undefined})
+ .then(function(r){return r.json().then(function(j){
+  if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j;});});
+}
+function mapsUrl(q){return "https://www.google.com/maps/search/"+encodeURIComponent(q);}
+function build(){
+ var section=document.getElementById("churches");if(!section)return;
+ if(section.querySelector("#chl-wrap"))return;
+ var wrap=section.querySelector(".wrap")||section;
+ var box=document.createElement("div");box.id="chl-wrap";box.className="chl-wrap";
+ box.innerHTML=
+  '<div class="chl-card"><h3><span class="chl-live-dot"></span>'+esc(T("live"))+'</h3>'+
+  '<div class="chl-chips" id="chl-langs">'+LANGS.map(function(x){
+   return '<button type="button" data-chl-lang="'+x[0]+'" aria-pressed="'+(x[0]===""?"true":"false")+'">'+
+    esc(x[0]===""?T("all"):x[1])+'</button>';}).join("")+'</div>'+
+  '<div class="chl-grid" id="chl-live"></div>'+
+  '<div class="chl-actions" id="chl-searches"></div></div>'+
+  '<div class="chl-card"><h3>◎ '+esc(T("near"))+'</h3>'+
+  '<div class="chl-row"><button type="button" class="chl-actions" id="chl-loc" '+
+  'style="border:0;border-radius:999px;background:#9E0A1F;color:#fff;padding:.7rem 1rem;font:inherit;font-weight:800;cursor:pointer">'+esc(T("useLoc"))+'</button>'+
+  '<input id="chl-city" type="text" placeholder="'+esc(T("cityPh"))+'">'+
+  '<button type="button" id="chl-city-btn" style="border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:.7rem 1rem;font:inherit;font-weight:800;cursor:pointer">'+esc(T("search"))+'</button></div>'+
+  '<p class="chl-status" id="chl-near-status" role="status"></p>'+
+  '<div class="chl-grid" id="chl-near"></div>'+
+  '<div class="chl-actions"><a class="alt" id="chl-maps" target="_blank" rel="noopener" href="'+mapsUrl("church near me")+'">'+esc(T("maps"))+'</a></div></div>'+
+  '<div class="chl-card"><h3>✦ '+esc(T("register"))+'</h3>'+
+  '<form class="chl-form" id="chl-form">'+
+  '<input id="chl-reg-church" type="text" maxlength="160" placeholder="'+esc(T("churchPh"))+'">'+
+  '<div class="chl-row"><input id="chl-reg-city" type="text" maxlength="120" placeholder="'+esc(T("city"))+'">'+
+  '<select id="chl-reg-lang">'+LANGS.slice(1).map(function(x){
+   return '<option value="'+x[0]+'">'+x[1]+'</option>';}).join("")+'</select></div>'+
+  '<textarea id="chl-reg-interest" rows="2" maxlength="500" placeholder="'+esc(T("interest"))+'"></textarea>'+
+  '<div class="chl-actions"><button type="submit">'+esc(T("send"))+'</button></div>'+
+  '<p class="chl-status" id="chl-reg-status" role="status"></p></form>'+
+  '<div id="chl-mine"></div></div>';
+ var title=wrap.querySelector(".section-title");
+ if(title&&title.nextSibling)wrap.insertBefore(box,title.nextSibling);
+ else wrap.insertBefore(box,wrap.firstChild);
+ box.querySelectorAll("[data-chl-lang]").forEach(function(b){
+  b.addEventListener("click",function(){
+   state.language=b.getAttribute("data-chl-lang");
+   box.querySelectorAll("[data-chl-lang]").forEach(function(x){
+    x.setAttribute("aria-pressed",x===b?"true":"false");});
+   loadLive();loadNear();});});
+ box.querySelector("#chl-loc").addEventListener("click",function(){
+  var st=box.querySelector("#chl-near-status");st.textContent=T("locating");
+  if(!navigator.geolocation){st.textContent=T("noLoc");return;}
+  navigator.geolocation.getCurrentPosition(function(pos){
+   state.near=[pos.coords.latitude,pos.coords.longitude];state.city="";
+   box.querySelector("#chl-maps").href=mapsUrl("church near "+state.near.join(","));
+   loadNear();
+  },function(){st.textContent=T("noLoc");},{timeout:10000});});
+ function citySearch(){
+  state.city=box.querySelector("#chl-city").value.trim();state.near=null;
+  if(state.city)box.querySelector("#chl-maps").href=mapsUrl("church "+state.city);
+  loadNear();
+ }
+ box.querySelector("#chl-city-btn").addEventListener("click",citySearch);
+ box.querySelector("#chl-city").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){e.preventDefault();citySearch();}});
+ box.querySelector("#chl-form").addEventListener("submit",function(e){
+  e.preventDefault();
+  var st=box.querySelector("#chl-reg-status");
+  api("/api/churches/register-interest",{method:"POST",body:{
+   church_name:box.querySelector("#chl-reg-church").value.trim(),
+   city:box.querySelector("#chl-reg-city").value.trim(),
+   language:box.querySelector("#chl-reg-lang").value,
+   interest:box.querySelector("#chl-reg-interest").value.trim()}})
+  .then(function(j){st.textContent=j.saved_to_account?T("saved"):T("sent");loadMine();})
+  .catch(function(err){st.textContent="⚠ "+err.message;});});
+ loadLive();loadNear();loadMine();
+}
+function renderLive(){
+ var box=document.getElementById("chl-live");if(!box)return;
+ box.innerHTML=state.live.map(function(c){
+  return '<div class="chl-item"><b><span class="chl-live-dot"></span>'+esc(c.name)+'</b>'+
+   '<small>'+esc(c.city||"")+' · '+esc((c.language||"en").toUpperCase())+'</small>'+
+   '<div class="chl-actions"><a target="_blank" rel="noopener" href="'+esc(c.live_url)+'">'+esc(T("watch"))+'</a>'+
+   (c.upcoming_url&&c.upcoming_url!==c.live_url?
+    '<a class="alt" target="_blank" rel="noopener" href="'+esc(c.upcoming_url)+'">'+esc(T("upcoming"))+'</a>':"")+
+   '<button type="button" class="alt" data-chl-register="'+esc(c.name)+'">'+esc(T("register"))+'</button></div></div>';
+ }).join("");
+ box.querySelectorAll("[data-chl-register]").forEach(function(b){
+  b.addEventListener("click",function(){
+   var input=document.getElementById("chl-reg-church");
+   if(input){input.value=b.getAttribute("data-chl-register");
+    input.scrollIntoView({behavior:"smooth",block:"center"});input.focus();}});});
+ var searches=document.getElementById("chl-searches");
+ if(searches)searches.innerHTML=state.searches.map(function(x){
+  return '<a class="alt" target="_blank" rel="noopener" href="'+esc(x.url)+'">'+
+   esc(T("searchLive"))+' · '+esc(x.language.toUpperCase())+'</a>';}).join("");
+}
+function loadLive(){
+ var q=state.language?"?language="+encodeURIComponent(state.language):"";
+ api("/api/churches/live"+q).then(function(j){
+  state.live=j.live||[];state.searches=j.searches||[];renderLive();
+ }).catch(function(){
+  /* Server activating: honest YouTube live search links. */
+  state.live=[];state.searches=["en","fr","es","pt"]
+   .filter(function(l){return !state.language||l===state.language;})
+   .map(function(l){return{language:l,url:"https://www.youtube.com/results?search_query="+
+    encodeURIComponent({en:"church service live now",fr:"culte en direct église",
+     es:"culto en vivo iglesia",pt:"culto ao vivo igreja"}[l])};});
+  renderLive();});
+}
+function loadNear(){
+ var box=document.getElementById("chl-near");if(!box)return;
+ var params=[];
+ if(state.language)params.push("language="+encodeURIComponent(state.language));
+ if(state.city)params.push("city="+encodeURIComponent(state.city));
+ if(state.near)params.push("near="+state.near.join(","));
+ api("/api/churches"+(params.length?"?"+params.join("&"):""))
+ .then(function(j){
+  var churches=j.churches||[];
+  var st=document.getElementById("chl-near-status");
+  if(st&&(state.near||state.city))st.textContent=churches.length?"" : T("none");
+  box.innerHTML=churches.slice(0,12).map(function(c){
+   var place=[c.address,c.city,c.province,c.country].filter(Boolean).join(", ");
+   return '<div class="chl-item"><b>'+esc(c.name)+'</b><small>'+esc(place)+
+    (c.service_times?" · "+esc(c.service_times):"")+
+    (c.distance_km!=null?" · "+c.distance_km+" "+esc(T("km")):"")+'</small>'+
+    '<div class="chl-actions">'+
+    (c.live_url?'<a target="_blank" rel="noopener" href="'+esc(c.live_url)+'">'+esc(T("watch"))+'</a>':"")+
+    '<a class="alt" target="_blank" rel="noopener" href="'+mapsUrl(c.name+" "+place)+'">'+esc(T("maps"))+'</a>'+
+    '<button type="button" class="alt" data-chl-register="'+esc(c.name)+'">'+esc(T("register"))+'</button></div></div>';
+  }).join("");
+  box.querySelectorAll("[data-chl-register]").forEach(function(b){
+   b.addEventListener("click",function(){
+    var input=document.getElementById("chl-reg-church");
+    if(input){input.value=b.getAttribute("data-chl-register");
+     input.scrollIntoView({behavior:"smooth",block:"center"});input.focus();}});});
+ }).catch(function(){box.innerHTML="";});
+}
+function loadMine(){
+ var box=document.getElementById("chl-mine");if(!box||!token())return;
+ api("/api/churches/my-registrations").then(function(j){
+  var regs=j.registrations||[];if(!regs.length)return;
+  box.innerHTML='<h4>'+esc(T("mine"))+'</h4>'+regs.slice(0,10).map(function(r){
+   return '<div class="chl-item"><b>'+esc(r.church_name||r.city||"")+'</b><small>'+
+    esc(r.city||"")+' · '+esc((r.language||"en").toUpperCase())+'</small></div>';}).join("");
+ }).catch(function(){});
+}
+var timer=null;
+new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(build,250);})
+ .observe(document.body,{childList:true,subtree:true});
+document.addEventListener("jesus-auth-changed",function(){setTimeout(loadMine,80);});
+window.addEventListener("hashchange",function(){setTimeout(build,60);});
+build();
+window.JesusChurchesLive={refresh:function(){loadLive();loadNear();loadMine();}};
+})();
+</script>
 </body>
 </html>
