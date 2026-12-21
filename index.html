@@ -17164,5 +17164,77 @@ build();
 window.JesusChurchesBottomNav={refresh:build};
 })();
 </script>
+<!-- jesus-churches-phone-fit layer (Endel 2026-12-20): Churches widgets/layout
+     fit the phone screen, nothing cut by the screen edge. Root causes fixed:
+     no global box-sizing (width:100% cards/fields overflowed by their padding),
+     directory forced 2 columns + register form 2 columns on phones, wrap with
+     zero side padding, near-me row min-widths. Preserve/re-append after every
+     export/mirror until baked natively into jesus + jesus-2. -->
+<style id="jesus-churches-phone-fit-style">
+#churches,#churches *{box-sizing:border-box!important;min-width:0!important}
+#churches{max-width:100%!important;overflow-x:clip}
+#churches .wrap{width:100%!important;max-width:100%!important}
+#churches img,#churches iframe,#churches video{max-width:100%!important}
+#churches .section-title,#churches .subhead,#churches h3,#churches h4,
+#churches p,#churches small,#churches b,#churches a,#churches label{
+ overflow-wrap:anywhere;word-break:break-word}
+#churches .chl-wrap,#churches .chl-card,#churches .chl-grid,
+#churches .chl-item,#churches .live-list,#churches .live-card,
+#churches #church-form{width:100%!important;max-width:100%!important}
+#churches .chl-chips{max-width:100%;overflow-x:auto;overflow-y:hidden;
+ -webkit-overflow-scrolling:touch;scrollbar-width:none}
+#churches .chl-chips::-webkit-scrollbar{display:none}
+#churches .chl-chips button{white-space:nowrap}
+#churches .chl-actions{max-width:100%}
+#churches .chl-actions a,#churches .chl-actions button{
+ flex:1 1 8rem;min-width:0!important;max-width:100%;text-align:center;
+ white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+#churches .chl-row{max-width:100%}
+#churches .chl-row input{flex:1 1 0!important;min-width:0!important;width:auto}
+#churches .chl-row select{flex:0 1 9rem;min-width:0!important;max-width:100%}
+#churches #chl-loc{flex:1 1 100%!important;max-width:100%;white-space:normal}
+#churches #chl-city-btn{flex:0 0 auto;max-width:100%;white-space:normal}
+#churches .chl-form input,#churches .chl-form select,
+#churches .chl-form textarea{width:100%!important;max-width:100%!important}
+#churches .field{width:100%!important;max-width:100%!important}
+#churches .composer-fields,#churches .composer-row,
+#churches .field-group{max-width:100%}
+@media(max-width:719px){
+ #churches .live-list.two-col{grid-template-columns:1fr!important}
+}
+@media(max-width:640px){
+ #churches .wrap{padding-left:.8rem!important;padding-right:.8rem!important}
+ #churches .chl-card{padding:.9rem!important;border-radius:18px}
+ #churches .chl-item{padding:.8rem!important}
+ #churches .live-card{padding:.9rem!important}
+ #churches #church-form{padding:.9rem!important}
+ #churches .composer-row{grid-template-columns:1fr!important;gap:.8rem!important}
+ #churches .section-title{font-size:clamp(1.3rem,7vw,1.7rem)!important}
+ #churches .subhead{font-size:1.25rem!important;margin-top:1.6rem!important}
+ #churches .chl-actions a,#churches .chl-actions button{
+  padding:.6rem .7rem!important;font-size:.92rem}
+ #churches .chl-row{gap:.45rem}
+}
+@media(max-width:380px){
+ #churches .wrap{padding-left:.65rem!important;padding-right:.65rem!important}
+ #churches .chl-card{padding:.8rem!important}
+ #churches .chl-actions a,#churches .chl-actions button{flex-basis:7rem}
+}
+/* Bottom nav: all 6 icons + labels fit phone width, nothing cut */
+.bottom-nav{max-width:calc(100vw - 1.2rem)!important;box-sizing:border-box!important}
+.bottom-nav a{flex:1 1 0!important;min-width:0!important;overflow:hidden;
+ text-overflow:ellipsis}
+@media(max-width:430px){
+ .bottom-nav a{font-size:.62rem!important;padding-left:0!important;padding-right:0!important}
+ .bottom-nav a svg{width:20px!important;height:20px!important}
+}
+@media(max-width:360px){
+ .bottom-nav{left:.45rem!important;right:.45rem!important;
+  max-width:calc(100vw - .9rem)!important;padding-left:.15rem!important;
+  padding-right:.15rem!important}
+ .bottom-nav a{font-size:.57rem!important;letter-spacing:-.02em}
+ .bottom-nav a svg{width:19px!important;height:19px!important}
+}
+</style>
 </body>
 </html>

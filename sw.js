@@ -1,7 +1,7 @@
 // JESUS website service worker — makes the site installable as an app
 // and keeps the shell available offline. Pages are network-first so the
 // daily verse is always fresh when online.
-const CACHE = 'jesus-v27-20261220-churches-bottom-nav';
+const CACHE = 'jesus-v28-20261220-churches-phone-fit';
 const CORE = [
   '/',
   '/manifest.webmanifest',
