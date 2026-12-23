@@ -17870,5 +17870,116 @@ window.JesusBibleBook={activate:activate,next:function(){go(nextTarget(),"flip-n
  prev:function(){go(prevTarget(),"flip-prev");},state:function(){return state;}};
 })();
 </script>
+<!-- jesus-podcast-shepherds: The Shepherds Praised God podcast in Christian Media Podcasts (2026-12-22, Endel approved). Audio hosted as base64 text chunks in repo assets (binary cannot travel the text push route), loaded only on tap, playable in place. Preserve/re-append after every export/mirror until baked natively. -->
+<style>
+  .podcast-shepherds-card{box-sizing:border-box;max-width:100%;overflow:hidden}
+  .podcast-shepherds-cover{display:block;width:100%;max-width:420px;aspect-ratio:1/1;object-fit:cover;border-radius:16px;margin:.6rem auto}
+  .podcast-shepherds-card audio{width:100%;max-width:100%;margin-top:.6rem}
+  .podcast-shepherds-play{display:inline-flex;align-items:center;gap:.5rem}
+</style>
+<script>
+(function(){
+  "use strict";
+  if(window.__jesusPodcastShepherds) return;
+  window.__jesusPodcastShepherds = true;
+  var CHUNKS = [1,2,3,4].map(function(i){
+    return "https://jesuschristcanada.com/assets/podcast-shepherds-praised-god-" + i + ".txt";
+  });
+  var LABELS = {
+    en:{play:"Play episode",loading:"Loading episode…",error:"Could not load the episode. Tap to try again.",cat:"Podcast",desc:"A Christmas devotional on the shepherds who returned praising God — Luke 2:8–20. About 5 minutes."},
+    fr:{play:"Écouter l'épisode",loading:"Chargement de l'épisode…",error:"Impossible de charger l'épisode. Touchez pour réessayer.",cat:"Balado",desc:"Une méditation de Noël sur les bergers qui sont repartis en louant Dieu — Luc 2:8–20. Environ 5 minutes."},
+    es:{play:"Escuchar el episodio",loading:"Cargando el episodio…",error:"No se pudo cargar el episodio. Toca para intentarlo de nuevo.",cat:"Pódcast",desc:"Un devocional de Navidad sobre los pastores que volvieron alabando a Dios — Lucas 2:8–20. Unos 5 minutos."},
+    pt:{play:"Ouvir o episódio",loading:"Carregando o episódio…",error:"Não foi possível carregar o episódio. Toque para tentar de novo.",cat:"Podcast",desc:"Um devocional de Natal sobre os pastores que voltaram louvando a Deus — Lucas 2:8–20. Cerca de 5 minutos."}
+  };
+  function lang(){
+    var l = (document.documentElement.lang || "en").slice(0,2).toLowerCase();
+    return LABELS[l] ? l : "en";
+  }
+  function build(){
+    var gallery = document.getElementById("media-shared-gallery");
+    if(!gallery || document.getElementById("podcast-shepherds-card")) return;
+    var L = LABELS[lang()];
+    var card = document.createElement("article");
+    card.className = "card roomy blog-post shared-post podcast-shepherds-card";
+    card.id = "podcast-shepherds-card";
+    card.setAttribute("data-shared-post","");
+    card.setAttribute("data-post-id","podcast-shepherds-praised-god-2026-12-22");
+    card.setAttribute("data-author","JESUS platform");
+    card.setAttribute("data-iso","2026-12-22");
+    card.setAttribute("data-category","podcast");
+    card.innerHTML =
+      '<p class="blog-category">' + L.cat + '</p>' +
+      '<h3>The Shepherds Praised God — A Christmas Devotional</h3>' +
+      '<p class="blog-date"><time datetime="2026-12-22">December 22, 2026</time></p>' +
+      '<img class="podcast-shepherds-cover" src="https://jesuschristcanada.com/assets/podcast-shepherds-praised-god-cover.svg" alt="The Shepherds Praised God — bright star over shepherds and sheep" loading="lazy" decoding="async" width="800" height="800">' +
+      '<p class="published-text">' + L.desc + '</p>' +
+      '<button type="button" class="btn btn-red podcast-shepherds-play" id="podcast-shepherds-play">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' +
+        '<span>' + L.play + '</span></button>' +
+      '<audio id="podcast-shepherds-audio" controls preload="none" hidden></audio>';
+    gallery.insertBefore(card, gallery.firstChild);
+    var btn = card.querySelector("#podcast-shepherds-play");
+    var audio = card.querySelector("#podcast-shepherds-audio");
+    var loading = false;
+    audio.addEventListener("play", function(){
+      document.querySelectorAll("audio,video").forEach(function(m){
+        if(m !== audio && !m.paused) m.pause();
+      });
+    });
+    btn.addEventListener("click", function(){
+      if(loading) return;
+      if(audio.src){ audio.play(); return; }
+      loading = true;
+      btn.disabled = true;
+      btn.querySelector("span").textContent = L.loading;
+      Promise.all(CHUNKS.map(function(u){
+        return fetch(u).then(function(r){
+          if(!r.ok) throw new Error("chunk " + r.status);
+          return r.text();
+        });
+      })).then(function(parts){
+        var b64 = parts.join("").replace(/\s+/g,"");
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+        audio.src = URL.createObjectURL(new Blob([bytes], {type:"audio/mpeg"}));
+        audio.hidden = false;
+        btn.hidden = true;
+        return audio.play();
+      }).catch(function(){
+        loading = false;
+        btn.disabled = false;
+        btn.querySelector("span").textContent = L.error;
+      });
+    });
+  }
+  /* Podcasts library count: the static episode is not in the API count. */
+  function bumpCount(){
+    var card = document.querySelector('[data-library-section="podcasts"] [data-library-count]');
+    if(!card) return;
+    var m = card.textContent.match(/\d+/);
+    if(!m) return;
+    var n = parseInt(m[0],10);
+    if(card.getAttribute("data-shepherds-counted") === String(n)) return;
+    card.setAttribute("data-shepherds-counted", String(n+1));
+    card.textContent = card.textContent.replace(/\d+/, String(n+1));
+  }
+  function init(){
+    build(); bumpCount();
+    var gallery = document.getElementById("media-shared-gallery");
+    if(gallery && window.MutationObserver){
+      new MutationObserver(function(){ build(); }).observe(gallery,{childList:true});
+    }
+    var grid = document.getElementById("media-library-grid");
+    if(grid && window.MutationObserver){
+      new MutationObserver(function(){ bumpCount(); }).observe(grid,{childList:true,subtree:true,characterData:true});
+    }
+    setInterval(bumpCount, 4000);
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+
 </body>
 </html>
